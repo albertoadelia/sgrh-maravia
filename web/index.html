@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt" data-tema="floresta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Alberto Adélia Manhice">
+<meta name="description" content="SGRH-Marávia – Sistema de Gestão de Recursos Humanos do Serviço Distrital de Educação, Juventude e Tecnologia de Marávia">
+<title>SGRH-Marávia – Gestão de Recursos Humanos</title>
+<link rel="icon" href="icone.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="arranque" class="arranque"><div class="spinner"></div><p>A abrir o SGRH-Marávia…</p></div>
+
+<div id="ecra-entrada" class="ecra-entrada oculto"></div>
+
+<div id="app" class="app oculto">
+  <aside class="lateral" id="lateral">
+    <div class="marca">
+      <span class="marca-emb"><img src="emblema.png" alt="Emblema da República de Moçambique"></span>
+      <div><b>SGRH<span>·</span>Marávia</b><small>Gestão de Recursos Humanos</small><small class="marca-sub">SDEJT de Marávia · Tete</small></div>
+    </div>
+    <nav id="menu" aria-label="Menu principal"></nav>
+    <div class="lateral-rodape" id="lateral-rodape"></div>
+  </aside>
+  <div class="principal">
+    <header class="topo">
+      <button class="btn-icone" id="btn-menu" title="Mostrar/ocultar o menu"><svg class="ic"><use href="icones.svg#i-menu"></use></svg></button>
+      <div class="pesquisa-global">
+        <svg class="ic"><use href="icones.svg#i-search"></use></svg>
+        <input id="pesquisa-global" type="search" placeholder="Pesquisar funcionário (nome, crachá, NUIT, processo)…" autocomplete="off">
+        <div id="pesquisa-resultados" class="pesquisa-resultados oculto"></div>
+      </div>
+      <button class="btn-icone" id="btn-comandos" title="Ir para… (Ctrl+K)"><svg class="ic"><use href="icones.svg#i-command"></use></svg></button>
+      <span class="sync-ind oculto" id="sync-ind" title="Sincronização"></span>
+      <button class="btn-icone" id="btn-bloquear" title="Bloquear o ecrã (Ctrl+L)"><svg class="ic"><use href="icones.svg#i-lock-keyhole"></use></svg></button>
+      <button class="btn-icone" id="btn-tema" title="Tema de cores"><svg class="ic"><use href="icones.svg#i-palette"></use></svg></button>
+      <button class="btn-icone sino" id="btn-mensagens" title="Mensagens privadas"><svg class="ic"><use href="icones.svg#i-message-circle"></use></svg><i id="n-mensagens" class="contador info oculto">0</i></button>
+      <button class="btn-icone sino" id="btn-aniversarios" title="Aniversariantes"><svg class="ic"><use href="icones.svg#i-cake"></use></svg><i id="n-aniversarios" class="contador festa oculto">0</i></button>
+      <button class="btn-icone sino" id="btn-provavida" title="Prova de vida do mês"><svg class="ic"><use href="icones.svg#i-user-check"></use></svg><i id="n-provavida" class="contador aviso oculto">0</i></button>
+      <button class="btn-icone sino" id="btn-alertas" title="Alertas"><svg class="ic"><use href="icones.svg#i-bell"></use></svg><i id="n-alertas" class="contador oculto">0</i></button>
+      <div class="utilizador" id="utilizador" title="O meu perfil"></div>
+    </header>
+    <main id="conteudo" class="conteudo"></main>
+  </div>
+</div>
+
+<div id="modais"></div>
+<div id="avisos" class="avisos" aria-live="polite"></div>
+<iframe id="quadro-impressao" class="oculto" title="impressão"></iframe>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/shp.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="js/nucleo.js"></script>
+<script src="js/datas.js"></script>
+<script src="js/nativo.js"></script>
+<script src="js/docx.js"></script>
+<script src="js/previa.js"></script>
+<script src="js/graficos-office.js"></script>
+<script src="js/excel.js"></script>
+<script src="js/regras.js"></script>
+<script src="js/componentes.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/seguranca-ui.js"></script>
+<script src="js/m-painel.js"></script>
+<script src="js/m-mapa.js"></script>
+<script src="js/m-funcionarios.js"></script>
+<script src="js/m-movimentos.js"></script>
+<script src="js/m-tramitacao.js"></script>
+<script src="js/m-assiduidade.js"></script>
+<script src="js/m-avaliacao.js"></script>
+<script src="js/m-carreira.js"></script>
+<script src="js/m-formacao.js"></script>
+<script src="js/m-planificacao.js"></script>
+<script src="js/m-relatorios.js"></script>
+<script src="js/m-relatorio-rep.js"></script>
+<script src="js/m-previsoes.js"></script>
+<script src="js/m-folhas.js"></script>
+<script src="js/m-carreiras.js"></script>
+<script src="js/m-qualidade.js"></script>
+<script src="js/m-documentos.js"></script>
+<script src="js/m-unidades.js"></script>
+<script src="js/m-biblioteca.js"></script>
+<script src="js/m-sugestoes.js"></script>
+<script src="js/apps-script.js"></script>
+<script src="js/m-sincronizacao.js"></script>
+<script src="js/m-actualizacoes.js"></script>
+<script src="js/m-previdencia.js"></script>
+<script src="js/m-provavida.js"></script>
+<script src="js/m-evolucao.js"></script>
+<script src="js/m-desempenho.js"></script>
+<script src="js/m-classificacao.js"></script>
+<script src="js/modelos-dados.js"></script>
+<script src="js/m-importar.js"></script>
+<script src="js/m-admin.js"></script>
+<script src="js/arranque.js"></script>
+<script src="js/acesso.js"></script>
+<script src="js/mensagens.js"></script>
+<script src="js/assistente.js"></script>
+<script src="js/assistente-redaccao.js"></script>
+<script src="js/visita.js"></script>
+<script src="js/visualizador.js"></script>
+<script src="js/emojis.js"></script>
+<script src="js/v27.js"></script>
+<script src="js/formacao-guia.js"></script>
+<script src="js/formacao-rh.js"></script>
+</body>
+</html>
