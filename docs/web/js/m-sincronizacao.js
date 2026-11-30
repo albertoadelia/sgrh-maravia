@@ -1,0 +1,202 @@
+/* SGRH-Marávia 2.2 – Sincronização entre computadores (dados, fotografias, anexos, Biblioteca, mapas,
+   documentos gerados). Funciona sem Internet; quando há ligação envia e recebe as alterações (a cada
+   15 minutos e, no mínimo, uma vez por dia). Tudo vai cifrado com AES-256 – o serviço remoto só vê
+   ficheiros com nomes aleatórios. Autor: Alberto Adélia Manhice */
+'use strict';
+
+R.estadoSync = null;
+R.lerEstadoSync = async function () {
+  try { R.estadoSync = await R.api('/api/sync/estado'); } catch (e) { if (!e.cancelado) R.estadoSync = null; }
+  return R.estadoSync;
+};
+
+/* Indicador no topo: estado e alterações recebidas de outros computadores */
+R.iniciarIndicadorSync = function () {
+  if (R._indSync) return;
+  const actualizar = async () => {
+    if (!R.eu || R._bloqueado) return;
+    const e = await R.lerEstadoSync(); const ind = R.$('#sync-ind'); if (!ind) return;
+    if (!e || !e.configurada) { ind.classList.add('oculto'); return; }
+    ind.classList.remove('oculto', 'erro', 'activa', 'pend');
+    const and = e.andamento || {};
+    let txt, cls = '';
+    if (e.pedido && !and.activa) setTimeout(() => R.perguntarSincronizar(), 300);
+    if (and.activa) { txt = 'A sincronizar…'; cls = 'activa'; }
+    else if (e.ultimoErro && (!e.ultimaSync || e.ultimaTentativa > e.ultimaSync)) { txt = 'Sem ligação'; cls = 'erro'; }
+    else if (e.pendentes) { txt = e.pendentes + ' por enviar'; cls = 'pend'; }
+    else txt = e.ultimaSync ? 'Sincronizado ' + R.haQuanto(e.ultimaSync) : 'Por sincronizar';
+    if (cls) ind.classList.add(cls);
+    ind.innerHTML = `${R.ic(cls === 'erro' ? 'triangle-alert' : 'refresh-ccw-dot')}<span>${R.esc(txt)}</span>`;
+    ind.title = 'Sincronização – ' + (e.ultimaSync ? 'última: ' + R.fdh(e.ultimaSync) : 'ainda não sincronizado') + (e.ultimoErro ? '\nÚltimo erro: ' + e.ultimoErro : '') + (e.conflitos ? '\n' + e.conflitos + ' conflito(s) para rever' : '');
+    const u = and.ultimo;
+    if (u && u.fim && u.fim !== R._ultimoFimSync) {
+      const primeira = R._ultimoFimSync === undefined; R._ultimoFimSync = u.fim;
+      if (!primeira && u.recebidos > 0) {
+        await R.carregarTudo(); R.actualizarAlertas && R.actualizarAlertas();
+        try { const st = await R.api('/api/estado'); if (st.eu) { R.eu = st.eu; R.desenharUtilizador(); } } catch (e) { }
+        if (!R.$('#modais').children.length && !R.$('.editor-ficha, form.editando')) R.encaminhar();
+        R.aviso(`Recebidas ${u.recebidos} alteração(ões) de outro computador.`, 'ok'); R.notificar && R.notificar('sync', 'Alterações recebidas', u.recebidos + ' alteração(ões) de outro computador.', '#/sincronizacao');
+      }
+    }
+    clearTimeout(R._indSync); R._indSync = setTimeout(actualizar, and.activa ? 2500 : 30000);
+  };
+  R._indSync = setTimeout(actualizar, 1500);
+  R.$('#sync-ind').onclick = () => {
+    const e = R.estadoSync || {};
+    if (!e.pendentes || (e.andamento || {}).activa) return R.irPara('#/sincronizacao');
+    // 2.7 – explicar o que está por enviar
+    const NOMES = { funcionarios: 'Funcionários', unidades: 'Escolas e Sectores', movimentos: 'Movimentos', mensagens: 'Mensagens', utilizadores: 'Utilizadores', documentos: 'Documentos emitidos', anexos: 'Anexos', avaliacoes: 'Avaliações', formacoes: 'Formações', relatorios: 'Relatórios', configuracao: 'Configuração' };
+    const li = (e.pendentesLista || []).map(x => { const [t, n] = x.split(': '); return `<li>${t === 'dados' ? R.ic('database', 'p') + ' ' + R.esc(NOMES[n] || n) : R.ic('file', 'p') + ' ' + R.esc(n.replace(/^[^/]+\//, ''))}</li>`; }).join('');
+    R.modal({ titulo: e.pendentes + ' alteração(ões) por enviar', largura: 'estreito', fecharFora: true, corpo: `<p style="margin-top:0">Estas alterações foram feitas neste computador e ainda não seguiram para a nuvem da instituição. Vão sozinhas dentro de 2 minutos (com Internet), ou já agora:</p><ul class="lista-pend">${li}</ul>`,
+      botoes: [{ l: 'Fechar', v: null }, { l: 'Ver Sincronização', v: 'ver' }, { l: 'Enviar Agora', cls: 'prim', v: 'agora' }] }).then(r => { if (r === 'ver') R.irPara('#/sincronizacao'); if (r === 'agora') R.api('/api/sync/agora', { method: 'POST' }).then(() => R.aviso('A enviar…', 'ok')).catch(R.erro); });
+  };
+};
+R.haQuanto = function (iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return 'agora'; if (s < 3600) return 'há ' + Math.round(s / 60) + ' min'; if (s < 86400) return 'há ' + Math.round(s / 3600) + ' h';
+  return 'há ' + Math.round(s / 86400) + ' dia(s)';
+};
+
+R.rota('/sincronizacao', async function (el) {
+  if (!R.pode('editar')) { el.innerHTML = '<div class="caixa-info aviso">Sem permissão.</div>'; return; }
+  const adm = R.pode('admin'), max = R.pode('maximo');
+  const integ = Object.assign({}, R.cfg.integracao || {});
+  el.innerHTML = R.cabPagina('Sincronização', 'Mantém iguais os dados de todos os computadores da Repartição: funcionários e restantes registos, fotografias, anexos, Biblioteca, mapas e documentos gerados. Trabalhe sem Internet; quando houver ligação, as alterações são enviadas e recebidas automaticamente.', '<button class="btn prim" id="sy-agora">' + R.ic('refresh-ccw-dot', 'p') + ' Sincronizar Agora</button>') +
+    `<div class="cartao"><h3>${R.ic('cloud', 'p')} Estado</h3><div id="sy-est"><div class="vazio">A ler…</div></div></div>
+     <div class="grelha g2">
+      <div class="cartao"><h3>${R.ic('git-merge', 'p')} Como Funciona</h3><ul class="lista-simples">
+        <li>Cada computador guarda todos os dados localmente – o programa funciona sem Internet.</li>
+        <li>Com ligação, a cada 15 minutos (e, no mínimo, uma vez por dia) o programa envia o que mudou e recebe o que os outros computadores mudaram.</li>
+        <li>As alterações são fundidas registo a registo: se duas pessoas alterarem fichas diferentes, ficam as duas alterações. Se alterarem a mesma ficha, fica a versão mais recente e a outra é guardada em «Conflitos» para revisão.</li>
+        <li>Tudo é cifrado (AES-256) com a chave de recuperação antes de sair do computador; o serviço remoto só guarda ficheiros com nomes aleatórios.</li>
+        <li>Num computador novo, use o <b>pacote de instalação</b> (gerado pelo Administrador máximo) e entre com o seu utilizador e a sua palavra-passe: o programa recupera a chave e transfere tudo. Cada pessoa tem de ter entrado pelo menos uma vez num computador já ligado.</li></ul></div>
+      <div class="cartao"><h3>${R.ic('triangle-alert', 'p')} Conflitos para Rever</h3><div id="sy-conf"><div class="vazio">A ler…</div></div></div>
+     </div>
+     ${adm ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
+        { k: 'activo', l: 'Sincronização ligada', t: 'check', w: 2 },
+        { k: 'sincronizar', l: 'Sincronizar de 15 em 15 minutos', t: 'check', w: 2 },
+        { k: 'modoSync', l: 'Quando chegar a hora', t: 'select', op: [['automatico', 'Sincronizar sozinho'], ['perguntar', 'Perguntar antes de sincronizar']], w: 2 }
+      ], Object.assign({ modoSync: 'automatico' }, integ))}</div><button class="btn" id="sy-func-grv" style="margin-top:8px">${R.ic('check', 'p')} Gravar</button>${integ.embutida ? '<p class="mudo">Este programa traz a ligação embutida (pacote de instalação).</p>' : ''}</div>` : ''}
+     <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><div id="sy-act"><div class="vazio">A ler…</div></div></div>
+     ${max ? `<div class="cartao"><h3>${R.ic('settings', 'p')} Ligação</h3><p class="mudo" style="margin-top:0">Peça os dados ao Administrador que instalou o serviço (as instruções estão no ficheiro LEIA-ME). Os campos ficam ocultos – use o ícone do olho para os ver.</p>
+      <div id="sy-form">${R.form([
+        { k: 'implId', l: 'ID de implementação', t: 'password', w: 6, ajuda: 'Código longo fornecido na implementação do script (pode também colar o endereço completo).' },
+        { k: 'pastaId', l: 'ID da pasta', t: 'password', w: 3 },
+        { k: 'token', l: integ.temToken ? 'Segredo partilhado (definido – deixe vazio para manter)' : 'Segredo partilhado (mín. 8 caracteres)', t: 'password', w: 3 },
+        { k: 'emailNotificacao', l: 'Correio para avisos de sugestões (opcional)', t: 'email', w: 3 },
+        { k: 'activo', l: 'Ligação activa', t: 'check', w: 3 },
+        { k: 'sincronizar', l: 'Sincronizar automaticamente (15 em 15 minutos)', t: 'check', w: 3 },
+        { k: 'copiaAutomatica', l: 'Enviar também a cópia de segurança diária cifrada', t: 'check', w: 3 }
+      ], Object.assign({ implId: integ.implId || integ.url || '' }, integ, { token: '' }))}</div>
+      <div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" id="sy-grv">${R.ic('check', 'p')} Gravar e Testar</button><button class="btn" id="sy-env">Enviar Sugestões Pendentes</button><button class="btn" id="sy-copia">Cópia de Segurança Remota</button><button class="btn" id="sy-cod">Código do Script</button><a class="btn prim" id="sy-pacote" href="/api/pacote-instalacao">${R.ic('package', 'p')} Pacote de Instalação (.exe com a Ligação)</a>${R.pode('maximo') ? `<button class="btn" id="sy-emerg">${R.ic('key-square', 'p')} Chave de Emergência</button><button class="btn" id="sy-emerg-usar">Usar uma Chave de Emergência</button>` : ''}</div>
+      <p class="mudo">O <b>pacote de instalação</b> é uma cópia do programa com os três códigos escondidos dentro. Num computador novo, a pessoa só abre o programa e entra com o seu utilizador e a sua palavra-passe – não vê nem escreve os códigos.</p>
+      <div id="sy-res" style="margin-top:10px"></div></div>
+     <div class="cartao"><h3>${R.ic('key-round', 'p')} Chave de Recuperação</h3><p class="mudo" style="margin-top:0">A chave cifra as cópias e a sincronização. Exporte-a deste computador e importe-a nos outros (ou use «Recuperar dados de outro computador» na primeira abertura de um computador novo). Guarde-a também numa pen, num local seguro.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" href="/api/chave-copias">${R.ic('download', 'p')} Exportar a Chave</a><button class="btn" id="sy-chave">${R.ic('upload', 'p')} Importar a Chave de Outro Computador</button></div></div>` : ''}`;
+
+  const desenharEstado = async () => {
+    const e = await R.lerEstadoSync(); const c = R.$('#sy-est'); if (!c) return;
+    if (!e) { c.innerHTML = '<div class="caixa-info aviso">Não foi possível ler o estado.</div>'; return; }
+    const and = e.andamento || {};
+    c.innerHTML = `${!e.configurada ? `<div class="caixa-info aviso">A sincronização ainda não está configurada${adm ? ' – preencha a «Ligação» abaixo.' : '. Peça ao Administrador.'}</div>` : ''}
+      <div class="estado-sync"><div><small>Última sincronização</small><b>${e.ultimaSync ? R.fdh(e.ultimaSync) : '–'}</b></div><div><small>Por enviar</small><b>${e.pendentes || 0}</b></div><div><small>Conflitos</small><b>${e.conflitos || 0}</b></div><div><small>Automática</small><b>${e.automatica ? 'Sim' : 'Não'}</b></div><div><small>Revisão remota</small><b>${e.revisao || 0}</b></div><div><small>Este computador</small><b style="font-size:12px">${R.esc(e.dispositivo || '–')}</b></div></div>
+      ${and.activa ? `<div class="caixa-info">${R.ic('refresh-ccw-dot', 'p')} A sincronizar: ${R.esc(and.fase || '')}…</div>` : ''}
+      ${e.ultimoErro && (!e.ultimaSync || e.ultimaTentativa > e.ultimaSync) ? `<div class="caixa-info perigo">Última tentativa (${R.fdh(e.ultimaTentativa)}): ${R.esc(e.ultimoErro)}</div>` : ''}
+      ${and.ultimo && !and.activa ? `<p class="mudo">Última execução: ${and.ultimo.enviados} enviado(s), ${and.ultimo.recebidos} recebido(s), ${and.ultimo.conflitos} conflito(s).</p>` : ''}`;
+    if (and.activa) setTimeout(() => { if (R.$('#sy-est')) desenharEstado(); }, 2000);
+    else if (R._syncEsperar) { R._syncEsperar = false; desenharConflitos(); if (and.ultimo && and.ultimo.recebidos) { await R.carregarTudo(); R.aviso('Dados actualizados com as alterações recebidas.', 'ok'); } }
+  };
+  const desenharConflitos = async () => {
+    const c = R.$('#sy-conf'); if (!c) return;
+    if (!adm) { c.innerHTML = '<p class="mudo">Os conflitos são revistos pelo Administrador (Chefe da Repartição de RH).</p>'; return; }
+    let l = []; try { l = await R.api('/api/sync/conflitos') || []; } catch (e) { }
+    if (!l.length) { c.innerHTML = '<p class="mudo">Nenhum conflito. Quando duas pessoas alterarem o mesmo registo em computadores diferentes, a versão substituída aparece aqui.</p>'; return; }
+    const nomeCol = { funcionarios: 'Funcionários', unidades: 'Unidades', movimentos: 'Movimentos', ausencias: 'Ausências', avaliacoes: 'Avaliações', formacoes: 'Formações', utilizadores: 'Utilizadores' };
+    c.innerHTML = `<div class="tabela-env" style="max-height:300px"><table class="tab"><thead><tr><th>Data</th><th>Colecção</th><th>Registo</th><th>Ficou</th><th>Substituída</th></tr></thead><tbody>${l.slice(-200).reverse().map(x => { const d = (x.escolhida === 'local' ? x.remota : x.local) || {}; const g = (x.escolhida === 'local' ? x.local : x.remota) || {}; return `<tr><td>${R.fdh(x.data)}</td><td>${R.esc(nomeCol[x.colecao] || x.colecao)}</td><td>${R.esc(d.nome || g.nome || d.titulo || d.tipo || x.registo)}<br><small class="mudo">${R.esc(x.motivo || '')}</small></td><td><small>${R.esc(g.actualizadoPor || '')} ${R.fdh(g.actualizadoEm)}</small></td><td><small>${R.esc(d.actualizadoPor || '')} ${R.fdh(d.actualizadoEm)}</small> ${d.id && x.colecao !== 'utilizadores' ? `<button class="btn peq" data-cf="${R.esc(x.id)}">Repor Esta</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      ${max ? '<button class="btn peq" id="sy-cf-limpar" style="margin-top:8px">Marcar Todos como Revistos</button>' : ''}`;
+    c.querySelectorAll('[data-cf]').forEach(b => b.onclick = async () => {
+      const x = l.find(z => z.id === b.dataset.cf); if (!x) return;
+      if (!await R.confirmar('Repor a versão substituída deste registo? A versão actual passa a ser a substituída.')) return;
+      const d = Object.assign({}, x.escolhida === 'local' ? x.remota : x.local); delete d.actualizadoEm; await R.gravar(x.colecao, d); desenharConflitos();
+    });
+    const lp = R.$('#sy-cf-limpar'); if (lp) lp.onclick = async () => { if (!await R.confirmar('Limpar a lista de conflitos?')) return; await R.api('/api/sync/conflitos', { method: 'DELETE' }); desenharConflitos(); desenharEstado(); };
+  };
+  desenharEstado(); desenharConflitos();
+  R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
+  R.desenharActualizacoes(R.$('#sy-act'), max);
+  if (!adm) return;
+  R.$('#sy-func-grv').onclick = async () => { const g = R.lerForm(R.$('#sy-func')); const cfg = JSON.parse(JSON.stringify(R.cfg)); cfg.integracao = Object.assign({}, cfg.integracao, g); delete cfg.integracao.temToken; delete cfg.integracao.embutida; try { await R.gravarConfig(cfg); R.aviso('Gravado.', 'ok'); desenharEstado(); } catch (e) { R.erro(e); } };
+  if (!max) return;
+  const res = R.$('#sy-res'), mostra = (h, ok) => res.innerHTML = `<div class="caixa-info ${ok ? '' : 'aviso'}">${h}</div>`;
+  const chamar = async (b, url, f) => { b.disabled = true; try { mostra(f(await R.api(url, { method: 'POST' })), true); } catch (e) { mostra('Falhou: ' + R.esc(e.message || e)); } b.disabled = false; };
+  const bge = R.$('#sy-emerg'); if (bge) bge.onclick = () => R.gerarChaveEmergencia();
+  const bue = R.$('#sy-emerg-usar'); if (bue) bue.onclick = () => R.usarChaveEmergencia();
+  R.$('#sy-grv').onclick = async e => {
+    const g = R.lerForm(R.$('#sy-form'));
+    g.implId = (g.implId || '').trim(); g.pastaId = (g.pastaId || '').trim();
+    if (g.token && g.token.length < 8) return R.aviso('O segredo deve ter pelo menos 8 caracteres.', 'erro');
+    if (g.activo && (!g.implId || !g.pastaId)) return R.aviso('Indique o ID de implementação e o ID da pasta.', 'erro');
+    const cfg = JSON.parse(JSON.stringify(R.cfg)); cfg.integracao = Object.assign({}, cfg.integracao, g); delete cfg.integracao.temToken; delete cfg.integracao.url; delete cfg.integracao.embutida;
+    try { await R.gravarConfig(cfg); } catch (er) { return R.erro(er); }
+    await chamar(e.target, '/api/integracao/testar', x => 'Configuração gravada. ' + R.esc(x.mensagem || 'Ligação estabelecida.'));
+    desenharEstado(); R.iniciarIndicadorSync();
+  };
+  R.$('#sy-env').onclick = e => chamar(e.target, '/api/integracao/enviar', x => x.enviadas + ' sugestão(ões) enviada(s).');
+  R.$('#sy-copia').onclick = e => chamar(e.target, '/api/integracao/copia', x => 'Cópia cifrada enviada: ' + R.esc(x.ficheiro));
+  R.$('#sy-cod').onclick = () => R.modal({ titulo: 'Código do Script de Sincronização', largura: 'mlargo', corpo: `<p class="mudo" style="margin-top:0">Siga as instruções do ficheiro LEIA-ME. Use o mesmo segredo partilhado aqui e no código.</p><pre class="codigo" style="max-height:55vh;overflow:auto">${R.esc(R.codigoAppsScript())}</pre>`, botoes: [{ l: 'Copiar', acc: async () => { await navigator.clipboard.writeText(R.codigoAppsScript()); R.aviso('Código copiado.', 'ok'); return false; } }, { l: 'Transferir .gs', acc: () => { R.baixar('SGRH-Sincronizacao.gs', R.codigoAppsScript(), 'text/plain;charset=utf-8'); return false; } }, { l: 'Fechar', v: null }] });
+  R.$('#sy-chave').onclick = async () => {
+    const texto = await R.pedirChave('Importar a chave de outro computador', 'A chave actual fica guardada como «anterior». Depois da importação, a próxima sincronização envia e recebe tudo de novo.');
+    if (!texto) return;
+    try { const r = await R.api('/api/sync/chave', { method: 'POST', corpo: { texto } }); R.aviso(r.igual ? 'A chave importada é igual à actual – este computador já a usa.' : 'Chave importada.', 'ok'); desenharEstado(); } catch (er) { R.erro(er); }
+  };
+});
+
+/* Pede a chave de recuperação: escolher o ficheiro .key (lido no próprio programa, sem envio de
+   ficheiro) ou colar as duas linhas do ficheiro, abertas no Bloco de Notas. */
+R.camposChave = () => `<div class="form"><div class="campo w6"><label>Ficheiro da chave (.key)</label><input type="file" data-chave-fic accept=".key,.txt"></div>
+  <div class="campo w6"><label>… ou cole aqui o conteúdo do ficheiro (abra-o no Bloco de Notas)</label><textarea data-chave-txt rows="3" spellcheck="false" placeholder="SGRH-CHAVE-1&#10;…" style="font-family:Consolas,monospace"></textarea></div></div>`;
+R.ligarCamposChave = m => {
+  const fi = m.querySelector('[data-chave-fic]'), tx = m.querySelector('[data-chave-txt]');
+  fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { tx.value = (await f.text()).trim(); R.aviso('Chave lida do ficheiro.', 'ok'); } catch (e) { R.aviso('O Windows não deixou ler o ficheiro. Abra-o no Bloco de Notas e cole o conteúdo na caixa.', 'erro'); } };
+  // 2.4 – na janela própria, a chave é lida directamente do disco pela janela «Abrir» do Windows
+  if (R.nativo && R.nativo.disponivel && R.eu) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn peq'; b.style.marginTop = '6px';
+    b.innerHTML = R.ic('folder-open', 'p') + ' Escolher o ficheiro .key no computador…';
+    b.onclick = async () => { try { const f = await R.escolherNativo('Escolher a chave (.key)', ['.key', '.txt'], 1); if (f) { tx.value = f.texto().trim(); R.aviso('Chave lida do ficheiro «' + f.nome + '».', 'ok'); } } catch (e) { R.erro(e); } };
+    fi.insertAdjacentElement('afterend', b);
+  }
+};
+R.textoChave = m => { const t = (m.querySelector('[data-chave-txt]').value || '').trim(); if (!/^SGRH-CHAVE-1\s*[\r\n]+\s*\S{40,}$/.test(t)) { R.aviso('A chave deve ter duas linhas: «SGRH-CHAVE-1» e um código longo. Confirme o ficheiro.', 'erro'); return null; } return t; };
+R.pedirChave = async function (titulo, nota) {
+  let texto = null;
+  const r = await R.modal({ titulo, largura: 'largo', corpo: `<p class="mudo" style="margin-top:0">${R.esc(nota)}</p>` + R.camposChave(), aoAbrir: R.ligarCamposChave,
+    botoes: [{ l: 'Cancelar', v: null }, { l: 'Importar', cls: 'prim', acc: m => { texto = R.textoChave(m); return texto ? 'ok' : false; } }] });
+  return r === 'ok' ? texto : null;
+};
+
+/* Primeira abertura num computador novo: transferir tudo de outro computador */
+R.recuperarDeOutroComputador = async function () {
+  const r = await R.modal({
+    titulo: 'Recuperar dados de outro computador', largura: 'largo',
+    corpo: `<p class="mudo" style="margin-top:0">Use quando os dados já existem noutro computador da Repartição com a sincronização activa. Indique os três códigos de ligação e, depois, <b>a sua conta</b> (utilizador e palavra-passe) <b>ou</b> a chave de recuperação.</p>
+      <div id="rc-conta">${R.form([{ k: 'utilizador', l: 'O seu utilizador', w: 3 }, { k: 'senha', l: 'A sua palavra-passe', t: 'password', w: 3 }], {})}</div><p class="mudo" style="margin:4px 0">… ou, em alternativa, a chave de recuperação:</p>
+      <div id="rc-form">${R.form([{ k: 'implId', l: 'ID de implementação', t: 'password', w: 6, req: true }, { k: 'pastaId', l: 'ID da pasta', t: 'password', w: 3, req: true }, { k: 'segredo', l: 'Segredo partilhado', t: 'password', w: 3, req: true }], {})}
+      ${R.camposChave()}</div><div id="rc-res"></div>`, aoAbrir: R.ligarCamposChave,
+    botoes: [{ l: 'Cancelar', v: null }, {
+      l: 'Recuperar', cls: 'prim', acc: async m => {
+        if (!R.validarForm(m)) return false;
+        const d = R.lerForm(m.querySelector('#rc-form')); const ct = R.lerForm(m.querySelector('#rc-conta'));
+        if (ct.utilizador && ct.senha) {
+          m.querySelector('#rc-res').innerHTML = '<div class="caixa-info">A transferir os dados… pode demorar alguns minutos na primeira vez.</div>';
+          return await R.api('/api/novo/entrar', { method: 'POST', corpo: { utilizador: ct.utilizador, senha: ct.senha, implId: d.implId, pastaId: d.pastaId, segredo: d.segredo } });
+        }
+        const k = R.textoChave(m);
+        if (!k) return false;
+        m.querySelector('#rc-res').innerHTML = '<div class="caixa-info">A transferir os dados… pode demorar alguns minutos na primeira vez.</div>';
+        const x = await R.enviarFicheiro('/api/sync/inicial', { implId: d.implId, pastaId: d.pastaId, segredo: d.segredo, chaveTexto: k });
+        return x;
+      }
+    }]
+  });
+  if (r && r.ok) { R.aviso(`Recuperados ${r.funcionarios} funcionários e ${r.utilizadores} conta(s). Entre com a sua conta habitual.`, 'ok'); R.estadoServidor = await R.api('/api/estado'); R.mostrarEntrada(); }
+};
