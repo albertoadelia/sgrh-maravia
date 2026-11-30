@@ -1,0 +1,707 @@
+SGRH-Marávia – Sistema de Gestão de Recursos Humanos
+Serviço Distrital de Educação, Juventude e Tecnologia de Marávia
+Versão 2.10.0 (Novembro de 2026) · Autor: Alberto Adélia Manhice
+=====================================================================
+
+VERSÃO 2.10.0 (Novembro de 2026) – VERSÃO WEB (PRIMEIRA ETAPA)
+  1. Publique «SGRH-Maravia-2.10.0.exe» em Actualizações › «Publicar uma Versão»
+     (com o ficheiro «SGRH-chave-de-publicacao.key», da pasta «Publicação
+     (Reservado)»).
+  2. Actualize o código do serviço do Google: no programa, Sincronização ›
+     «Código do Script» › copiar; no Apps Script, apagar o código antigo, colar
+     o novo e guardar; Implementar › Gerir implementações › Editar (lápis) ›
+     Versão: «Nova versão» › Implementar. O endereço não muda.
+  3. Cada conta ganha acesso à versão Web quando entra (ou muda a palavra-passe)
+     no programa do computador com a 2.10.
+  4. No computador principal, entre como Administrador máximo: Sincronização ›
+     Versão Web › «Preparar a Pasta do Site (.zip)».
+  5. GitHub (gratuito): crie a conta (por exemplo «sgrh-maravia») com
+     verificação em dois passos; crie o repositório público
+     «sgrh-maravia.github.io»; «Add file › Upload files» e arraste TODO o
+     conteúdo do .zip; Settings › Pages › Deploy from a branch › main › /(root).
+  6. Abra https://sgrh-maravia.github.io e entre com o utilizador e a
+     palavra-passe. Para instalar: menu do Chrome/Edge › «Instalar aplicação».
+  O que já funciona na Web: fichas e colecções, relatórios, documentos
+  gerados, sincronização, auditoria, bloqueio, preferências, assistente.
+  Ainda só no programa do computador: mensagens privadas, fotografias e
+  digitalizações, cópias de segurança, actualizações, contas de utilizador e
+  mudança de palavra-passe.
+  Outras alterações: ícone novo do assistente; «transferir» em vez de
+  «descarregar»; aviso claro quando se escolhe a chave errada ao publicar.
+
+VERSÃO 2.9.0 (Novembro de 2026)
+  Instalar
+  - Publique «SGRH-Maravia-2.9.0.exe» em Sincronização › Actualizações ›
+    «Publicar uma Versão». Cada computador que a instala fica com o programa
+    já ligado. Se abrir o .exe directamente num computador que já funciona
+    (ao lado da pasta «dados»), cerca de 20 segundos depois o próprio ficheiro
+    passa a levar a ligação.
+  - Computador novo: copie o ficheiro do programa de um computador da
+    Repartição que já funcione (pen, pasta partilhada) e entre só com o
+    utilizador e a palavra-passe. O .exe deste pacote, que nunca esteve
+    ligado, é o único que ainda pede o código de ligação.
+  - O código do script do Google não mudou nesta versão.
+
+  Primeira transferência
+  - Mostra quantos MB vai receber e quanto tempo falta; o programa abre logo
+    que chegam os dados essenciais e os documentos continuam em segundo plano.
+  - «Poupar megabytes»: os documentos ficam na nuvem até carregar em
+    Sincronização › Documentos › «Receber os Documentos Agora».
+
+  Outras novidades
+  - Tempo de serviço em anos, meses e dias (certidão com colunas por período).
+  - Formação em Gestão de RH (12 módulos, 96 perguntas, manual em Word).
+  - Guião do Utilizador com Leitura e Auto-avaliação (80 perguntas).
+  - Assistente: Redigir um Documento, Relatório com os Números, Rever o Texto,
+    Guardar em Word.
+  - Todas as bandeiras nos emojis.
+
+VERSÃO 2.8.1 (Novembro de 2026)
+  - Código de ligação novo, a começar por «SGRH2-» (só maiúsculas e algarismos).
+    O código antigo «SGRH1-» estragava-se ao passar pelo WhatsApp (que apaga os
+    «_»). Gere um código novo no computador principal: Sincronização › «Usar o
+    SGRH noutro computador» › «Código de Ligação» › «Guardar como Ficheiro».
+    Envie o ficheiro .txt (como documento) e, no computador novo, use «abra o
+    ficheiro do código (.txt)» no ecrã de entrada.
+  - Para que o botão «Código de Ligação» exista, o computador principal tem de
+    ter esta versão (publique-a primeiro em Actualizações).
+
+VERSÃO 2.8.0 (Novembro de 2026)
+  Instalar
+  - A forma mais simples: publique «SGRH-Maravia-2.8.0.exe» em Sincronização ›
+    Actualizações › «Publicar uma Versão» (arraste o .exe e a chave de
+    publicação para a caixa). Os outros computadores recebem a versão sozinhos,
+    com barra de progresso.
+  - O .exe que sai deste pacote NÃO traz a ligação à nuvem. Para levar o
+    programa a um computador novo, use em Sincronização › «Usar o SGRH noutro
+    computador» o botão «Guardar uma Cópia do Programa» (grava um .exe já
+    ligado) ou o «Código de Ligação» (cola-se no ecrã de entrada).
+  - O código do script do Google não mudou nesta versão.
+
+  Computador novo só com a conta
+  - Abra a cópia ligada, escreva o utilizador e a palavra-passe e entre. O
+    programa vai buscar os dados à nuvem com barra de progresso (percentagem,
+    MB, velocidade, tempo estimado). Não pede ficheiros nem ajuda de um
+    Administrador. Se a Internet cair, «Tentar de Novo» ou «Entrar e continuar
+    depois».
+  - As contas existentes não são obrigadas a mudar a palavra-passe; só quando
+    foi o Administrador a defini-la.
+
+  Outras novidades
+  - Emojis ao estilo do WhatsApp (categorias, pesquisa, recentes, tom de pele).
+  - Assistente com botão redondo, janela compacta e histórico que segue o
+    utilizador em qualquer computador.
+  - Prova de Vida: Seleccionar Todos os Pendentes, Inverter e Limpar.
+  - Formação: Guião com imagens, 8 lições com 40 perguntas, «Repetir as
+    Erradas», certificado e visita guiada completa.
+  - Listas Suspensas: Director do Serviço Distrital, 1ª a 12ª Classe,
+    12ª + 1 a 12ª + 3, Licenciatura, Mestrado, Doutoramento.
+  - Pirâmide etária com números; mapa e satélite sem bloqueios e guardados
+    para uso sem Internet; Atribuir Postos pelo Nome com relatório claro.
+  - Menos pedidos à nuvem e repetição automática quando ela está ocupada
+    (acaba com o erro «resposta inesperada (código 200)»).
+
+VERSÃO 2.7.0 (Novembro de 2026)
+  Instalar
+  - Copie «SGRH-Maravia-2.7.0.exe» para a pasta do programa (ao lado da pasta
+    «dados») e abra-o, ou publique-o em Sincronização › Actualizações ›
+    «Publicar uma Versão» (arraste o .exe e a chave de publicação para a caixa;
+    o número da versão e as novidades são lidos do próprio programa).
+  - Actualizar o código do script (recomendado, não obrigatório): em
+    Sincronização › «Código do Script», copie o código novo, cole-o no editor
+    do Apps Script, guarde e faça «Gerir implementações › Editar › Nova
+    versão». Sem isto tudo funciona; o assistente só lê documentos mais
+    curtos (cerca de 3000 caracteres).
+
+  Mensagens
+  - Chegam em poucos segundos (o programa verifica a caixa de 10 em 10
+    segundos enquanto a pessoa está a usar o programa). Toca um aviso curto
+    só quando chega uma mensagem nova (pode desligar em Preferências).
+  - Emojis (botão 😊), anexos de qualquer formato até 25 MB (também .zip),
+    colar ou arrastar ficheiros para a caixa de escrita. Os anexos ficam
+    disponíveis 30 dias (Configuração › Mensagens e Planeamento).
+  - Editar uma mensagem nos primeiros 15 minutos e apagar as suas mensagens
+    (passa a «Mensagem apagada» para todos). O sinal ✓✓ indica que foi lida.
+
+  Aspecto e preferências
+  - Clique no ícone da paleta (ou no seu nome) › Preferências: Claro, Escuro
+    ou Automático (segue o Windows), cor de destaque, tamanho da letra,
+    densidade das listas, menos animações, página ao entrar e som das
+    mensagens. Ficam na sua conta (valem em qualquer computador).
+  - O sino passa a ser o Centro de Notificações (mensagens, pedidos de
+    acesso, alterações recebidas) com os Alertas e Prazos em cartões.
+  - A visita guiada aponta para cada parte do ecrã e aparece só uma vez por
+    pessoa, depois de definir a palavra-passe.
+  - A palavra-passe nova só é pedida no primeiro acesso ou quando o
+    Administrador a repõe.
+
+  Novas páginas
+  - Conhecimento › Guião do Utilizador (Word ou PDF) e Formação e
+    Auto-avaliação (lições, perguntas e certificado interno).
+  - Carreira e Desempenho › Sucessão nos Cargos de Chefia.
+  - Planificação e Relatórios › Análise de Pessoas e Necessidades de
+    Professores (rácio alunos/professor mudável na Configuração).
+  - Administração › Listas de Sugestões: valores sugeridos nos campos
+    (função, disciplina, área, habilitações). Vêm da folha «Listas
+    Suspensas» do ficheiro «RH_Base_de_dados_COMPLETO.xlsx» (pasta Biblioteca
+    › 03 Modelos e procedimentos); «Importar do Excel» lê-a de novo.
+  - Evolução: clique num ano da tabela para ver as pessoas contadas e lançar
+    os números oficiais desse ano (homens, mulheres, docentes, não docentes).
+
+  Documentos e ficheiros
+  - Ver anexos, documentos da Biblioteca e anexos das mensagens dentro do
+    programa (imagem, PDF, Word, Excel, texto, .zip), sem transferir.
+  - Arrastar e largar: anexos da ficha, folhas de salários (também um .zip
+    com vários meses e anos), mensagens e assistente.
+  - Ficha Individual: fotografia à esquerda, novas finalidades, percurso e
+    colocações, despachos completos, radar das competências e aspas “ ”.
+  - Biblioteca: nomes completos dos diplomas, resumo de cada documento,
+    apagar (só o Administrador; fica uma cópia em dados\biblioteca-apagados)
+    e limpeza automática dos ficheiros temporários do Word e do LibreOffice
+    (lu….tmp, .~lock.…#).
+  - Excel: «Situação a … · Fonte» no fim da tabela, impressão ajustada à
+    página e folha «Índice» quando há 3 ou mais folhas.
+  - Cópias de Segurança › «Validar»: confirma que a cópia abre bem, sem
+    mexer nos dados.
+
+  MUDAR DE CONTA (por exemplo, para a conta institucional)
+  Só o Administrador máximo. Os dados, as contas e as palavras-passe não
+  mudam e não é preciso reinstalar nada.
+  1. Entre na conta nova do Google, crie uma pasta no Drive (ex.: «SGRH
+     Marávia») e copie a ligação da pasta (Partilhar › Copiar ligação).
+  2. Em script.google.com crie um projecto novo, apague o conteúdo e cole o
+     código da ligação «código do script» do cartão «Mudar para Outra Conta»
+     (Sincronização) – esse já leva o segredo deste sistema. Guarde. Implementar › Nova implementação › Aplicação Web ›
+     Executar como: Eu · Quem tem acesso: Qualquer pessoa › Implementar ›
+     autorize e copie a ligação da aplicação Web.
+  3. Assistente na conta nova: crie uma chave nova em aistudio.google.com e
+     guarde-a nas Propriedades do script como GEMINI_CHAVE (e, se quiser,
+     GEMINI_MODELO = gemini-3.5-flash-lite), como fez na primeira conta.
+  4. No SGRH: Sincronização › «Mudar para Outra Conta»: cole as duas
+     ligações, «Testar» e depois «Mudar Agora». O programa copia tudo para a
+     conta nova e deixa um aviso cifrado na conta antiga; cada outro
+     computador muda sozinho na sincronização seguinte.
+  5. Gere um pacote de instalação novo (já com a conta nova) para os
+     computadores que venham a ser instalados.
+  6. Só apague a conta ou a pasta antigas depois de todos os computadores
+     terem sincronizado (veja a lista de computadores em Sincronização).
+
+  Correcções
+  - Auditoria sem o erro «Cannot read properties of null»; mostra todos os
+    utilizadores e computadores; mudar de página enquanto carrega já não dá
+    erro.
+  - PDF sem a borda verde.
+  - Assistente com a saudação certa para a hora.
+  - «N por enviar» explica o que falta e tem «Enviar Agora».
+  - Mapa só com as 14 localidades de Marávia (já não aparece Minga).
+  - Pedido de acesso com telefone e motivo obrigatórios; o ecrã de entrada
+    avisa sozinho quando o pedido é aprovado.
+  - Botões, títulos e nomes dos modelos em Title Case.
+
+VERSÃO 2.6.0 (Novembro de 2026)
+  Acesso sem complicações
+  - A CONTA É A CHAVE. Em qualquer computador com o programa da instituição,
+    entre com a sua conta: o programa recebe a chave e os dados pela sua
+    conta. Isto vale também para um computador que tenha outra chave (por
+    exemplo, uma instalação de teste): os dados que lá estavam ficam numa
+    pasta «dados-anteriores-…» ao lado da pasta «dados», e o computador passa
+    a usar os dados da instituição. Não é preciso o Administrador nem a
+    chave de recuperação. É preciso Internet nesse momento.
+  - Uma conta criada noutro computador: se ainda não chegou a este, o
+    programa vai buscá-la à nuvem quando a pessoa tenta entrar.
+  - Pedir acesso SEM código: no ecrã de entrada, «Pedir acesso», preencher e
+    aguardar o correio (normalmente até 30 minutos). O Administrador é avisado
+    (correio e sino) e decide em Administração › Pedidos de Acesso.
+    Em Configuração › Instituição pode indicar o «Contacto da Repartição»
+    (telefone ou WhatsApp), que aparece a quem faz o pedido.
+  - Computador emprestado: ao trocar de utilizador, o programa propõe enviar
+    o que falta e apagar os dados desse computador.
+  - CHAVE DE EMERGÊNCIA – para que serve: só para crises (o único
+    Administrador perdeu a palavra-passe, todas as contas bloqueadas, a conta
+    do serviço na nuvem foi trocada). Liga um computador vazio sem depender
+    de nenhuma conta. Guarde-a numa pen e num cofre. No dia-a-dia NÃO é
+    precisa: basta entrar com a conta.
+
+  Assistente
+  - Botão «Assistente» no canto inferior direito, em todas as páginas, com
+    painel próprio (já não está nas Mensagens). Respostas formatadas, com
+    ligações directas às páginas, botão de copiar e sugestões. Pode anexar
+    uma captura de ecrã (ou colá-la com Ctrl+V). Guarda o histórico das
+    conversas de cada utilizador (cifrado, só neste computador; botão do
+    caixote para começar de novo). Cumprimenta só na primeira conversa do dia.
+  - É preciso pôr o código novo do serviço (Sincronização › «Código do
+    script», manter SEGREDO e NOTIFICAR, Implementar › Gerir implementações ›
+    Editar › Nova versão). O serviço passa sozinho para outro modelo quando o
+    escolhido estiver ocupado ou deixar de existir, e limpa os contadores
+    diários antigos.
+
+  Ecrã e documentos
+  - Datas: calendário do próprio programa, sempre dd/mm/aaaa, com escolha
+    rápida do mês e do ano; também se pode escrever (as barras aparecem
+    sozinhas).
+  - Editor: régua vertical; na barra, entrelinha, espaço depois do parágrafo,
+    margens (Normal, Estreita, Moderada, Larga, Ofício) e orientação
+    Vertical/Horizontal; mais tipos de letra. As escolhas valem para os
+    documentos da sessão; para mudar sempre: Configuração › Configurações dos
+    Documentos.
+  - Word sem os símbolos «↵»: cada linha é um parágrafo normal.
+  - Pré-visualização com «Orientação: Vertical / Horizontal».
+  - Ordinais sem ponto: 1ª, 2ª … 12ª; 1º, 2º.
+  - Excel: corrigido o número gigante por cima da tabela ao imprimir.
+  - Tema «Moderno» (novo padrão): menu claro, só títulos e ícones discretos.
+    Novo tema «Leitura». Os outros temas continuam (ícone da paleta no topo).
+  - Menus reorganizados: Auditoria e Pedidos de Acesso em Administração;
+    relatórios juntos; «Relatório Periódico» (mensal a anual).
+  - Visita guiada na primeira entrada de cada utilizador (revê-se no menu do
+    utilizador ou em F1).
+  - Nova mensagem com cartões das pessoas, pesquisa e quem está ligado.
+  - Auditoria: computador de cada registo; os Administradores vêem também os
+    registos dos outros computadores; entradas falhadas; actividade por dia;
+    aviso de actividade invulgar (muitas eliminações).
+  - Movimentos: a mudança de escola guarda o local anterior no percurso da
+    ficha; as nomeações preenchem as datas de provimento; no fim pode emitir
+    logo o documento do acto.
+
+VERSÃO 2.5.0 (Novembro de 2026)
+  Navegação e ecrã
+  - Em todas as páginas aparece o caminho (Grupo › Página › Ficha) e o
+    botão «‹ Voltar» (também Alt+←).
+  - Ícones no topo: mensagens, aniversariantes (hoje e próximos dias), prova
+    de vida do mês por fazer e o sino dos alertas com a cor do mais grave
+    (vermelho = urgente). A janela dos alertas agrupa por gravidade e tipo.
+  - Ecrã bloqueado: «Domingo, 29 de Novembro às 08:39» (só o dia da semana
+    e o mês com maiúscula). O olho da palavra-passe já não aparece repetido.
+  - Datas sempre em dd/mm/aaaa na janela do programa.
+
+  Documentos (Word, PDF, impressão)
+  - Configuração › «Configurações dos Documentos»: tipo e tamanho de letra,
+    espaço entre linhas e entre parágrafos, alinhamento, margens, letra das
+    tabelas e cor dos cabeçalhos das tabelas. Por definição: Times New Roman
+    12, entrelinha 1,15, 6 pt depois do parágrafo, texto justificado, NENHUMA
+    linha com avanço, margens 2,5 / 2,5 / 3 / 2 cm.
+  - Pré-visualização numa folha A4 antes de guardar ou imprimir, com
+    «Guardar em Word», «Guardar em PDF» e «Imprimir» (pode desligar-se nas
+    Configurações dos Documentos). O PDF sai limpo, sem cores nem molduras
+    do programa (por exemplo, nos despachos).
+  - Editor dos documentos e relatórios com menus (Ficheiro, Editar, Inserir,
+    Formatar, Tabela), régua com as margens, tipo e tamanho de letra, cor,
+    tabelas (Tab passa à célula seguinte), imagens, quebras de página, data
+    por extenso, bloco de assinatura, localizar e substituir e contagem de
+    palavras. A folha no ecrã usa a letra, o espaçamento e as margens
+    configurados.
+  - Excel: emblema isolado no topo, centrado sobre a tabela; República,
+    Província, Governo do Distrito, Serviço Distrital e Repartição em linhas
+    separadas e unidas só por cima das colunas da tabela.
+  - Ficha individual: finalidade (uso interno, arquivo do processo,
+    verificação de dados, prova de vida, processo administrativo), cores
+    neutras (ou o verde do programa), fotografia à direita alinhada com a
+    identificação, data ao centro e o cargo e a assinatura por baixo.
+  - Nova Certidão de Contagem de Tempo de Serviço (Documentos e Modelos e
+    botão no cartão «Tempo de serviço» da ficha).
+
+  Pessoal, escolas e avaliação
+  - Percurso de provimento na ficha: início do contrato, contrato sem visto
+    do Tribunal Administrativo, nomeação provisória e definitiva. A contagem
+    do tempo de serviço (total e efectivo, descontando faltas injustificadas
+    e licenças sem vencimento) aparece na ficha. Os dados que já existiam
+    não foram alterados: os campos novos só acrescentam informação.
+  - Escolas e Sectores: director (da base ou escrito à mão), director adjunto
+    pedagógico, contacto e nomeação; quando não está registado, o programa
+    usa o funcionário com a função de Director. Nova nomenclatura (EP 1.ª–6.ª,
+    EB 1.ª–9.ª, ES 7.ª–12.ª) mantendo a antiga; quando a escola muda de nome
+    ou de tipo, o nome anterior fica guardado (e continua a ser reconhecido
+    nas importações).
+  - Alunos e turmas por classe em cada escola (opcional) e importação a
+    partir do Excel (botão «Alunos e turmas (Excel)», com modelo).
+  - Mapa: as localidades dos distritos vizinhos são retiradas (só Marávia).
+  - Estrutura etária com mais situações: idade média por carreira e sexo,
+    carreira, tipo de escola e posto por faixa etária, idade de ingresso,
+    jovens (menos de 35) e pessoal a 5 anos ou menos do limite de idade.
+  - Fichas de classificação por ano (Avaliação › «Modelos por ano»): folha
+    antiga de 200 pontos (12 indicadores, 3 períodos; Muito Bom 170–200,
+    Bom 140–169, Regular 100–139, Mau < 100), Ficha Anual da Resolução
+    n.º 19/2019 e fichas do SAD 2026. Na ficha do docente: «Folha antiga
+    (200 pontos)» para lançar os anos passados. O gráfico de desempenho do
+    funcionário junta todos os modelos (a folha antiga conta total ÷ 10).
+
+  Dados
+  - Importar e Exportar › «Exportar a base completa (.zip)»: um Excel por
+    tipo de dados; complete os zeros e as células vazias e importe o mesmo
+    .zip. Os zeros da base antiga já não substituem valores; crachás
+    repetidos são avisados; o crachá em branco é aceite (pessoal novo).
+  - Biblioteca: «Actualizar» (novo ficheiro; o anterior fica guardado) e
+    «Anexar ficheiro» às leis que só tinham a referência.
+  - Auditoria no menu Geral: filtros por datas, acção, colecção e
+    utilizador, resumo por utilizador e Excel. Regista também os documentos
+    emitidos e as exportações.
+  - Sincronização automática quando é precisa: 2 minutos depois de cada
+    alteração, logo que a Internet volta e de 15 em 15 minutos.
+
+  Acesso e computadores
+  - «Pedir acesso» no ecrã de entrada (na 2.6 deixou de pedir código). O Administrador recebe um
+    aviso (sino e correio), escolhe o perfil e aprova ou recusa. A pessoa
+    recebe a resposta por correio e, no mesmo computador, clica em «Já fiz
+    um pedido – ver a resposta» e entra com a palavra-passe que escolheu.
+    A palavra-passe nunca viaja: só a sua impressão cifrada.
+  - Chave de emergência (Sincronização, só Administrador máximo): ficheiro
+    .sgrhligacao (ou código de texto), trancado com uma palavra-passe
+    própria. Numa crise liga qualquer computador e transfere os dados.
+    Guarde-a numa pen ou num cofre; não a envie por correio.
+  - Computador emprestado: ao entrar marque «Este computador não é meu»; no
+    fim, clique no seu nome › «Desligar este computador»: envia o que falta
+    e apaga do computador os dados, as chaves e a ligação. «Trocar de
+    utilizador» termina a sessão.
+  - As versões novas instaladas pela actualização levam a ligação embutida:
+    o mesmo .exe pode ser copiado para outro computador e lá basta entrar
+    com a conta (Internet só na primeira vez).
+  - Utilizadores em Excel (modelo «Utilizadores», só Administrador máximo):
+    sem palavras-passe; as contas novas recebem uma palavra-passe provisória
+    (lista para imprimir e entregar), mudada na primeira entrada.
+  - A Sincronização deixa de aparecer aos Técnicos de RH (só Administradores).
+
+  Mensagens e assistente
+  - Mensagens privadas entre utilizadores (menu Geral › Mensagens), cifradas
+    de ponta a ponta: só o remetente e o destinatário as lêem; nem os
+    Administradores nem o serviço na nuvem. Orientações do Chefe a todos.
+    Lista de quem está ligado (neste e nos outros computadores, com a
+    sincronização activa). Nota: se o Administrador redefinir a
+    palavra-passe de alguém, as mensagens antigas dessa pessoa deixam de
+    poder ser abertas (é o preço da privacidade).
+  - Assistente (Mensagens › Assistente, ou F1 › «Perguntar ao assistente»):
+    opcional e gratuito. Ver «ASSISTENTE GRATUITO» abaixo.
+
+  O QUE O ADMINISTRADOR TEM DE FAZER UMA VEZ (serviço no Google Apps Script)
+  - Os avisos por correio dos pedidos de acesso e o assistente precisam do
+    código novo do serviço: em Sincronização › «Código do script»
+    (ou exemplos\SGRH-Sincronizacao.gs no código-fonte) copie o código, cole-o
+    no Apps Script mantendo o vosso SEGREDO e o NOTIFICAR, e faça Implementar ›
+    Gerir implementações › Editar (lápis) › Versão: «Nova versão» › Implementar.
+    O ID de implementação não muda. Sem isto tudo funciona, mas sem correio.
+
+  ASSISTENTE GRATUITO (opcional)
+  - Usa o Gemini da Google no plano gratuito (sem cartão), através do vosso
+    próprio serviço Apps Script: o programa não guarda nenhuma chave.
+    1. Entre em https://aistudio.google.com com a conta Google do serviço
+       e crie uma «API key» (Get API key › Create API key).
+    2. No Apps Script: Configurações do projecto (roda dentada) ›
+       Propriedades do script › Adicionar: GEMINI_CHAVE = a chave criada.
+       (Opcional: GEMINI_MODELO, por omissão gemini-2.5-flash.)
+    3. Volte a implementar a nova versão (como acima).
+  - É gratuito porque o plano gratuito do Google AI Studio dá um número de
+    pedidos por dia sem custo; o serviço limita a 200 perguntas por dia.
+  - Privacidade: no plano gratuito a Google pode usar as perguntas para
+    melhorar os seus produtos. Por isso o programa retira os nomes dos
+    funcionários e os números longos antes de enviar, e só manda a pergunta
+    e o nome da página. Não escreva dados pessoais nas perguntas.
+
+  O QUE AINDA NÃO FICOU FEITO
+  - Movimentos/despachos: aguardam os pormenores que vai indicar.
+  - Versão Web e telemóvel (Fases 5 e 6).
+
+VERSÃO 2.4.2 (Novembro de 2026) – correcção
+  - As versões 2.4.0 e 2.4.1 não abriam: uma biblioteca usada para o PDF
+    directo impedia o programa de arrancar. Foi substituída. Use a 2.4.2
+    (pode apagar a 2.4.0 e a 2.4.1).
+
+VERSÃO 2.4.1 (Novembro de 2026) – correcção
+  - Se estiver aberta uma versão mais antiga (por exemplo, a 2.3.0), a versão
+    nova pergunta «Fechar a versão 2.3.0 e abrir a versão 2.4.1?»; com «Sim»
+    fecha a antiga e abre-se. Antes aparecia só um aviso e o programa não abria.
+  - As mensagens do arranque aparecem sempre por cima das outras janelas e
+    qualquer falha grave fica escrita em dados\registo.log.
+
+VERSÃO 2.4.0 (Novembro de 2026)
+  - Janela própria do programa. O SGRH-Marávia deixa de abrir no Microsoft
+    Edge («modo aplicação») e passa a ter a sua janela, com o componente
+    Microsoft Edge WebView2 que vem com o Windows 10 e 11. Se o computador
+    não tiver o componente, o programa oferece-se para o instalar (precisa
+    de Internet) e, se não for possível, continua a abrir no Edge.
+  - Ficheiros pelas janelas do Windows: os documentos Word e Excel, as
+    cópias, a chave de recuperação e os pacotes são gravados com a janela
+    «Guardar como», na pasta escolhida (o programa lembra a última). Depois
+    de gravar aparecem «Abrir» (abre o .docx no Word ou o .xlsx no Excel) e
+    «Mostrar na pasta» (Explorador). Os anexos e os documentos da Biblioteca
+    abrem no programa do Windows. A chave .key pode ser escolhida
+    directamente no computador («Escolher o ficheiro .key no computador…»).
+  - PDF directo: «Imprimir» passa a oferecer «Guardar em PDF». O PDF é
+    criado sem a janela de impressão, com o Autor e as restantes
+    propriedades preenchidas. (No modo de rede, nos outros computadores,
+    continua a impressão normal do navegador.)
+  - Gráficos verdadeiros do Word e do Excel: no Word, clique com o botão
+    direito no gráfico › «Editar dados»; no Excel, os números ficam na folha
+    «Gráficos» e o gráfico muda quando se mudam as células. Botão «Word»
+    novo em Relatórios e Estatísticas e em Evolução do Efectivo; gráficos no
+    Excel da Evolução do Efectivo e da Prova de Vida.
+  - Ficha técnica de cada gráfico (botão ⓘ no canto do gráfico): fonte,
+    data, forma de cálculo e total. Vai também para o Word, o PDF e o Excel.
+    Tecla F1: ajuda sobre a página aberta.
+  - Pacote de dados por pen (.sgrhdados), em Cópias de Segurança: «Gravar
+    pacote de dados» num computador e «Abrir pacote de dados…» no outro.
+    O pacote vai cifrado (AES-256) e cada ficheiro é conferido por SHA-256.
+    Ao abrir, os dados são FUNDIDOS registo a registo (nada se perde; fica a
+    versão mais recente de cada ficha; as diferenças vão para Conflitos) e
+    é feita uma cópia de segurança antes. Os dois computadores têm de usar
+    a mesma chave dos dados (o que já acontece com a sincronização ou com o
+    pacote de instalação). As eliminações não passam pelo pacote.
+  - Qualidade dos Dados: catálogo das regras de validação com códigos
+    (Q-01 a Q-24, por exemplo «Q-07 – NUIT sem 9 dígitos»), coluna «Código»
+    e exportação do catálogo para Excel.
+  - A primeira procura de actualizações é feita logo ao abrir e ao entrar
+    (antes podia demorar até 30 minutos).
+  - ACTUALIZAR DA 2.3 PARA A 2.4: depois de «Actualizar agora», a janela do
+    Edge recarrega com a versão nova, abre a janela própria e mostra «Esta
+    janela do Microsoft Edge já não é necessária»: feche a janela do Edge.
+    Entre de novo com a sua conta na janela nova.
+
+VERSÃO 2.3.0 (Novembro de 2026)
+  - Dois níveis de Administrador. O Administrador máximo (Chefe da Repartição
+    de RH) gere as contas, os códigos de ligação, a chave de recuperação, os
+    restauros e as actualizações. O Administrador médio trabalha com os dados,
+    liga/desliga e corre a sincronização e vê os conflitos, mas não vê os
+    códigos nem gere contas. Ao abrir a 2.3 pela primeira vez, os
+    Administradores existentes ficam como «máximo»; em Utilizadores, o máximo
+    escolhe quem passa a médio.
+  - Pacote de instalação (Sincronização › Ligação › «Pacote de instalação»):
+    cópia do programa com os três códigos escondidos lá dentro. Num computador
+    novo basta abrir o pacote e entrar com o utilizador e a palavra-passe; o
+    programa transfere tudo. Não é preciso o ficheiro .key.
+    IMPORTANTE: cada pessoa tem de entrar UMA VEZ com a 2.3 num computador já
+    ligado para que a sua conta passe a funcionar em computadores novos.
+  - Actualizações automáticas (Sincronização › Actualizações do programa).
+    Para publicar: «Publicar uma versão», escolher o novo .exe, escrever as
+    novidades, marcar se é obrigatória e o prazo, e indicar o ficheiro
+    SGRH-chave-de-publicacao.key (pasta «Publicação (Reservado)»). Os
+    computadores recebem o aviso, instalam com um clique e reiniciam. Sem a
+    chave de publicação ninguém consegue publicar versões falsas.
+  - Opção «Perguntar antes de sincronizar» (Sincronização › Funcionamento).
+  - Importação pelos modelos Excel com cópia de segurança automática e
+    «Desfazer»; «O que há de novo»; leitura e acessibilidade (letra, contraste,
+    animações) no menu do utilizador.
+
+VERSÃO 2.2.1 (Novembro de 2026) – correcções
+  - As mensagens de falha da sincronização deixam de mostrar o endereço do
+    serviço remoto e o texto técnico: aparece só, por exemplo, «Sem ligação à
+    Internet – a sincronização é retomada automaticamente». O registo interno
+    (dados\registo.log) é limpo dos endereços escritos por versões anteriores.
+  - Contas com o mesmo nome de utilizador criadas em computadores diferentes
+    para pessoas diferentes (por exemplo, «admin» na configuração inicial de
+    cada computador) deixam de se substituir: a conta deste computador passa a
+    entrar como «admin-2» (com a mesma palavra-passe) e o caso aparece em
+    Sincronização › Conflitos. Assim ninguém entra com o nome de outra pessoa.
+  - Importar a chave de recuperação: o programa lê o ficheiro .key sem o
+    enviar como ficheiro (corrige o erro «Failed to fetch») e aceita também a
+    chave colada a partir do Bloco de Notas. O mesmo em «Recuperar dados de
+    outro computador».
+
+O QUE HÁ DE NOVO NA VERSÃO 2.2
+  - Sincronização entre computadores, gratuita: dados, fotografias, anexos,
+    Biblioteca, mapas e documentos gerados ficam iguais em todos os computadores
+    da Repartição. Trabalha-se sem Internet; com ligação, o programa envia e
+    recebe as alterações a cada 15 minutos (e pelo menos uma vez por dia).
+    Fusão registo a registo; se duas pessoas alterarem a mesma ficha fica a
+    versão mais recente e a outra aparece em «Conflitos» para revisão.
+    Tudo vai cifrado (AES-256). Ver «SINCRONIZAÇÃO» abaixo.
+  - Prova de Vida: lista mensal (mês do aniversário ou mês de excepção
+    indicado na ficha), quem já fez, alertas do mês e previsão de 12 meses.
+  - Previdência Social: processos de aposentação, pensões, subsídios, juntas
+    de saúde e acidentes em serviço. Só o Chefe da Repartição de RH
+    (Administrador) e quem ele autorizar vêem os nomes. Os casos confidenciais
+    de saúde só são vistos com o acesso «Casos confidenciais». Os restantes
+    utilizadores vêem apenas as contagens.
+  - Avaliação do pessoal docente pela Ficha de Classificação Anual (Resolução
+    n.º 19/2019): professores em sala de aula; os docentes em funções
+    administrativas continuam na ficha do pessoal técnico. «Copiar do ano
+    anterior», classificação do ano anterior, fichas digitalizadas anexadas e
+    «Lançar histórico (desde 2018)».
+  - Perfil de desempenho com gráfico radar das competências e evolução das
+    classificações no resumo de cada funcionário.
+  - Evolução do Efectivo: histórico por ano desde 2018 e projecção pelas
+    aposentações; números oficiais podem ser registados para os anos antigos.
+  - Modelos de dados Excel (.xlsx) para todos os tipos de dados: o mesmo
+    ficheiro serve para exportar e importar (Importar e Exportar › Modelos de
+    dados). A importação da Tabela Salarial Única foi corrigida.
+  - Documentos Word passam a ser .docx verdadeiros (Autor e «Guardado por»:
+    Alberto Adélia Manhice), com emblema mais pequeno e nova Ficha Individual.
+    Biblioteca convertida para .docx/.xlsx e pastas com maiúsculas iniciais.
+  - Gráficos com valores e percentagens.
+  - Bloqueio do ecrã após 30 minutos sem uso (configurável) ou a pedido
+    (cadeado no topo ou Ctrl+L); desbloqueio com a palavra-passe.
+  - «Palavra-passe» em vez de «palavra-passe», com o ícone do olho para mostrar.
+  - Percurso editável (movimentos, colocação, habilitações, observações,
+    carreira) e fotografias com recorte e enquadramento.
+
+SINCRONIZAÇÃO ENTRE COMPUTADORES (Google Drive, gratuito)
+O serviço usa uma conta Google (gratuita) e um pequeno script. Os ficheiros
+ficam numa pasta do Google Drive, cifrados e com nomes aleatórios.
+1. No Google Drive crie uma pasta (ex.: «SGRH-Marávia – Dados»). Abra-a: o
+   ID da pasta é o código depois de /folders/ no endereço.
+2. Crie uma folha de cálculo do Google; Extensões › Apps Script. Cole o código
+   de «SGRH-Sincronizacao.gs» (também em Administração › Sincronização ›
+   «Código do script») e mude SEGREDO e NOTIFICAR.
+3. Implementar › Nova implementação › Aplicação Web · Executar como: Eu ·
+   Quem tem acesso: Qualquer pessoa. Autorize. Copie o «ID de implementação»
+   (começa por AKfycb…).
+4. No SGRH: Administração › Sincronização › Ligação: ID de implementação, ID
+   da pasta e o mesmo segredo; marque «Ligação activa» e «Sincronizar
+   automaticamente»; «Gravar e testar». Depois «Sincronizar agora».
+5. Outro computador: copie o programa, abra-o e, no ecrã de configuração
+   inicial, escolha «Recuperar dados de outro computador»: indique os mesmos
+   dados e a chave de recuperação (Administração › Sincronização › «Exportar
+   a chave»). Entre depois com a sua conta habitual.
+Só o Administrador vê e altera estes dados; o programa não mostra onde os
+dados ficam guardados. A versão 2.1 do script deixa de servir: substitua o
+código e crie uma nova versão da implementação.
+
+ACESSOS RESERVADOS (Administração › Utilizadores)
+  Previdência Social ............ técnico da Previdência Social
+  Casos confidenciais de saúde .. gestor financeiro e ponto focal
+  O Administrador (Chefe da Repartição de RH) tem todos os acessos.
+
+O QUE HÁ DE NOVO NA VERSÃO 2.1
+  - Base de Dados de Outubro de 2026 (base-inicial-RRH-2026.json): nomes no
+    formato normal (João dos Santos), NUIT completados a partir das folhas de
+    salários do e-CAF, enquadramento TSU de 2023 (definitivo) em cada ficha e
+    escolas com os nomes, códigos, postos, localidades e coordenadas oficiais
+    (Escolas_2026.xlsx). Ver «Cruzamento base 2026 – folhas e enquadramentos.xlsx».
+  - Relatório da Repartição: mensal, trimestral, semestral ou anual, no formato
+    do Relatório Anual RRH e do modelo trimestral da DPE; tabelas calculadas,
+    texto editável com barra de formatação (negrito, listas, justificar),
+    gravação automática, Word, impressão e Excel das tabelas.
+  - Folhas de Salários (e-CAF): carregue os PDF das subfolhas para completar
+    NUIT, ver abonos, códigos e nomes dos descontos e descontos bancários;
+    separador «Remuneração» na ficha (só para a equipa de RH).
+  - Previsões e Necessidades: professores por escola (turmas com professor
+    único no EP), admissões projectadas, aposentações a 3/5/10 anos e
+    necessidades de formação.
+  - Tabela Salarial: exportar/importar em Excel e preencher pela folha.
+  - Carreiras: Antes e Agora: evolução das carreiras, equivalências e
+    enquadramentos 2023 do distrito. Biblioteca com mais 30 documentos
+    (enquadramentos, SIGEDAP, modelos do SDEJT, legislação de referência).
+  - Novos modelos de documentos: nomeação provisória (proposta, despacho e
+    diploma, também para vários admitidos de uma vez), proposta de comissão de
+    serviço, cessação de funções, ordem de serviço, transferência externa,
+    despacho conjunto e auto de entrega de pastas. Texto editável e justificável.
+  - Títulos com maiúsculas iniciais em toda a interface e nos Excel; correcção
+    de nomes em maiúsculas em «Qualidade dos Dados».
+
+ACTUALIZAR A BASE PARA 2026
+  Administração › Importar e Exportar › «Base de Dados (ficheiro JSON)»:
+  escolha base-inicial-RRH-2026.json e carregue em «Carregar / actualizar a
+  base». Se já tem dados, a base é FUNDIDA: cada funcionário é reconhecido pelo
+  NUIT, crachá ou nome e a ficha é actualizada; os novos são acrescentados;
+  as escolas antigas sem pessoal ficam inactivas. Faz-se uma cópia antes.
+
+O QUE HÁ DE NOVO NA VERSÃO 2.0
+  - Visual renovado: 9 temas de cores (Floresta, Claro, Escuro, Meia-noite,
+    Oceano, Terracota, Ardósia, Moçambique e Alto contraste), ícones, menu com
+    grupos recolhíveis e paleta de comandos (Ctrl+K).
+  - Ficha individual moderna, com fotografia de perfil, percurso e anexos.
+  - Fotografia do utilizador na barra superior (menu do utilizador › O meu perfil).
+  - Mapa do Distrito no Painel e em página própria: distrito, postos
+    administrativos e localidades, com base na localização das escolas.
+  - Excel com estilo: cabeçalho institucional com o Emblema da República,
+    tabelas formatadas, gráficos incluídos e modelos de importação com listas.
+  - Emblema da República de Moçambique nos documentos Word e impressos
+    (pode ser desligado em Configuração).
+  - Novos módulos: Expediente e Tramitação, Qualidade dos Dados, Regras e
+    Fontes Legais, Sugestões (com ligação ao Google Sheets e aviso por correio
+    electrónico) e Relatório periódico (mensal, trimestral, semestral, anual).
+  - Segurança: cópias cifradas (AES-256), palavras-passe mínimas de 8 caracteres,
+    bloqueio após tentativas falhadas, acesso em rede por HTTPS e recuperação
+    automática de ficheiros danificados.
+
+COMO ABRIR
+1. Faça duplo clique em «SGRH-Maravia.exe».
+2. O sistema abre na sua própria janela (componente Microsoft Edge WebView2,
+   incluído no Windows 10 e 11; não precisa de Internet nem de instalação).
+   O programa precisa do Windows 10 ou 11. Num Windows sem o componente, o
+   programa oferece-se para o instalar e, se não for possível, abre no Edge.
+3. Actualização: de preferência pelas actualizações automáticas; à mão,
+   feche o programa e substitua o SGRH-Maravia.exe pelo novo
+   (SGRH-Maravia-2.4.2.exe pode ser renomeado). A pasta «dados» continua válida.
+4. Instalação nova: crie a conta do Administrador e, se quiser, carregue a
+   base «base-inicial-RRH-2026.json» (862 funcionários).
+5. Para fechar: feche a janela ou use o menu do utilizador › «Encerrar o programa».
+
+Se o Windows mostrar «O Windows protegeu o seu PC» (SmartScreen), clique em
+«Mais informações» › «Executar mesmo assim». O programa não está assinado
+digitalmente, por isso o aviso é normal.
+
+PASTAS E FICHEIROS
+  SGRH-Maravia.exe                 o programa
+  dados\                           todos os dados, anexos, fotografias, mapas,
+                                   registo de actividades e cópias (dados\copias)
+  dados\.chave\copias.key          chave das cópias cifradas – NÃO apague
+  dados\janela.json                última pasta escolhida em «Guardar como»
+  %LOCALAPPDATA%\SGRH-Maravia\     dados internos da janela (WebView2)
+  Biblioteca\                      legislação, modelos e manuais
+  base-inicial-RRH-2026.json       Base de Dados de Outubro de 2026 (dados pessoais!)
+  SGRH-Sincronizacao.gs            código do serviço de sincronização (ver acima)
+
+As bases de dados não estão dentro do programa, para proteger os dados
+pessoais. Guarde o ficheiro .json só neste computador; depois de o carregar
+pode apagá-lo ou guardá-lo num local seguro.
+
+Não coloque a pasta em «C:\Programas» (Program Files): o Windows não deixa
+gravar aí. Use, por exemplo, D:\Extra\SDEJT Marávia\RRH\.
+
+CÓPIAS DE SEGURANÇA
+  - O sistema faz uma cópia automática por dia (guarda as últimas 30) em
+    dados\copias, com a extensão .sgrhbak (cifrada).
+  - Em Administração › Cópias de Segurança, use «Exportar chave de
+    recuperação» e guarde o ficheiro .key numa pen ou cofre. Sem a chave, uma
+    cópia cifrada não abre noutro computador.
+  - Para restaurar noutro computador: escolha a cópia e o ficheiro da chave.
+  - Para mudar de computador: copie a pasta SGRH-Maravia inteira (inclui a chave).
+
+VÁRIOS TÉCNICOS EM REDE (5 a 6 pessoas)
+Um computador fica como «servidor» (sempre ligado, com o programa aberto).
+Abra dados\servidor.json com o Bloco de Notas e mude "partilharNaRede" para
+true. Reinicie o programa. Os outros computadores entram pelo navegador em
+  https://IP-DO-SERVIDOR:8651
+(na primeira vez o navegador avisa que o certificado é próprio: escolha
+«Avançadas» › «Continuar»). Autorize o programa na Firewall do Windows
+quando for pedido. Cada técnico entra com a sua própria conta.
+
+PERFIS DE UTILIZADOR
+  Administrador   tudo, incluindo utilizadores, configuração, sincronização e restauro
+  Técnico de RH   registar e alterar dados, expediente, qualidade dos dados
+  Consulta        ver e imprimir (sem NUIT, BI, NIB, contactos nem avaliações)
+                  e submeter sugestões
+
+MAPAS
+Os limites do distrito e dos quatro postos administrativos (Chipera,
+Chiputo, Fíngoe e Malowera) vêm incluídos (fonte: geoBoundaries, licença
+aberta). Os limites das localidades não existem em fonte aberta: carregue o
+Shapefile (.zip com .shp, .dbf e .prj) ou GeoJSON oficial em Configuração ›
+Mapas ou em Mapa do Distrito › «Carregar camada». Para colocar as escolas no
+mapa: «Localizar escolas» (clique no mapa) ou escreva a latitude e a
+longitude na ficha da escola. O posto e a localidade são atribuídos
+automaticamente a partir das coordenadas.
+
+SUGESTÕES
+As sugestões ficam gravadas no sistema e, com a sincronização configurada,
+vão para a folha «Sugestões» da folha de cálculo do script; o endereço em
+NOTIFICAR recebe um correio. Sem Internet ficam pendentes e são reenviadas.
+
+REGRAS LEGAIS USADAS (confirme sempre os casos concretos)
+  - EGFAE: Lei n.º 4/2022, alterada pela Lei n.º 10/2026 (aposentação
+    obrigatória aos 65 anos, ambos os sexos)
+  - SCR: Decreto n.º 36/2025 (níveis 1–21, escalões A/B/C, progressão,
+    promoção, avaliação de potencial – Anexos IV e V)
+  - SAD: Decreto n.º 69/2026 (escala 0–20; Grupos I/II/III com pesos
+    50/35/15 ou 70/30 para o pessoal de apoio)
+  - Módulo POEMA de Recursos Humanos (processo individual, base de dados,
+    planificação de professores, impacto orçamental)
+A lista completa, com fórmula, parâmetro e fonte de cada cálculo, está em
+Conhecimento › Regras e Fontes Legais. Os parâmetros (idade de aposentação,
+dias de férias, Tabela Salarial Única, prazo de expediente parado, etc.)
+alteram-se em Administração › Configuração.
+
+NOTA SOBRE OS DADOS IMPORTADOS
+A base de 2023 usa o sistema antigo de classes (A/B/C/E/U) e escalões
+numéricos. Use «Progressão e Promoção › Enquadramento na TSU em lote» para
+atribuir o nível salarial e o escalão. Escolas com o nome escrito de formas
+diferentes podem ser juntadas em «Escolas e Sectores › Fundir duplicados».
+Em «Qualidade dos Dados» encontra duplicados, datas impossíveis e fichas
+incompletas; cada caso pode ser marcado como resolvido ou falso alarme.
