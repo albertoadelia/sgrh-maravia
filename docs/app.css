@@ -849,3 +849,39 @@ html:has(#app:not(.oculto)) body{overflow:hidden}
 .sons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.som-op{display:flex;align-items:center;gap:6px;padding:9px;border:1px solid var(--linha);border-radius:10px;background:var(--sup2);color:var(--tinta);font:inherit;cursor:pointer;text-align:left}.som-op.activo{border-color:var(--p2);background:var(--pc);color:var(--p1)}
 .tab-md{border-collapse:collapse;margin:8px 0;width:100%}.tab-md th,.tab-md td{border:1px solid var(--linha);padding:4px 8px;text-align:left}.tab-md th{background:var(--sup2)}
 .doc .tab-md th,.doc .tab-md td{border-color:#999}
+
+/* 2.14 */
+.barra-q{height:8px;background:var(--sup2,#eef2f4);border-radius:6px;overflow:hidden}
+.barra-q span{display:block;height:100%}
+.form>.form{grid-column:1/-1} /* 2.14 – D-1: formulários dentro de formulários ocupam a linha toda (campos legíveis) */
+/* 2.14 – digitalização, zona para largar ficheiros e leitura de fichas */
+.zona-larg{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:12px;color:var(--tinta-3);border:1px dashed transparent;border-radius:8px;padding:2px 6px}
+.zona-larg.activa{border-color:var(--azul);background:var(--azul-c);color:var(--tinta)}
+.ligacao-btn{background:none;border:0;padding:0;color:var(--azul);cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:3px}
+.dig-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.dig-pag{border:1px solid var(--linha);border-radius:10px;padding:6px;background:var(--sup)}.dig-pag img{width:100%;height:170px;object-fit:contain;background:#fff;border-radius:6px}
+.dig-bts{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}
+.dig-sel{position:relative;display:inline-block;touch-action:none;user-select:none;max-width:100%}.dig-sel canvas{display:block;max-width:100%;cursor:crosshair;border:1px solid var(--linha)}
+.dig-rect{position:absolute;display:none;border:2px solid #1565c0;background:rgba(21,101,192,.12);pointer-events:none}
+.dig-area{text-align:center;overflow:auto;max-height:62vh}
+input.campo-duvida,textarea.campo-duvida{border-color:var(--laranja)!important;background:color-mix(in srgb,var(--laranja) 12%,transparent)}
+.ass-hora{display:block;text-align:right;font-size:10.5px;opacity:.65;margin-top:3px}
+/* 2.14 – G: mensagens ao estilo do WhatsApp (compositor, fundo, acções no telemóvel) */
+.msg-cab{display:flex;align-items:center;gap:8px}.msg-cab #ms-fundo{margin-left:auto}
+.msg-resp.wa{gap:6px}.wa-barra{display:flex;align-items:flex-end;gap:8px}
+.wa-caixa{flex:1;display:flex;align-items:flex-end;gap:2px;background:var(--sup);border:1px solid var(--linha);border-radius:24px;padding:4px 6px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.wa-caixa textarea{flex:1;border:0!important;outline:0;resize:none;background:transparent;padding:8px 6px;min-height:38px;max-height:140px;font:inherit;line-height:1.35;box-shadow:none!important}
+.wa-bt{background:none;border:0;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--tinta-2);cursor:pointer;flex:none}.wa-bt:hover{background:var(--sup2)}
+.wa-enviar{width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--p2);color:#fff;cursor:pointer;flex:none;box-shadow:0 2px 4px rgba(0,0,0,.15)}.wa-enviar:disabled{opacity:.6}
+.nm-chip.com-img img{width:42px;height:42px;object-fit:cover;border-radius:6px}
+.msg-bolhas.fundo-padrao{background-image:radial-gradient(rgba(0,0,0,.06) 1.2px,transparent 1.3px),radial-gradient(rgba(0,0,0,.04) 1.2px,transparent 1.3px);background-size:22px 22px,22px 22px;background-position:0 0,11px 11px}
+.msg-bolhas{border-radius:10px;padding:8px}.msg-bolhas.fundo-escuro .apagada,.msg-bolhas.fundo-escuro>.vazio{color:#dfe6ea}
+.fundo-opcoes{display:flex;flex-wrap:wrap;gap:8px}.fundo-op{width:42px;height:42px;border-radius:50%;border:2px solid var(--linha);cursor:pointer}.fundo-op.activa{border-color:var(--p2);box-shadow:0 0 0 3px color-mix(in srgb,var(--p2) 30%,transparent)}
+.msg-rasto{display:block;margin-top:4px;font-size:12px;font-style:normal}
+@media (hover:none){.msg-accoes{display:flex;position:static;justify-content:flex-end;margin-top:4px}.msg-accoes button{min-width:34px;min-height:30px}}
+@media (max-width:700px){.msg-anexo img{max-width:100%}}
+.so-movel{display:none}
+@media (max-width:700px){.so-movel{display:grid}.msg-grelha.com-conv .msg-lista{display:none}.msg-grelha.com-conv .msg-fio .msg-bolhas{max-height:62vh}}
+.voltar-fixo{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;display:none;align-items:center;gap:4px;padding:7px 12px;border-radius:999px;border:1px solid var(--linha);background:var(--sup);color:var(--tinta);box-shadow:0 4px 14px rgba(0,0,0,.12);cursor:pointer;font:inherit;font-size:13px}
+.voltar-fixo.visivel{display:inline-flex}
+@media print{.voltar-fixo{display:none!important}}
