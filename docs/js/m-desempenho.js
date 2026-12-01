@@ -20,7 +20,8 @@ R.cartaoPerfilDesempenho = function (c, f, op = {}) {
   const hist = R.dados.avaliacoes.filter(a => a.funcionarioId === f.id && a.final !== '' && a.final != null).sort((a, b) => a.ano - b.ano);
   const cat = fichas[0] ? fichas[0].categoria : R.categoriaSAD(f);
   const def = R.SAD[cat] || R.SAD.tecnico;
-  const div = document.createElement('div'); div.className = 'cartao';
+  if (c.querySelector('.cartao-perfil-desemp')) return; // 2.12 – nunca repetido
+  const div = document.createElement('div'); div.className = 'cartao cartao-perfil-desemp';
   const media = hist.length ? hist.reduce((s, a) => s + +a.final, 0) / hist.length : null;
   const ult = hist[hist.length - 1];
   div.innerHTML = `<h3>${R.ic('radar', 'p')} Perfil de Desempenho e Competências</h3><p class="mudo" style="margin-top:0">Ficha aplicável: <b>${R.esc(def.nome)}</b>${R.emSala(f) ? '' : R.eDocente(f) ? ' (docente em funções administrativas – avaliado como técnico)' : ''}.</p>
@@ -59,7 +60,6 @@ R.pontosFortes = function (a) {
     if (acc && R.pode('editar')) { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = R.ic('history', 'p') + ' Lançar histórico (desde 2018)'; b.onclick = () => R.historicoAvaliacoes(f); acc.appendChild(b); }
     const scans = (R.dados.anexos || []).filter(x => x.funcionarioId === f.id && x.categoria === 'Ficha de avaliação');
     if (scans.length) { const d = document.createElement('div'); d.className = 'cartao'; d.innerHTML = `<h3>${R.ic('paperclip', 'p')} Fichas de Classificação Digitalizadas</h3><ul class="lista-simples">${R.ordenarPor(scans, x => x.ano || '').reverse().map(x => `<li><a href="/anexos/${R.esc(x.ficheiro)}" target="_blank">${R.esc(x.ano ? x.ano + ' – ' : '')}${R.esc(x.nome || x.descricao)}</a></li>`).join('')}</ul>`; c.appendChild(d); }
-    R.cartaoPerfilDesempenho(c, f);
   };
 })();
 

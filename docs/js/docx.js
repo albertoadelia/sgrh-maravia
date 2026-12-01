@@ -28,7 +28,7 @@
   function Conversor(op) {
     this.op = op || {}; this.imgs = []; this.graficos = []; this.numListas = 0;
     // 2.5 – Configurações dos Documentos (tipo e tamanho de letra, espaçamentos, margens, recuo)
-    this.d = R.docsCfg ? R.docsCfg() : { fonte: 'Times New Roman', tamanho: 12, entrelinha: 1.5, espacoAntes: 0, espacoDepois: 6, alinhamento: 'justify', mSup: 2.5, mInf: 2.5, mEsq: 3, mDir: 2, recuoPrimeira: 0, tamTabela: 11, cabTabela: 'cinzento' };
+    this.d = R.docsCfg ? R.docsCfg() : { fonte: 'Times New Roman', tamanho: 12, entrelinha: 1.5, espacoAntes: 0, espacoDepois: 6, alinhamento: 'justify', mSup: 2.5, mInf: 2.5, mEsq: 2.5, mDir: 2.5, recuoPrimeira: 0, tamTabela: 11, cabTabela: 'cinzento' };
     this.corpoFonte = op.forcarFonte ? op.fonte : this.d.fonte; this.corpoPt = op.forcarFonte && op.tamanho ? op.tamanho : this.d.tamanho;
   }
   const P = Conversor.prototype;

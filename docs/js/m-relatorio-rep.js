@@ -25,7 +25,7 @@ R.gerarRelatorioRep = function (P) {
     const tot = total && linhas.length ? ['Total'].concat(cab.slice(1).map((_, k) => linhas.reduce((s, l) => s + (typeof l[k + 1] === 'number' ? l[k + 1] : 0), 0))) : null;
     return `<p class="leg-tab"><b>Tabela ${nT}: ${R.esc(titulo)}</b></p><table class="tab-rel"><thead><tr>${cab.map(c => `<th>${R.esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((v, k) => `<td${k ? ' class="num"' : ''}>${typeof v === 'number' ? R.nn(v) : R.esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}">Sem registos no período.</td></tr>`}${tot ? `<tr class="total">${tot.map((v, k) => `<td${k ? ' class="num"' : ''}><b>${typeof v === 'number' ? R.nn(v) : v}</b></td>`).join('')}</tr>` : ''}</tbody></table><p class="fonte">Fonte: RRH, ${P.ano}</p>`;
   };
-  const par = t => `<p style="text-align:justify;text-indent:40px">${t}</p>`;
+  const par = t => `<p style="text-align:justify;text-indent:0">${t}</p>`;
   const lista = itens => itens.length ? `<ol type="I" style="text-align:justify">${itens.map(t => `<li>${t}</li>`).join('')}</ol>` : '<p style="text-align:justify"><i>[Descreva aqui as actividades realizadas.]</i></p>';
   const ms = R.dados.movimentos.filter(m => noP(m.dataEfeito || m.data));
   const porTipo = t => ms.filter(m => (Array.isArray(t) ? t : [t]).includes(m.tipo));

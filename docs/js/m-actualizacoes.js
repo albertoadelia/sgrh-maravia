@@ -6,11 +6,31 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.12.0', d: '2026-12-03', novidades: [
+      'Visualizador próprio do programa: os PDF desenham-se dentro do programa (também no telemóvel, onde antes não abriam), imagens com zoom, Word, Excel e texto, com «Guardar uma Cópia», «Imprimir» e «Fechar» sempre à vista. Os anexos (por exemplo as fichas de classificação) abrem aqui primeiro, em vez de irem logo para o leitor de PDF do Windows.',
+      'Menu do utilizador novo (clique na fotografia ou no nome): tema, preferências, palavra-passe, leitura e acessibilidade, novidades, visita guiada, Guião, bloquear e sair – também no telemóvel.',
+      'O tema segue o utilizador em todos os aparelhos; pode escolher «Usar este tema só neste aparelho».',
+      'Versão Web: mensagens privadas entre utilizadores (com as mesmas chaves do programa) e as conversas do assistente iguais em todos os aparelhos.',
+      'Telemóvel: a barra superior nunca sai de vista, o emblema leva ao Painel, o botão do menu é animado (traços → seta ou cruz), as janelas e o assistente cabem no ecrã com o «Fechar» sempre visível. «Instalar no Telemóvel ou Computador» no menu do utilizador.',
+      'Auditoria: «Utilizadores Ligados Agora» (aparelho, endereço IP e última actividade) e coluna «Endereço IP»; o Administrador vê a actividade de todos os computadores e navegadores, também na versão Web.',
+      'Fotografias e digitalizações grandes (JPG e PNG) comprimidas antes de irem para a nuvem; o original fica guardado no computador onde foi carregado (pasta «originais»).',
+      'Configurações dos Documentos organizadas por grupos (Página e margens, Texto, Tabelas); margens de 2,5 cm em todos os lados, a mudar de 0,5 em 0,5 cm; corpo justificado e sem recuo na primeira linha em todos os documentos.',
+      'Publicação de versões: explicação no ecrã do que muda quando a actualização é obrigatória.'
+    ], correccoes: [
+      'Actualização automática: a contagem dos MB e da velocidade passa a ser real desde o início (antes ficava em «0,0 MB» e saltava de 15% para 94%).',
+      'Actualização: o erro «Access is denied» ao substituir o programa já não impede a instalação – o programa tenta de novo e, se o Windows continuar a recusar, instala a versão nova ao fechar e volta a abrir sozinho.',
+      'Tabela Salarial Única indicada como Decreto n.º 1/2023, de 17 de Janeiro (BR n.º 11, I Série); valores conferidos com o Boletim da Biblioteca (iguais ao Anexo I da TSU na redacção do Decreto n.º 2/2023, do mesmo Boletim).',
+      'Perfil de Desempenho e Competências já não aparece repetido nas Avaliações.',
+      'Cabeçalho do assistente legível em todos os temas.',
+      'Clicar no emblema já não dá «página não encontrada» na versão Web.'
+    ]
+  },
+  {
     v: '2.11.0', d: '2026-12-02', novidades: [
       'Ecrã adaptável a computador, tablet e telemóvel: a barra superior vai de ponta a ponta (com o emblema e «SGRH·Marávia») e um só clique (ou Ctrl+B) esconde ou mostra o menu; no telemóvel o menu abre como gaveta.',
       'Sincronização › «Aparelhos Ligados»: lista dos computadores e navegadores (também telemóveis) que sincronizam, com a versão, a última sincronização e o utilizador.',
       'Versão Web: fotografias de perfil (utilizadores e funcionários), anexos do processo e documentos da Biblioteca abrem e pré-visualizam; vêm da nuvem, cifrados, e ficam guardados no navegador.',
-      'Tabela Salarial Única do Decreto n.º 2/2023 (BR n.º 11, I Série, de 17 de Janeiro) já incluída: não desaparece em sessões novas nem noutros aparelhos e não é preciso importá-la. Escalões pela ordem legal C → B → A (a promoção entra no escalão C).',
+      'Tabela Salarial Única do Decreto n.º 1/2023 (BR n.º 11, I Série, de 17 de Janeiro) já incluída: não desaparece em sessões novas nem noutros aparelhos e não é preciso importá-la. Escalões pela ordem legal C → B → A (a promoção entra no escalão C).',
       'Formação em Gestão de RH com figuras próprias em cada módulo (ciclo de RH, linha do tempo dos diplomas, hierarquia das normas, TSU, contagem do tempo, progressão e promoção, avaliação, processo individual, necessidades de professores), legendas numeradas e novo aspecto; as figuras vão também para o Manual em Word.',
       'Guião do Utilizador em Word e PDF: imagens de margem a margem, com setas a indicar onde clicar, legendas numeradas à esquerda e texto a 1,5.',
       'Todos os documentos: cabeçalho institucional (República…) a 1,15 e corpo a 1,5.',
@@ -300,8 +320,8 @@ R.instalarActualizacao = async function (e) {
       const p = await fetch('/api/actualizacao/progresso').then(x => x.json());
       if (p.total) {
         const real = Math.min(100, Math.round(100 * p.feito / p.total)); const vel = p.segundos > 1 ? p.feito / p.segundos : 0;
-        // entre partes avança devagar (sem passar mais de 15 pontos à frente do que já chegou)
-        vista = Math.max(real, /transferir/.test(p.fase) ? Math.min(97, vista + 0.4, real + 15) : vista);
+        // 2.12 – a contagem é real (bytes recebidos durante cada parte); só suaviza a barra
+        vista = Math.max(vista, real);
         R.$('#act-b').style.width = vista + '%'; R.$('#act-p').textContent = Math.floor(vista) + '%';
         R.$('#act-msg').textContent = p.fase.charAt(0).toUpperCase() + p.fase.slice(1) + '…';
         R.$('#act-mb').textContent = `${R.num(p.feito / 1048576, 1)} de ${R.num(p.total / 1048576, 1)} MB`;
@@ -313,8 +333,9 @@ R.instalarActualizacao = async function (e) {
   };
   R._actFim = false; pinta();
   try {
-    await R.api('/api/actualizacao/instalar', { method: 'POST' });
-    R._actFim = true; R.$('#act-b').style.width = '100%'; R.$('#act-p').textContent = '100%';
+    const res = await R.api('/api/actualizacao/instalar', { method: 'POST' });
+    R._actFim = true;
+    if (res && res.aoFechar) { R.$('#act-b').style.width = '100%'; R.$('#act-p').textContent = '100%'; R.$('#act-msg').textContent = 'O Windows estava a usar o ficheiro do programa: a versão nova fica instalada ao fechar. O programa fecha agora e volta a abrir sozinho dentro de alguns segundos.'; return; } R.$('#act-b').style.width = '100%'; R.$('#act-p').textContent = '100%';
     R.$('#act-msg').textContent = 'Instalada. A reiniciar o programa…';
     for (let i = 0; i < 60; i++) {
       await new Promise(ok => setTimeout(ok, 1000));

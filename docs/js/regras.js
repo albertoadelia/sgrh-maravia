@@ -76,14 +76,14 @@ R.carreira = nome => R.CARREIRAS.find(c => c.n === nome) || null;
 R.eDocente = f => { const c = R.carreira(f.carreira); return !!(c && c.docente) || /docente/i.test(f.carreira || ''); };
 
 /* Escalões pela ordem da progressão: entra-se no escalão C (o mais baixo) e progride-se C → B → A; o escalão A é o
-   último (o mais alto) do nível. Fonte: Decreto n.º 2/2023 (Anexo I da TSU, C < B < A) e Decreto n.º 36/2025, art. 10
+   último (o mais alto) do nível. Fonte: Decretos n.ºs 1/2023 e 2/2023, de 17 de Janeiro (C < B < A) e Decreto n.º 36/2025, art. 10
    («a promoção ocorre para o escalão mais baixo do nível salarial imediatamente superior»). */
 R.ESCALOES = ['C', 'B', 'A'];
 R.ESC_PRIMEIRO = 'C'; R.ESC_ULTIMO = 'A';
-/* Tabela Salarial Única em vigor – vencimento por nível e escalão (MT), Decreto n.º 2/2023, de 17 de Janeiro
+/* Tabela Salarial Única em vigor – vencimento por nível e escalão (MT), Decreto n.º 1/2023, de 17 de Janeiro (e Decreto n.º 2/2023, mesmo BR)
    (BR n.º 11, I Série), que altera o Anexo I do Decreto n.º 32/2022. Usada sempre que a configuração não tiver
    outra tabela; pode ser substituída em Administração › Configuração quando sair uma nova. */
-R.TSU_FONTE = 'Decreto n.º 2/2023, de 17 de Janeiro (Anexo I da Tabela Salarial Única)';
+R.TSU_FONTE = 'Decreto n.º 1/2023, de 17 de Janeiro (BR n.º 11, I Série) – vencimentos por nível e escalão, iguais ao Anexo I da TSU na redacção do Decreto n.º 2/2023, do mesmo Boletim';
 R.TSU_2023 = (() => { const v = { 21: [121758, 126758, 131758], 20: [105758, 107758, 109758], 19: [93758, 95758, 97758], 18: [81758, 83758, 85758], 17: [69758, 71758, 73758], 16: [60758, 61258, 61758], 15: [54758, 55258, 55758], 14: [48758, 49258, 49758], 13: [42758, 43258, 43758], 12: [37758, 38258, 38758], 11: [30958, 31358, 31758], 10: [27658, 28058, 28458], 9: [24358, 24758, 25158], 8: [21058, 21458, 21858], 7: [19258, 19658, 20058], 6: [17758, 18008, 18258], 5: [16508, 16758, 17008], 4: [14758, 15258, 15758], 3: [12758, 13258, 13758], 2: [10758, 11258, 11758], 1: [8758, 9258, 9758] }; const t = {}; Object.entries(v).forEach(([n, [c, b, a]]) => { t[n] = { C: c, B: b, A: a }; }); return t; })();
 /* normaliza a configuração recebida: tabela da TSU em vigor quando vazia; cargo do Director no singular */
 R.normCfg = c => {
@@ -91,6 +91,8 @@ R.normCfg = c => {
   const i = c.instituicao || {};
   if (i.cargoDirector) i.cargoDirector = i.cargoDirector.replace(/Director(a?) dos Serviços Distritais/, 'Director$1 do Serviço Distrital');
   // 2.11 – corpo dos documentos com entrelinha 1,5 (o cabeçalho institucional fica a 1,15)
+  // 2.12 – margens de 2,5 cm em todos os lados (os antigos 3 e 2 eram os valores por omissão)
+  if (c.docs && !c.docs.v212) { if (+c.docs.mEsq === 3 && +c.docs.mDir === 2) { c.docs.mEsq = 2.5; c.docs.mDir = 2.5; } if (!c.docs.alinhamento) c.docs.alinhamento = 'justify'; c.docs.v212 = true; }
   if (c.docs && !c.docs.v211) { if (!c.docs.entrelinha || +c.docs.entrelinha === 1.15) c.docs.entrelinha = 1.5; c.docs.v211 = true; }
   return c;
 };

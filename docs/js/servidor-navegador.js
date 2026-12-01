@@ -19,7 +19,7 @@
   const PARTE_MAX = 18 << 20;
   const COLECOES = ['agenda', 'anexos', 'ausencias', 'avaliacoes', 'documentos', 'excepcoes', 'formacoes', 'funcionarios', 'mensagens', 'movimentos', 'planificacao', 'potencial', 'previdencia', 'processos', 'provasVida', 'quadro', 'relatorios', 'requisicoes', 'sugestoes', 'unidades', 'utilizadores'];
   const PREFIXO = { funcionarios: 'F', unidades: 'U', movimentos: 'M', ausencias: 'A', avaliacoes: 'AV', formacoes: 'FO', requisicoes: 'RQ', quadro: 'Q', documentos: 'D', anexos: 'AX', potencial: 'P', agenda: 'AG', utilizadores: 'UT', planificacao: 'PL', processos: 'PR', excepcoes: 'EX', sugestoes: 'SG', relatorios: 'RL', previdencia: 'PV', provasVida: 'VD', mensagens: 'MS' };
-  const NAO_WEB = ['mensagens']; // 5b: mensagens privadas (cifradas por pessoa)
+  const NAO_WEB = []; // 2.12 – as mensagens privadas também na Web (continuam cifradas por pessoa)
   const OBRIG = { funcionarios: ['nome'], unidades: ['nome'], movimentos: ['funcionarioId', 'tipo', 'data'], ausencias: ['funcionarioId', 'tipo', 'inicio'], avaliacoes: ['funcionarioId', 'ano'], formacoes: ['funcionarioId', 'titulo'], requisicoes: ['funcionarioId', 'requisitante', 'dataSaida'], agenda: ['titulo', 'data'], processos: ['especie', 'dataEntrada'], sugestoes: ['titulo', 'descricao'], relatorios: ['titulo', 'de', 'ate'], previdencia: ['funcionarioId', 'tipo'], provasVida: ['funcionarioId', 'ano', 'mes'], utilizadores: ['utilizador', 'perfil'] };
   const SENSIVEIS = ['bi', 'biEmissao', 'biValidade', 'biLocal', 'nuit', 'nib', 'banco', 'telefone', 'telefone2', 'email', 'endereco', 'contactoEmergencia', 'nomePai', 'nomeMae', 'estadoCivil', 'observacoes', 'folhaSalario'];
   const SAUDE = ['Licença por doença', 'Junta de saúde'];
@@ -398,18 +398,18 @@
   const guardarSessao = async () => {
     const k = await chaveSessao(false);
     const n = crypto.getRandomValues(new Uint8Array(12));
-    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave) }))));
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave), mp: S.msgPriv ? b64(S.msgPriv) : '' }))));
     sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 2, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada }));
   };
   const restaurarSessao = async () => {
     let s; try { s = JSON.parse(sessionStorage.getItem('sgrh-web-sessao') || 'null'); } catch (e) { }
     if (!s) return false;
     if (s.v === 2) {
-      try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.k = o.k; }
+      try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.k = o.k; s.mp = o.mp; }
       catch (e) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
     }
     if (!s.lig || !s.k) return false;
-    S.lig = s.lig; S.chave = deB64(s.k); S.ns = s.ns;
+    S.lig = s.lig; S.chave = deB64(s.k); S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null;
     await carregarLocal();
     const u = S.cols.utilizadores[s.uid]; if (!u || u.activo === false) return false;
     abrirSessao(u); S.sess.bloqueada = !!s.bloqueada;
@@ -445,11 +445,139 @@
     const u = Object.values(S.cols.utilizadores).find(x => String(x.utilizador).toLowerCase() === login);
     if (!u || u.activo === false || !(await verificaSenha(u, senha))) return falhar();
     localStorage.removeItem('sgrh-web-tent');
+    S.msgPriv = await abrirChaveMsg(u, senha); S._msgKey = null;
     abrirSessao(u); await guardarSessao();
     try { localStorage.setItem('sgrh-web-inst', JSON.stringify({ instituicao: S.cfg.instituicao || null, temaPadrao: S.cfg.temaPadrao || null })); } catch (e) { }
     auditar('entrar', 'sessao', '', 'Entrada no sistema pela versão Web');
     if (temLocal) setTimeout(() => sincronizar('entrada').catch(() => { }), 1500);
     return [200, { ok: true, eu: publicUser(u) }];
+  };
+
+
+
+  /* 2.12 – conversas do assistente por utilizador, as mesmas no programa e na versão Web (objecto cifrado
+     na nuvem com o mesmo nome que o programa usa) */
+  const nomeHistNuvem = async uid => 'assist-' + (await sha256hex(enc.encode('sgrh-assist|' + uid))).slice(0, 24) + '.bin';
+  let histRecebidoEm = 0;
+  const enviarHistNuvem = async l => { const c = await cifrar(S.chave, enc.encode(JSON.stringify(l))); await pedidoNuvem({ accao: 'guardar', nome: await nomeHistNuvem(S.sess.uid), sha: await sha256hex(c), conteudo: b64(c) }); };
+  const historicoAssistente = async () => {
+    let local = (await lerCifrado('hist:' + S.sess.uid).catch(() => null)) || [];
+    if (Date.now() - histRecebidoEm > 5 * 60000) {
+      histRecebidoEm = Date.now();
+      try {
+        const o = await pedidoNuvem({ accao: 'obter', nome: await nomeHistNuvem(S.sess.uid) });
+        if (o.conteudo) {
+          const rem = JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo)))) || [];
+          const visto = new Set(local.map(t => t.quando + t.papel + t.texto)); let novos = 0;
+          rem.forEach(t => { if (!visto.has(t.quando + t.papel + t.texto)) { local.push(t); novos++; } });
+          if (novos) { local.sort((a, b) => String(a.quando) < String(b.quando) ? -1 : 1); local = local.slice(-300); await guardarCifrado('hist:' + S.sess.uid, local); }
+        }
+      } catch (e) { }
+    }
+    return local;
+  };
+  /* ---------------- 2.12: mensagens privadas também na versão Web ----------------
+     As mesmas chaves do programa (X25519): a chave privada vem da conta, trancada com a palavra-passe,
+     e só é aberta em memória depois de entrar. Nem o serviço da nuvem nem o GitHub lêem as mensagens. */
+  const CTX_MSG = enc.encode('|sgrh-mensagem|v1');
+  const b64url = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const deB64url = t => deB64(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4));
+  const abrirChaveMsg = async (u, senha) => {
+    try {
+      if (u.chavePub && u.chavePrivCif && u.salMsg) {
+        const priv = await decifrar(await pbkdf2(senha, deB64(u.salMsg), 120000), deB64(u.chavePrivCif));
+        return priv.length === 32 ? priv : null;
+      }
+      // primeira vez (conta que nunca usou as mensagens): cria o par de chaves, como o programa
+      const kp = await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+      const priv = deB64url((await crypto.subtle.exportKey('jwk', kp.privateKey)).d);
+      const pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+      const sal = crypto.getRandomValues(new Uint8Array(16));
+      const u2 = structuredClone(u); u2.chavePub = b64(pub); u2.salMsg = b64(sal); u2.chavePrivCif = b64(await cifrar(await pbkdf2(senha, sal, 120000), priv)); u2.actualizadoEm = agora();
+      S.cols.utilizadores[u.id] = u2; await persistir('utilizadores'); alterou();
+      return priv;
+    } catch (e) { return null; }
+  };
+  const chavePrivMsg = async () => {
+    if (!S.msgPriv) throw new Error('sem chave');
+    if (!S._msgKey) { const u = S.cols.utilizadores[S.sess.uid]; S._msgKey = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'X25519', d: b64url(S.msgPriv), x: b64url(deB64(u.chavePub)) }, { name: 'X25519' }, false, ['deriveBits']); }
+    return S._msgKey;
+  };
+  const segredoMsg = async (priv, pubBytes) => {
+    const pub = await crypto.subtle.importKey('raw', pubBytes, { name: 'X25519' }, true, []);
+    const seg = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: pub }, priv, 256));
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', juntar(seg, CTX_MSG)));
+  };
+  const abrirPara = async t => decifrar(await segredoMsg(await chavePrivMsg(), deB64(t.e)), deB64(t.c));
+  const trancarPara = async (pubB64, chave) => {
+    const ef = await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+    const k = await segredoMsg(ef.privateKey, deB64(pubB64));
+    return { e: b64(new Uint8Array(await crypto.subtle.exportKey('raw', ef.publicKey))), c: b64(await cifrar(k, chave)) };
+  };
+  const destinatarioMsg = d => d.de === S.sess.login || (Array.isArray(d.para) && d.para.includes(S.sess.login));
+  const chaveDaMsg = async d => { const t = (d.chaves || {})[S.sess.login]; if (!t) throw new Error('Esta mensagem não está trancada para si.'); return abrirPara(t); };
+  const rotasMensagens = async (cam, met, corpo) => {
+    if (cam === '/api/mensagens/contactos') return R200(Object.values(S.cols.utilizadores).filter(u => u.activo !== false).map(u => ({ utilizador: u.utilizador, nome: u.nome, cargo: u.cargo, temChave: !!u.chavePub })).sort((a, b) => String(a.nome).localeCompare(String(b.nome))));
+    if (cam === '/api/presenca') return R200([]);
+    if (cam === '/api/mensagens/novas') {
+      let n = 0, ult = '';
+      Object.values(S.cols.mensagens || {}).forEach(d => { if (!destinatarioMsg(d)) return; if ((d.actualizadoEm || '') > ult) ult = d.actualizadoEm; if (d.de !== S.sess.login && !d.apagada && !(d.lidas || {})[S.sess.login]) n++; });
+      return R200({ naoLidas: n, ultima: ult });
+    }
+    if (cam === '/api/mensagens' && met === 'GET') {
+      const l = Object.values(S.cols.mensagens || {}).filter(destinatarioMsg).sort((a, b) => String(a.quando) < String(b.quando) ? -1 : 1);
+      let naoLidas = 0; const hoje = agora().slice(0, 10); const out = [];
+      for (const d of l) {
+        const m = { id: d.id, de: d.de, deNome: d.deNome, para: d.para, todos: d.todos, orientacao: d.orientacao, quando: d.quando, resposta: d.resposta, editadaEm: d.editadaEm };
+        if (d.apagada) { Object.assign(m, { apagada: true, lida: true, texto: '' }); out.push(m); continue; }
+        if (Array.isArray(d.anexos) && d.anexos.length) m.anexos = d.anexos.map(a => ({ nome: a.nome, tipo: a.tipo, tam: a.tam, expira: a.expira, expirado: a.expirado === true || String(a.expira) < hoje, soPrograma: true }));
+        m.lida = !!(d.lidas || {})[S.sess.login]; if (d.de === S.sess.login) m.lidaPor = d.lidas; if (!m.lida) naoLidas++;
+        try { const c = JSON.parse(dec.decode(await decifrar(await chaveDaMsg(d), deB64(d.cif)))); m.texto = c.texto; m.assunto = c.assunto; } catch (e) { m.fechada = true; }
+        out.push(m);
+      }
+      return R200({ mensagens: out, naoLidas, chave: !!S.msgPriv });
+    }
+    if (cam === '/api/mensagens' && met === 'POST') {
+      const texto = String(corpo.texto || '').trim();
+      if (Array.isArray(corpo.anexos) && corpo.anexos.length) return ERR(400, 'Por agora, os anexos nas mensagens só se enviam pelo programa do computador.');
+      if (!texto || texto.length > 8000) return ERR(400, 'Escreva a mensagem (até 8000 caracteres).');
+      if (corpo.todos && S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores enviam orientações a todos.');
+      if (!S.msgPriv) return ERR(409, 'Para usar as mensagens, termine a sessão e volte a entrar (é preciso a sua palavra-passe para abrir a sua chave).');
+      const eu = S.cols.utilizadores[S.sess.uid]; const pubs = {}; if (eu && eu.chavePub) pubs[S.sess.login] = eu.chavePub;
+      const destinos = new Set((corpo.para || []).map(x => String(x).trim().toLowerCase())); const semChave = [];
+      Object.values(S.cols.utilizadores).forEach(u => { const lg = String(u.utilizador).toLowerCase(); if (u.activo === false || lg === S.sess.login) return; if (corpo.todos || destinos.has(lg)) { if (u.chavePub) pubs[lg] = u.chavePub; else semChave.push(u.nome); } });
+      if (Object.keys(pubs).length < 2) return ERR(400, 'O destinatário ainda não abriu as mensagens no programa nem na versão Web (a chave dele é criada na primeira entrada). Tente mais tarde.');
+      const chave = crypto.getRandomValues(new Uint8Array(32)); const id = novoID('MS');
+      const cif = await cifrar(chave, enc.encode(JSON.stringify({ texto, assunto: String(corpo.assunto || '').trim() })));
+      const chaves = {}, para = [];
+      for (const [lg, p] of Object.entries(pubs)) { try { chaves[lg] = await trancarPara(p, chave); if (lg !== S.sess.login) para.push(lg); } catch (e) { } }
+      const t = agora();
+      S.cols.mensagens = S.cols.mensagens || {};
+      S.cols.mensagens[id] = { id, de: S.sess.login, deNome: S.sess.nome, para, todos: !!corpo.todos, orientacao: !!corpo.orientacao && S.sess.perfil === 'Administrador', resposta: corpo.resposta || '', quando: t, cif: b64(cif), chaves, lidas: { [S.sess.login]: t }, criadoEm: t, actualizadoEm: t };
+      await persistir('mensagens'); alterou();
+      return R200({ ok: true, id, semChave });
+    }
+    if (cam === '/api/mensagens/lidas' && met === 'POST') {
+      let n = 0; (corpo.ids || []).forEach(id => { const d0 = (S.cols.mensagens || {})[id]; if (!d0 || !destinatarioMsg(d0) || (d0.lidas || {})[S.sess.login]) return; const d = structuredClone(d0); d.lidas = Object.assign({}, d.lidas, { [S.sess.login]: agora() }); d.actualizadoEm = agora(); S.cols.mensagens[id] = d; n++; });
+      if (n) { await persistir('mensagens'); alterou(); }
+      return R200({ ok: true, n });
+    }
+    const me = cam.match(/^\/api\/mensagens\/([^/]+)\/(editar|apagar)$/);
+    if (me && met === 'POST') {
+      const d0 = (S.cols.mensagens || {})[me[1]];
+      if (!d0 || d0.de !== S.sess.login || d0.apagada) return ERR(403, me[2] === 'editar' ? 'Só pode editar as suas mensagens.' : 'Só pode apagar as suas mensagens.');
+      const d = structuredClone(d0); const t = agora();
+      if (me[2] === 'apagar') Object.assign(d, { apagada: true, cif: '', chaves: {}, anexos: [], apagadaEm: t, actualizadoEm: t });
+      else {
+        if (Date.now() - new Date(d.quando).getTime() > 15 * 60000) return ERR(400, 'Só se pode editar nos primeiros 15 minutos depois de enviar.');
+        const novo = String(corpo.texto || '').trim(); if (!novo) return ERR(400, 'Escreva o novo texto.');
+        const k = await chaveDaMsg(d); let c = {}; try { c = JSON.parse(dec.decode(await decifrar(k, deB64(d.cif)))); } catch (e) { }
+        c.texto = novo; d.cif = b64(await cifrar(k, enc.encode(JSON.stringify(c)))); d.editadaEm = t; d.actualizadoEm = t;
+      }
+      S.cols.mensagens[d.id] = d; await persistir('mensagens'); alterou(); auditar(me[2] === 'apagar' ? 'apagar mensagem' : 'editar mensagem', 'mensagens', d.id, me[2] === 'apagar' ? 'Mensagem apagada pelo autor' : 'Mensagem editada pelo autor');
+      return R200({ ok: true });
+    }
+    return null;
   };
 
   /* ---------------- regras (iguais às do programa) ---------------- */
@@ -488,7 +616,7 @@
   const resumoDoc = (col, d) => d.nome || d.titulo || d.tipo || d.utilizador || d.id;
   const diff = (old, nw) => { const out = []; new Set([...Object.keys(old || {}), ...Object.keys(nw || {})]).forEach(k => { if (['actualizadoEm', 'actualizadoPor', 'criadoEm', 'criadoPor', 'hash', 'salt'].includes(k)) return; const a = old[k], b = nw[k]; if (goJSON(a == null ? null : a) !== goJSON(b == null ? null : b)) out.push({ campo: k, antes: a == null ? '' : a, depois: b == null ? '' : b }); }); return out; };
   const auditar = (accao, col, id, resumo, alt) => {
-    const rec = { data: agora(), utilizador: S.sess ? S.sess.login : '', accao, colecao: col, id, resumo, computador: 'Navegador (versão Web)' };
+    const rec = { data: agora(), utilizador: S.sess ? S.sess.login : '', accao, colecao: col, id, resumo, computador: (() => { try { return descreverNavegador().nome + ' (versão Web)'; } catch (e) { return 'Navegador (versão Web)'; } })() };
     if (alt && alt.length) rec.alteracoes = alt;
     S.aud.push(rec); if (S.aud.length > 5000) S.aud = S.aud.slice(-5000);
     guardarCifrado('aud', S.aud).catch(() => { });
@@ -521,7 +649,7 @@
     if (cam === '/api/entrar' || cam === '/api/novo/entrar') return entrar(corpo.utilizador, corpo.senha);
     if (cam === '/api/pulso' || cam === '/api/beat') return R200({ ok: true });
     if (cam === '/api/acesso/info') return R200({ web: true });
-    if (cam === '/api/sair' || cam === '/api/encerrar') { if (S.sess) auditar('sair', 'sessao', '', 'Saída do sistema (versão Web)'); S.sess = null; sessionStorage.removeItem('sgrh-web-sessao'); idbDel('chave-sessao').catch(() => { }); if (S.aud.length) sincronizar('saída').catch(() => { }); return R200({ ok: true }); }
+    if (cam === '/api/sair' || cam === '/api/encerrar') { if (S.sess) auditar('sair', 'sessao', '', 'Saída do sistema (versão Web)'); S.sess = null; S.msgPriv = null; S._msgKey = null; sessionStorage.removeItem('sgrh-web-sessao'); idbDel('chave-sessao').catch(() => { }); if (S.aud.length) sincronizar('saída').catch(() => { }); return R200({ ok: true }); }
     if (!S.sess) return ERR(401, 'Sessão expirada. Entre novamente.');
     if (S.sess.bloqueada && cam !== '/api/desbloquear' && cam !== '/api/eu') return ERR(423, 'Sessão bloqueada. Introduza a palavra-passe para continuar.');
     let m;
@@ -607,7 +735,18 @@
       if (met === 'POST') { auditar(corpo.accao || 'registo', corpo.colecao || '', corpo.id || '', corpo.resumo || ''); return R200({ ok: true }); }
       if (S.sess.perfil === 'Consulta') return ERR(403, 'Sem permissão');
       const lim = Math.min(20000, +q.get('limite') || 2000), fc = q.get('colecao'), fi = q.get('id');
-      return R200(S.aud.filter(a => (!fc || a.colecao === fc) && (!fi || a.id === fi)).sort((a, b) => a.data < b.data ? 1 : -1).slice(0, lim));
+      let todos = S.aud.slice();
+      // 2.12 – o Administrador vê também a actividade dos outros computadores e navegadores
+      if (q.get('todos') === '1' && S.sess.perfil === 'Administrador') {
+        try {
+          if (!S.man) S.man = (await obterManifesto())[0];
+          for (const [k, e] of Object.entries(S.man.entradas || {})) {
+            if (!k.startsWith('auditoria/') || e.apagado || k === 'auditoria/' + disp + '.jsonl') continue;
+            try { dec.decode(await obterObjecto(e.obj, e.partes)).split('\n').forEach(l => { if (l.trim()) try { todos.push(JSON.parse(l)); } catch (er) { } }); } catch (er) { }
+          }
+        } catch (er) { }
+      }
+      return R200(todos.filter(a => (!fc || a.colecao === fc) && (!fi || a.id === fi)).sort((a, b) => a.data < b.data ? 1 : -1).slice(0, lim));
     }
     if (cam === '/api/previdencia/resumo') {
       const pt = {}, pe = {}, pa = {}; let conf = 0, total = 0, ab = 0;
@@ -615,12 +754,12 @@
       return R200({ total, confidenciais: conf, abertos: ab, porTipo: pt, porEstado: pe, porAno: pa });
     }
     if (cam === '/api/assistente/historico') {
-      if (met === 'DELETE') { await guardarCifrado('hist:' + S.sess.uid, []); return R200({ ok: true }); }
-      return R200((await lerCifrado('hist:' + S.sess.uid).catch(() => null)) || []);
+      if (met === 'DELETE') { await guardarCifrado('hist:' + S.sess.uid, []); enviarHistNuvem([]).catch(() => { }); return R200({ ok: true }); }
+      return R200(await historicoAssistente());
     }
     if (cam === '/api/assistente') {
       const p = String(corpo.pergunta || '').trim() || 'Explique o que se vê nesta imagem do SGRH-Marávia e o que devo fazer.';
-      const hist = (await lerCifrado('hist:' + S.sess.uid).catch(() => null)) || [];
+      const hist = await historicoAssistente();
       const hoje = agora().slice(0, 10), h = new Date().getHours();
       const sauda = h >= 5 && h < 12 ? 'Bom dia' : h < 18 && h >= 12 ? 'Boa tarde' : 'Boa noite';
       let pergunta = p; if (String(corpo.contexto || '').trim()) pergunta = 'Pedido: ' + p + '\n\n[Texto do ' + (corpo.nomeDoc || 'documento aberto') + ' – usa-o para responder; se pedirem para redigir ou melhorar, devolve o texto pronto a colar]\n' + String(corpo.contexto).slice(0, 6000);
@@ -629,7 +768,8 @@
         const o = await pedidoNuvem({ accao: 'assistente', nome: 'assistente', sha: await sha256hex(enc.encode(texto)), pergunta, pagina: corpo.pagina || '', saudacao: sauda, historico: hist.slice(-12).map(t => ({ papel: t.papel === 'assistente' ? 'model' : 'user', texto: t.texto })), primeira: !hist.some(t => (t.quando || '').startsWith(hoje)), tratamento: (S.sess.nome || '').split(/\s+/)[0] || '', perfil: S.sess.perfil, mapa: corpo.mapa || '', imagem: corpo.imagem || '', mime: corpo.mime || '', hora: agora().slice(11, 16) });
         const resp = String(o.resposta || '');
         hist.push({ quando: agora(), papel: 'eu', texto: p, imagem: !!corpo.imagem }, { quando: agora(), papel: 'assistente', texto: resp });
-        await guardarCifrado('hist:' + S.sess.uid, hist.slice(-200));
+        await guardarCifrado('hist:' + S.sess.uid, hist.slice(-300));
+        enviarHistNuvem(hist.slice(-300)).catch(() => { });
         return R200({ resposta: resp, modelo: o.modelo });
       } catch (e) { return ERR(502, e.message); }
     }
@@ -646,9 +786,7 @@
       out._origem = { distrito: 'geoBoundaries (gbOpen) – embutido', postos: 'geoBoundaries (gbOpen) – embutido', contexto: 'geoBoundaries (gbOpen) – embutido', localidades: 'Limites administrativos oficiais (2025) – as 14 localidades de Marávia, embutido' };
       return R200(out);
     }
-    if (cam === '/api/mensagens/novas') return R200({ n: 0, novas: [] });
-    if (cam === '/api/mensagens' && met === 'GET') return R200([]);
-    if (cam === '/api/mensagens/contactos' || cam === '/api/presenca') return R200([]);
+    if (cam === '/api/presenca' || cam.startsWith('/api/mensagens')) { const rm = await rotasMensagens(cam, met, corpo || {}); if (rm) return rm; }
     if (cam === '/api/acesso/pedidos') return R200([]);
     if (cam === '/api/copias' && met === 'GET') return R200([]);
     if (cam.startsWith('/api/mensagens')) return ERR(501, 'As mensagens privadas chegam na próxima etapa da versão Web; por agora use o programa do computador.');
