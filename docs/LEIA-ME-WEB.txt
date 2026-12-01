@@ -1,4 +1,4 @@
-SGRH-Marávia – Versão Web (2.10.2)
+SGRH-Marávia – Versão Web (2.11.0)
 Autor: Alberto Adélia Manhice
 
 Esta pasta é o site do SGRH-Marávia. Não leva dados: os dados continuam cifrados na nuvem da Repartição
@@ -10,13 +10,16 @@ computador a partir da versão 2.10. Com o script actualizado, as contas novas p
 preciso voltar a publicar esta pasta.)
 
 PUBLICAR NO GITHUB PAGES (gratuito)
-1. Crie uma conta em https://github.com (por exemplo «sgrh-maravia») e active a verificação em dois passos.
-2. Crie um repositório público chamado  sgrh-maravia.github.io  (o nome da conta seguido de .github.io).
-3. Abra o repositório › «Add file» › «Upload files», arraste TODO o conteúdo desta pasta (não a pasta em
-   si) e carregue em «Commit changes».
-4. Settings › Pages › Source: «Deploy from a branch», Branch: main, pasta / (root) › Save.
-5. Em 1 a 2 minutos o site fica em  https://sgrh-maravia.github.io
-6. Para publicar uma versão nova: repita o passo 3 com a pasta nova (substitui os ficheiros).
+O site da Repartição está em  https://albertoadelia.github.io/sgrh-maravia/
+(conta «albertoadelia», repositório «sgrh-maravia», pasta «docs»).
+1. Extraia este .zip para uma pasta e mude o nome da pasta para  docs .
+2. No repositório sgrh-maravia: abra a pasta docs › «Add file» › «Upload files», arraste TODO o
+   conteúdo da pasta docs nova (substitui os ficheiros antigos) e carregue em «Commit changes».
+   (Primeira vez: «Add file» › «Upload files» e arraste a própria pasta docs.)
+3. Settings › Pages › Source: «Deploy from a branch», Branch: main, pasta /docs › Save (só da primeira vez).
+4. Em 1 a 2 minutos a versão nova abre em  https://albertoadelia.github.io/sgrh-maravia/
+   (se aparecer a anterior, recarregue a página com Ctrl+F5).
+O código-fonte NÃO vai para o repositório: só o conteúdo deste .zip.
 
 NO TELEMÓVEL OU NO COMPUTADOR
 Abra o endereço no Chrome ou no Edge › menu › «Instalar aplicação» / «Adicionar ao ecrã principal».

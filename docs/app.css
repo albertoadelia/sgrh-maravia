@@ -680,3 +680,74 @@ html[data-tema="fluent-escuro"] .ed-folha-env{background:#1d2422}
 .ass-av.g{background:linear-gradient(140deg,var(--p2),var(--p1,#0d4a36))}
 /* versão Web: esconder o que só existe no programa do computador */
 .modo-web a[href^="/api/pacote"],.modo-web a[href^="/api/versao-web"],.modo-web #oc-cod{display:none!important}
+
+/* ===== 2.11 – barra superior de ponta a ponta e ecrã adaptável (computador, tablet e telemóvel) ===== */
+.app{flex-direction:column}
+.app>.topo{width:100%;position:relative;z-index:650;gap:6px;padding:0 12px 0 8px}
+.corpo-app{flex:1;display:flex;min-height:0;position:relative}
+.lateral{transition:margin-left .28s cubic-bezier(.2,.8,.2,1),transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s;overflow:hidden}
+.lateral #menu{flex:1;overflow:auto;padding-top:8px}
+.marca-topo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--tinta);padding:4px 10px 4px 4px;border-radius:12px;flex-shrink:0;min-width:0}
+.marca-topo:hover{background:var(--sup2)}
+.marca-topo .marca-emb{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f3efe0);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--a1,#c9a227),0 3px 8px rgba(0,0,0,.18)}
+.marca-topo .marca-emb img{width:30px;height:30px;object-fit:contain}
+.marca-topo b{display:block;font-size:16px;line-height:1.1;white-space:nowrap}.marca-topo b span{color:var(--a1,#c9a227);margin:0 1px}
+.marca-topo small{display:block;font-size:10.5px;color:var(--tinta-3);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.btn-menu .ic{transition:transform .28s}
+.app.recolhido .btn-menu .ic{transform:scaleX(-1)}
+.app.recolhido .lateral{margin-left:-264px}
+.veu-lateral{display:none}
+.topo .btn-icone{flex-shrink:0}
+/* tablet */
+@media (max-width:1100px){.marca-topo small{display:none}.pesquisa-global{max-width:none}}
+/* telemóvel: o menu passa a gaveta por cima do conteúdo */
+@media (max-width:760px){
+  .app>.topo{height:56px;padding:0 6px}
+  .marca-topo .marca-txt{display:none}.marca-topo{padding:2px}
+  .lateral{position:absolute;top:0;bottom:0;left:0;z-index:640;height:auto;margin-left:0!important;transform:translateX(-105%);box-shadow:none;width:min(300px,86vw)}
+  .app.menu-aberto .lateral{transform:none;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  .veu-lateral{display:block;position:absolute;inset:0;z-index:630;background:rgba(8,20,35,.45);opacity:0;pointer-events:none;transition:opacity .25s}
+  .app.menu-aberto .veu-lateral{opacity:1;pointer-events:auto}
+  .conteudo{padding:14px 12px 72px}
+  .pesquisa-global{min-width:0}.pesquisa-global input{padding:9px 8px 9px 34px;font-size:15px}
+  #btn-comandos,#btn-tema,#btn-bloquear,#btn-provavida,.utilizador>div:first-child{display:none!important}
+  .utilizador{padding:2px;margin-left:0}
+  .topo .btn-icone{padding:7px}
+  .cab-pagina,.cab-pag{flex-wrap:wrap;gap:8px}
+  .tabela-env,.tab-env{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.tab{min-width:560px}
+  .modal{width:calc(100vw - 16px)!important;max-width:none!important;margin:0 8px}
+  .fundo-modal{padding:8px 0}
+  .separadores{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap}
+  .barra-filtros{flex-wrap:wrap}
+  .kpi{min-width:0}
+  .grelha{gap:10px}
+}
+@media (max-width:420px){#btn-aniversarios{display:none!important}.sync-ind{display:none!important}}
+/* aparelhos ligados (Sincronização) */
+.aparelhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.aparelho{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--linha);border-radius:12px;padding:12px;background:var(--sup2);transition:transform .2s,box-shadow .2s}
+.aparelho:hover{transform:translateY(-2px);box-shadow:var(--sombra-2)}
+.aparelho>.ic{width:30px;height:30px;color:var(--p2);flex-shrink:0}
+.aparelho>div{flex:1;min-width:0}.aparelho>.etiqueta{flex-shrink:0}
+.aparelho.este{border-color:var(--p2);background:var(--pc)}
+/* 2.11 – transições iguais no programa do computador e na versão Web */
+@keyframes paginaEntra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.conteudo.pagina-entra>*{animation:paginaEntra .32s cubic-bezier(.2,.8,.2,1) both}
+.conteudo.pagina-entra>*:nth-child(2){animation-delay:.04s}.conteudo.pagina-entra>*:nth-child(3){animation-delay:.08s}.conteudo.pagina-entra>*:nth-child(4){animation-delay:.12s}.conteudo.pagina-entra>*:nth-child(n+5){animation-delay:.16s}
+.cartao,.kpi,.btn,#menu a,.btn-icone,.biblio-item,.etiqueta{transition:background-color .18s,color .18s,border-color .18s,box-shadow .22s,transform .22s}
+.kpi:hover,.cartao.clicavel:hover{transform:translateY(-2px);box-shadow:var(--sombra-2)}
+.btn:active{transform:scale(.97)}
+#menu a:hover{transform:translateX(2px)}
+.tab tbody tr{transition:background-color .15s}
+html.menos-animacoes .conteudo.pagina-entra>*{animation:none!important}
+/* 2.11 – Formação em Gestão de RH */
+.frh-fig{margin:4px 0 14px;padding:10px;background:var(--sup2);border:1px solid var(--linha);border-radius:14px}
+.frh-fig img{display:block;width:100%;height:auto;border-radius:10px;transition:transform .25s}.frh-fig img:hover{transform:scale(1.01)}
+.frh-fig figcaption{text-align:left;font-size:12.5px;font-style:italic;color:var(--tinta-2);margin-top:6px}
+.frh-v211 .frh-mod{border-left:4px solid var(--p2);transition:box-shadow .25s,transform .25s}
+.frh-v211 .frh-mod[open]{box-shadow:var(--sombra-2)}
+.frh-v211 .frh-mod summary{cursor:pointer;list-style:none}.frh-v211 .frh-mod summary::-webkit-details-marker{display:none}
+.frh-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--p2),var(--p3));color:#fff;font-size:13px;margin-right:8px;vertical-align:middle}
+.frh-v211 .frh-txt{line-height:1.6}
+.frh-lista{display:grid;gap:12px}

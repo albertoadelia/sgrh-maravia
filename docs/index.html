@@ -16,17 +16,12 @@
 <div id="ecra-entrada" class="ecra-entrada oculto"></div>
 
 <div id="app" class="app oculto">
-  <aside class="lateral" id="lateral">
-    <div class="marca">
-      <span class="marca-emb"><img src="emblema.png" alt="Emblema da República de Moçambique"></span>
-      <div><b>SGRH<span>·</span>Marávia</b><small>Gestão de Recursos Humanos</small><small class="marca-sub">SDEJT de Marávia · Tete</small></div>
-    </div>
-    <nav id="menu" aria-label="Menu principal"></nav>
-    <div class="lateral-rodape" id="lateral-rodape"></div>
-  </aside>
-  <div class="principal">
-    <header class="topo">
-      <button class="btn-icone" id="btn-menu" title="Mostrar/ocultar o menu"><svg class="ic"><use href="icones.svg#i-menu"></use></svg></button>
+  <header class="topo">
+      <button class="btn-icone btn-menu" id="btn-menu" title="Mostrar ou ocultar o menu lateral (Ctrl+B)" aria-controls="lateral" aria-expanded="true"><svg class="ic"><use href="icones.svg#i-panel-left"></use></svg></button>
+      <a class="marca-topo" href="#/" title="Início">
+        <span class="marca-emb"><img src="emblema.png" alt="Emblema da República de Moçambique"></span>
+        <span class="marca-txt"><b>SGRH<span>·</span>Marávia</b><small>SDEJT de Marávia · Tete</small></span>
+      </a>
       <div class="pesquisa-global">
         <svg class="ic"><use href="icones.svg#i-search"></use></svg>
         <input id="pesquisa-global" type="search" placeholder="Pesquisar funcionário (nome, crachá, NUIT, processo)…" autocomplete="off">
@@ -42,7 +37,15 @@
       <button class="btn-icone sino" id="btn-alertas" title="Alertas"><svg class="ic"><use href="icones.svg#i-bell"></use></svg><i id="n-alertas" class="contador oculto">0</i></button>
       <div class="utilizador" id="utilizador" title="O meu perfil"></div>
     </header>
-    <main id="conteudo" class="conteudo"></main>
+  <div class="corpo-app">
+    <aside class="lateral" id="lateral">
+      <nav id="menu" aria-label="Menu principal"></nav>
+      <div class="lateral-rodape" id="lateral-rodape"></div>
+    </aside>
+    <div class="veu-lateral" id="veu-lateral"></div>
+    <div class="principal">
+      <main id="conteudo" class="conteudo"></main>
+    </div>
   </div>
 </div>
 
@@ -110,5 +113,6 @@
 <script src="js/v27.js"></script>
 <script src="js/formacao-guia.js"></script>
 <script src="js/formacao-rh.js"></script>
+<script src="js/v211.js"></script>
 </body>
 </html>
