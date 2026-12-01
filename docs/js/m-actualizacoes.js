@@ -1,0 +1,378 @@
+/* SGRH-Marávia 2.3 – Actualizações do programa e «O que há de novo». Autor: Alberto Adélia Manhice
+   O programa procura versões novas na pasta da sincronização (logo ao abrir e ao entrar, e de 6 em 6 horas). Só instala
+   versões assinadas com a chave de publicação do Administrador máximo e com o SHA-256 conferido. */
+'use strict';
+
+/* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
+R.NOVIDADES = [
+  {
+    v: '2.10.2', d: '2026-12-01', novidades: [], correccoes: [
+      '«Preparar a Pasta do Site (.zip)» na janela do programa dava «Não foi possível obter o ficheiro: ligação inválida»; agora grava o .zip normalmente.',
+      'Aviso na Versão Web: fase de ensaio – usar só com contas de Administrador ou dados de teste até à revisão de segurança.'
+    ]
+  },
+  {
+    v: '2.10.1', d: '2026-11-30', novidades: [], correccoes: [
+      'Versão Web num endereço com subpasta (por exemplo https://albertoadelia.github.io/sgrh-maravia/): o emblema aparece nos documentos, no Excel e no Word gerados.'
+    ]
+  },
+  {
+    v: '2.10.0', d: '2026-11-30', novidades: [
+      'Versão Web (primeira etapa): o SGRH pode abrir-se num endereço da Internet (por exemplo https://sgrh-maravia.github.io), alojado gratuitamente no GitHub Pages. Entra-se só com o utilizador e a palavra-passe; os dados continuam cifrados e só são decifrados no navegador.',
+      'Sincronização › Versão Web (só o Administrador máximo): «Preparar a Pasta do Site (.zip)» e «Como Publicar». A pasta não leva dados.',
+      'Na versão Web: fichas e todas as colecções, relatórios, documentos gerados, sincronização com os computadores, auditoria, bloqueio, preferências e assistente; instalável como aplicação no computador e no telemóvel.',
+      'Novo ícone do assistente (balão com brilho), com gradiente e aro luminoso.',
+      'Termos de Portugal: «transferir» e «transferência» em vez de «descarregar» e «descarga».',
+      'Chave de publicação: quando se escolhe por engano a Chave de Recuperação, o programa diz qual é o ficheiro certo.'
+    ], correccoes: [
+      'Código do serviço da nuvem (script) actualizado para a versão Web: depois de o colar, crie uma nova versão da implementação.'
+    ]
+  },
+  {
+    v: '2.9.0', d: '2026-11-30', novidades: [
+      'Computador novo só com o utilizador e a palavra-passe: o próprio ficheiro do programa de cada computador ligado passa a levar a ligação. Basta copiá-lo para outro computador; o código de ligação fica escondido em «Tenho um código de ligação», só para cópias que nunca estiveram ligadas.',
+      'Primeira transferência em segundo plano: o programa abre logo que chegam os dados essenciais (contas, funcionários, configuração); os documentos continuam a chegar enquanto se trabalha.',
+      'Antes e durante a transferência: quantos megabytes vai receber (dados e documentos), a velocidade e o tempo que falta.',
+      'Poupar megabytes: receber agora só os dados e os documentos (fotos e digitalizações) mais tarde – ao entrar e em Sincronização › Documentos.',
+      'Contagem do tempo de serviço em anos, meses e dias (por esta ordem), pelo calendário; a Certidão de Contagem de Tempo tem colunas Anos, Meses e Dias por período.',
+      'Formação em Gestão de Recursos Humanos: 12 módulos (o que faz a Repartição, linha histórica de 1987 a 2026, quadro legal, carreiras e TSU, provimento e contagem do tempo, progressão e promoção, avaliação e fichas de classificação, assiduidade e prova de vida, aposentação e previdência, digitalização – SIP, e-CAF, e-Folha –, processo individual e ética, planificação) com 96 perguntas, manual em Word e certificado.',
+      'Guião do Utilizador com Leitura e Auto-avaliação no mesmo lugar: 10 lições e 80 perguntas; imagens novas.',
+      'Assistente: «Redigir um Documento» (ofício, informação-proposta, despacho, acta, convocatória, circular, termo de referência…), «Relatório com os Números» (estatísticas sem nomes do período) e «Rever o Texto»; cada resposta pode ser guardada em Word com o cabeçalho oficial.',
+      'Emojis: todas as bandeiras dos países (268), com nomes em português.'
+    ], correccoes: [
+      '«Chave de Emergência» com maiúsculas; «A preparar este computador» e a contagem dos documentos (por exemplo, «documentos: 12 de 95») aparecem correctamente.',
+      'Títulos: «1. O Que Faz…» (maiúscula depois do número) e «num», «numa», «pelo», «pela» em minúsculas.'
+    ]
+  },
+  {
+    v: '2.8.1', d: '2026-11-29', novidades: [
+      'Código de ligação novo (começa por «SGRH2-»), só com letras maiúsculas e algarismos em grupos de 5: já não se estraga ao passar pelo WhatsApp, e-mail ou Word.',
+      'O código pode ser guardado como ficheiro .txt (botão «Guardar como Ficheiro») e aberto ou arrastado no ecrã de entrada do computador novo.'
+    ], correccoes: [
+      '«O código de ligação não é válido» ao colar um código enviado por mensagem: o programa ignora espaços, quebras de linha, aspas, travessões e caracteres invisíveis, e diz qual é o problema.',
+      'O código gerado num computador ligado só pelo endereço do script vinha incompleto.',
+      'O botão «Copiar» do código funciona também na janela do programa.'
+    ]
+  },
+  {
+    v: '2.8.0', d: '2026-11-29', novidades: [
+      'Entrada num computador novo só com a conta: o programa vai buscar os dados à nuvem sozinho, com barra de progresso (percentagem, MB recebidos, velocidade e tempo estimado), sem pedir ficheiros nem depender de um Administrador.',
+      'Código de ligação (Sincronização › Usar o SGRH noutro computador) para cópias do programa que não trazem a ligação, e botão «Guardar uma Cópia do Programa» que grava o programa já ligado à nuvem.',
+      'Actualizações com barra de progresso (transferir, verificar e instalar).',
+      'Painel de emojis ao estilo do WhatsApp: categorias, pesquisa em português, emojis recentes e tom de pele.',
+      'Assistente com botão redondo só com ícone, janela mais compacta e histórico de conversas que acompanha o utilizador em qualquer computador.',
+      'Prova de Vida: «Seleccionar Todos os Pendentes» (todas as páginas), «Inverter» e «Limpar», com contador; caixa «seleccionar todos» no cabeçalho das listas.',
+      'Formação: Guião do Utilizador com imagens, 8 lições com 40 perguntas de auto-avaliação (ordem das respostas baralhada), «Repetir as Erradas» e certificado; visita guiada completa (Ir para, bloqueio, temas, mensagens, aniversários, prova de vida, alertas, sincronização, assistente).',
+      'Listas Suspensas actualizadas: Director do Serviço Distrital, classes da 1ª à 12ª, 12ª + 1 a 12ª + 3, Licenciatura, Mestrado e Doutoramento; habilitações literárias revistas.',
+      'Pirâmide etária e gráficos com os números escritos nas barras.',
+      'Mapa: imagens do mapa e do satélite passam pelo próprio programa (sem bloqueios) e ficam guardadas para uso sem Internet; «Atribuir Postos pelo Nome» com relatório claro do que mudou.'
+    ], correccoes: [
+      'Já não aparece «Configuração Inicial» nem o pedido de ficheiro num computador onde a conta já existe.',
+      'Contas existentes não são obrigadas a mudar a palavra-passe ao entrar noutro computador (só quando foi o Administrador a defini-la).',
+      'Erro «resposta inesperada (código 200)»: repetição automática com espera e menos pedidos à nuvem quando ela está ocupada.',
+      'Perguntas das lições escritas como frases normais (só a primeira letra maiúscula).'
+    ]
+  },
+  {
+    v: '2.7.0', d: '2026-11-29', novidades: [
+      'Mensagens quase imediatas (caixa de correio na nuvem verificada de 10 em 10 segundos), com aviso sonoro só para mensagens novas, emojis, anexos de qualquer formato (até 25 MB, incluindo .zip) guardados durante um prazo, editar nos primeiros 15 minutos, apagar as próprias mensagens e confirmação de leitura.',
+      'Temas ao estilo do Windows – Claro, Escuro e Automático (segue o Windows) – com cor de destaque à escolha, e novas Preferências do Utilizador: tamanho da letra, densidade das listas, menos animações, página ao entrar e som das mensagens. As preferências seguem a pessoa para qualquer computador.',
+      'Centro de Notificações (sino): mensagens novas, pedidos de acesso, alterações recebidas e alertas de RH, em cartões alinhados.',
+      'Visita guiada que aponta para cada parte do ecrã; aparece uma única vez por pessoa (em qualquer computador), depois da palavra-passe.',
+      'Guião do Utilizador (em Word e PDF) e Formação com auto-avaliação e certificado interno de conclusão.',
+      'Ver ficheiros dentro do programa, sem transferir: anexos da ficha, Biblioteca e mensagens (imagem, PDF, Word, Excel, texto e .zip). Arrastar e largar para anexar.',
+      'Biblioteca: nomes completos dos diplomas em vez dos códigos POEMA, resumo por baixo de cada documento, documentos do SIGEDAP descritos, apagar documentos (só o Administrador) e limpeza dos ficheiros temporários do Word e do LibreOffice.',
+      'Ficha Individual: fotografia à esquerda, finalidades novas em Title Case (Prova de Vida, Instrução de Processo Administrativo…), percurso e colocações, despachos com entidade, visto e publicação, radar das competências, aspas “ ” e rodapé do Word alinhado.',
+      'Assistente: saudação certa para a hora, ajuda a redigir o documento aberto no editor (e insere o texto), lê documentos anexados (Word, Excel, texto), permite editar a pergunta anterior e adapta o tamanho ao ecrã.',
+      'Mudar para Outra Conta (ex.: a conta institucional) em Sincronização: o programa testa a conta nova, copia tudo e os outros computadores passam sozinhos, sem reinstalar.',
+      'Sucessão nos Cargos de Chefia, Análise de Pessoas (pirâmide etária, rotatividade, absentismo, mulheres nas chefias) e Necessidades de Professores por escola.',
+      'Evolução: cada ano da tabela mostra as pessoas contadas e permite lançar os números oficiais por sexo e por grupo.',
+      'Listas de Sugestões dos campos (função, disciplina, área, habilitações) a partir da folha «Listas Suspensas» do modelo POEMA, com importação do Excel.',
+      'Validar Cópia (teste de restauro sem mexer nos dados), aviso de pasta de dados aberta noutro computador, folha «Índice» nos Excel com 3 ou mais folhas e folhas de salários lidas de um .zip com vários anos.',
+      'Publicar uma versão: arrastar os ficheiros, número da versão e novidades lidos do próprio programa e barra de progresso.',
+      'Pedido de acesso com telefone e motivo obrigatórios; o ecrã de entrada avisa sozinho quando o pedido é aprovado.'],
+    correccoes: [
+      'Auditoria: já não aparece «Cannot read properties of null» e mostra todos os utilizadores e computadores; mudar de página enquanto carrega já não dá erro.',
+      'PDF sem a borda verde nas margens.',
+      'A nova palavra-passe só é pedida no primeiro acesso ou quando o Administrador a repõe (já não a cada versão).',
+      'A visita guiada e a palavra-passe já não se sobrepõem.',
+      '«N por enviar» explica o que falta enviar e permite «Enviar Agora»; ficheiros sem alterações reais já não contam.',
+      'Mensagem «Sem ligação ao servidor» só aparece se o programa não responder mesmo (com novas tentativas automáticas).',
+      'Mapa: só as 14 localidades de Marávia (já não aparece Minga).',
+      'Excel: «Situação a … · Fonte» no fim da tabela, à esquerda, e impressão ajustada à página.',
+      'Formação: as participações registadas uma a uma juntam-se na mesma acção.',
+      'Botões e nomes dos modelos em Title Case em todo o programa.'] },
+  {
+    v: '2.6.0', d: '2026-11-29', novidades: [
+      'A conta é a chave: em qualquer computador com o programa, quem entra com a sua conta da instituição recebe a chave e os dados pela própria conta, mesmo que o computador tenha outra chave (por exemplo, uma instalação de teste). Os dados que lá estavam ficam guardados na pasta «dados-anteriores». Já não é preciso o Administrador nem a chave de recuperação.',
+      'Conta criada noutro computador: se ainda não chegou, o programa vai buscá-la à nuvem no momento da entrada.',
+      'Pedir acesso sem código: a pessoa preenche o pedido e aguarda o correio (até 30 minutos); o Administrador é avisado e decide. Pedidos de Acesso passa a estar no menu Administração. Novo campo «Contacto da Repartição» (telefone ou WhatsApp) mostrado a quem pede acesso.',
+      'Computador emprestado: ao trocar de utilizador, o programa propõe enviar o que falta e apagar os dados do computador.',
+      'Assistente flutuante no canto inferior direito, em todas as páginas, separado das Mensagens: respostas formatadas, ligações directas às páginas, botão de copiar, sugestões, captura de ecrã anexada (ou colada com Ctrl+V) e histórico das conversas de cada utilizador. Cumprimenta só na primeira conversa do dia e responde de forma curta e directa.',
+      'O serviço do assistente passa sozinho para outro modelo quando o escolhido estiver ocupado ou deixar de existir.',
+      'Datas: calendário próprio do programa, sempre em dd/mm/aaaa (dia, mês e ano), com escolha rápida do mês e do ano; também se pode escrever a data (as barras aparecem sozinhas).',
+      'Editor dos documentos: régua vertical, e na própria barra a entrelinha, o espaço depois do parágrafo, as margens (Normal, Estreita, Moderada, Larga, Ofício) e a orientação Vertical/Horizontal; mais tipos de letra.',
+      'Word sem os símbolos «↵»: cada linha passa a ser um parágrafo normal.',
+      'Pré-visualização com «Orientação: Vertical / Horizontal» (em vez de «folha deitada»).',
+      'Ordinais sem ponto: 1ª, 2ª … 12ª e 1º, 2º.',
+      'Menus reorganizados (Auditoria e Pedidos de Acesso em Administração; relatórios juntos) e novo tema «Moderno» (padrão), com menu claro só com títulos e ícones discretos; novo tema «Leitura».',
+      'Visita guiada na primeira entrada de cada utilizador (pode ser revista no menu do utilizador ou em F1).',
+      'Nova mensagem: escolha dos destinatários em cartões com iniciais, cargo e quem está ligado, pesquisa e selecção visual.',
+      'Auditoria: computador de cada registo, registos de todos os computadores (Administradores), entradas falhadas, actividade por dia e aviso de actividade invulgar.',
+      'Movimentos: a mudança de escola guarda o local anterior no percurso da ficha, as nomeações preenchem as datas de provimento e no fim pode emitir logo o documento do acto.',
+      'Relatório da Repartição passa a «Relatório Periódico» (mensal, trimestral, semestral, anual).'
+    ], correccoes: [
+      'Excel: o número gigante que aparecia por cima da tabela ao imprimir (a data do rodapé) foi corrigido.',
+      'Mensagem de erro da chave dos dados reescrita em linguagem simples, com o que fazer.'
+    ]
+  },
+  {
+    v: '2.5.0', d: '2026-11-29', novidades: [
+      'Navegação: em todas as páginas aparece o caminho (Grupo › Página › Ficha) e o botão «Voltar» (também Alt+←).',
+      'Ícones de notificação no topo: aniversariantes (hoje e próximos dias), prova de vida do mês por fazer, mensagens e alertas com a cor do mais grave; a janela dos alertas agrupa por gravidade e por tipo.',
+      'Data do ecrã bloqueado escrita correctamente («Domingo, 29 de Novembro às 08:39»); o olho de mostrar a palavra-passe já não aparece em duplicado.',
+      'Datas sempre no formato dd/mm/aaaa na janela própria do programa.',
+      'Configurações dos Documentos (Configuração): tipo e tamanho de letra, espaço entre linhas e parágrafos, alinhamento, margens, letra das tabelas e cor dos cabeçalhos. Por definição o texto é justificado e nenhuma linha avança para dentro.',
+      'Pré-visualização antes de guardar ou imprimir, numa folha A4 (com Word, PDF e Imprimir). O PDF sai limpo, sem as cores nem as molduras do programa.',
+      'Editor dos documentos e relatórios com menus (Ficheiro, Editar, Inserir, Formatar, Tabela), régua com as margens, tipo e tamanho de letra, cor, tabelas, imagens, quebras de página, localizar e substituir e contagem de palavras.',
+      'Cabeçalho dos Excel: o emblema fica isolado no topo e centrado sobre a tabela; República, Província, Governo do Distrito, Serviço Distrital e Repartição em linhas separadas, só por cima das colunas da tabela.',
+      'Ficha individual: escolha da finalidade (uso interno, arquivo, verificação…), cores neutras por definição, fotografia alinhada à direita e assinatura com a data ao centro e o cargo por baixo.',
+      'Escolas e Sectores: director, director adjunto pedagógico, contacto e nomeação de cada escola (também detectados pela função), novas designações (EP 1ª–6ª, EB 1ª–9ª, ES 7ª–12ª) e nomes anteriores guardados quando a escola muda de nome ou de tipo.',
+      'Alunos e turmas por classe em cada escola e importação a partir do Excel (totais ou detalhe por classe).',
+      'Localidades do mapa só de Marávia (as dos distritos vizinhos são retiradas).',
+      'Estrutura etária: idade média por carreira e sexo, carreira, tipo de escola e posto por faixa etária, idade de ingresso, jovens e pessoal perto do limite de idade.',
+      'Percurso de provimento: contrato (com ou sem visto do Tribunal Administrativo), nomeação provisória e definitiva; contagem do tempo de serviço total e efectivo e nova Certidão de Contagem de Tempo de Serviço.',
+      'Fichas de classificação por ano: folha antiga de 200 pontos (12 indicadores, 3 períodos), Ficha Anual da Resolução n.º 19/2019 e fichas do SAD 2026; o modelo de cada ano escolhe-se em «Modelos por ano». Os gráficos de desempenho juntam todos os modelos.',
+      'Base completa: exportar todos os dados para Excel num só .zip, completar (os zeros já não substituem valores) e voltar a importar; aviso de crachás repetidos (o crachá em branco é aceite).',
+      'Biblioteca: actualizar um documento (novo ficheiro, o anterior fica guardado), anexar o ficheiro às leis que só tinham a referência e corrigir título, estado e nota.',
+      'Auditoria no menu Geral, com filtros por datas, acção, colecção e utilizador, resumo por utilizador e exportação para Excel; regista também os documentos emitidos e as exportações.',
+      'Sincronização automática quando é precisa: 2 minutos depois das alterações, logo que a Internet volta e de 15 em 15 minutos.',
+      'Pedir acesso no ecrã de entrada (com o código da instituição): o Administrador aprova, escolhe o perfil e a pessoa recebe a resposta por correio e entra com a palavra-passe que escolheu.',
+      'Chave de emergência do Administrador máximo (.sgrhligacao ou código de texto, com palavra-passe própria) para ligar qualquer computador numa crise.',
+      'Computador emprestado: «Desligar este computador» envia o que falta e apaga do computador os dados, as chaves e a ligação; «Trocar de utilizador».',
+      'As versões novas instaladas pela actualização levam a ligação embutida: o mesmo programa pode ser copiado para outro computador.',
+      'Utilizadores em Excel (sem palavras-passe): as contas novas recebem uma palavra-passe provisória, mudada na primeira entrada.',
+      'Mensagens privadas entre utilizadores, cifradas de ponta a ponta, orientações do Chefe a todos e lista de quem está ligado.',
+      'Assistente opcional e gratuito (perguntas sobre o programa e as regras de RH, sem dados pessoais), a configurar pelo Administrador no serviço da instituição.'
+    ], correccoes: [
+      'Word: a letra deixou de ficar pequena (passa a valer a configuração), há espaço entre parágrafos e os parágrafos já não começam com avanço.'
+    ]
+  },
+  {
+    v: '2.4.2', d: '2026-11-24', novidades: [], correccoes: [
+      'A versão 2.4 não abria em alguns computadores: uma biblioteca usada para o PDF directo impedia o programa de arrancar. Foi substituída por uma ligação própria ao WebView2.'
+    ], seguranca: []
+  },
+  {
+    v: '2.4.1', d: '2026-11-24', novidades: [
+      'Se estiver aberta uma versão mais antiga do programa, a versão nova pergunta se a pode fechar e abre logo a seguir (antes só avisava e não abria).'
+    ], correccoes: [
+      'As mensagens de aviso e de erro do arranque aparecem sempre por cima das outras janelas.'
+    ], seguranca: ['Qualquer falha grave no arranque fica registada em dados\\registo.log, para diagnóstico.']
+  },
+  {
+    v: '2.4.0', d: '2026-11-24', novidades: [
+      'Janela própria do programa (Microsoft Edge WebView2, incluído no Windows 10 e 11): o SGRH-Marávia deixa de abrir no Edge e passa a ter a sua própria janela. Se o computador não tiver o componente, o programa continua a abrir no Edge.',
+      'Os documentos Word e Excel, as cópias, a chave de recuperação e os pacotes são gravados com a janela «Guardar como» do Windows, na pasta que escolher (o programa lembra a última pasta). Depois de gravar: «Abrir» (no Word ou no Excel) e «Mostrar na pasta».',
+      'PDF directo: «Imprimir» oferece «Guardar em PDF», criado sem a janela de impressão e com o Autor e as restantes propriedades preenchidas.',
+      'Os anexos e os documentos da Biblioteca abrem no programa do Windows (Word, Excel, leitor de PDF). A chave .key pode ser escolhida directamente no computador.',
+      'Gráficos verdadeiros do Word e do Excel: no Word, «Editar dados» abre os números; no Excel, o gráfico acompanha as células da folha «Gráficos». Novos botões Word em Relatórios e Estatísticas e em Evolução do Efectivo; gráficos no Excel da Evolução do Efectivo e da Prova de Vida.',
+      'Ficha técnica em cada gráfico (botão ⓘ): fonte, data, forma de cálculo e total; acompanha o gráfico no Word, no PDF e no Excel. Ajuda contextual com a tecla F1.',
+      'Pacote de dados por pen (.sgrhdados) em Cópias de Segurança: cifrado e conferido por SHA-256; ao abrir noutro computador os dados são fundidos registo a registo, com cópia de segurança antes.',
+      'Qualidade dos Dados: catálogo das regras de validação com códigos (Q-01 a Q-24, por exemplo «Q-07 – NUIT sem 9 dígitos»), coluna «Código» e exportação do catálogo para Excel.'
+    ], correccoes: [
+      'A primeira procura de actualizações é feita logo ao abrir e ao entrar (antes podia demorar até 30 minutos); sem Internet volta a tentar de 5 em 5 minutos.',
+      'Ao clicar num tipo do gráfico «Excepções abertas por tipo» a lista passa a ser filtrada correctamente.'
+    ], seguranca: [
+      'As funções de ficheiros da janela própria só funcionam no próprio computador, com sessão iniciada; só se podem abrir os ficheiros gravados pelo programa.',
+      'O pacote de dados só abre com a chave dos dados da Repartição e é recusado se algum ficheiro não conferir.'
+    ]
+  },
+  {
+    v: '2.3.0', d: '2026-11-24', novidades: [
+      'Dois níveis de Administrador: o Administrador máximo (Chefe da Repartição de RH) gere as contas, os códigos de ligação, a chave de recuperação, os restauros e as actualizações; o Administrador médio trabalha com os dados, sincroniza e vê os conflitos.',
+      'Pacote de instalação: cópia do programa com a ligação escondida dentro. Num computador novo basta entrar com o utilizador e a palavra-passe – sem códigos e sem ficheiro de chave.',
+      'A chave dos dados fica no Drive trancada com a palavra-passe de cada utilizador; contas desactivadas deixam de poder recuperar os dados.',
+      'Actualizações automáticas: aviso de versão nova com as novidades, «Actualizar agora», «Mais tarde» ou «Ignorar esta versão»; actualizações obrigatórias com prazo; instalação sem mexer em pastas.',
+      'Sincronização: opção «Perguntar antes de sincronizar».',
+      'Importação pelos modelos Excel com cópia de segurança automática e botão «Desfazer».',
+      'Acessibilidade: tamanho da letra, alto contraste e menos animações (botão das cores).',
+      '«O que há de novo» com o registo de alterações.'
+    ], correccoes: [], seguranca: ['As actualizações só são instaladas se a assinatura digital e o SHA-256 conferirem.']
+  },
+  {
+    v: '2.2.1', d: '2026-11-23', novidades: ['A chave de recuperação pode ser colada a partir do Bloco de Notas.'], correccoes: [
+      'As mensagens de falha da sincronização deixam de mostrar o endereço do serviço remoto e o texto técnico.',
+      'Contas com o mesmo nome de utilizador em computadores diferentes (ex.: «admin») já não se substituem: a deste computador passa a «admin-2».',
+      'Importar a chave deixou de dar «Failed to fetch».'], seguranca: ['O registo interno é limpo dos endereços escritos por versões anteriores.']
+  },
+  {
+    v: '2.2.0', d: '2026-11-18', novidades: ['Sincronização entre computadores pelo Google Drive, cifrada.', 'Prova de Vida, Previdência Social (reservada), avaliação docente (Resolução n.º 19/2019) com radar de competências, evolução do efectivo, modelos Excel para todos os dados, documentos .docx, bloqueio do ecrã e recorte de fotografias.'], correccoes: ['Importação da Tabela Salarial Única.'], seguranca: []
+  }
+];
+
+R.mostrarNovidades = function (desde) {
+  const l = R.NOVIDADES.filter(n => !desde || R.compVersao(n.v, desde) > 0);
+  const bloco = (t, xs, cls) => xs && xs.length ? `<h4 style="margin:10px 0 4px">${t}</h4><ul class="lista-simples">${xs.map(x => `<li>${R.esc(x)}</li>`).join('')}</ul>` : '';
+  return R.modal({
+    titulo: 'O Que Há de Novo', largura: 'largo', fecharFora: true,
+    corpo: (l.length ? l : R.NOVIDADES).map(n => `<div class="cartao" style="margin:0 0 12px"><h3 style="margin:0">Versão ${R.esc(n.v)} <small class="mudo">· ${R.fd(n.d)}</small></h3>${bloco('Novidades', n.novidades)}${bloco('Correcções', n.correccoes)}${bloco('Segurança', n.seguranca)}</div>`).join(''),
+    botoes: [{ l: 'Fechar', v: null }]
+  });
+};
+R.mostrarNovidadesSeNova = async function () { const d = R._novidadesDesde; R._novidadesDesde = null; if (d) await R.mostrarNovidades(d); };
+R.compVersao = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+
+/* Depois de entrar: mostrar as novidades da versão (uma vez) e procurar actualizações */
+R.depoisDeEntrar = function () {
+  try {
+    const visto = localStorage.getItem('sgrh-versao-vista');
+    if (visto && R.compVersao(R.versao, visto) > 0) R._novidadesDesde = visto; // 2.7 – mostradas depois da palavra-passe e da visita (R.posEntrada)
+    localStorage.setItem('sgrh-versao-vista', R.versao);
+  } catch (e) { }
+  clearTimeout(R._actT);
+  // 2.4: a primeira procura é feita logo ao entrar (pede ao programa para procurar, se a última procura
+  // tiver mais de 10 minutos); sem Internet volta a tentar de 5 em 5 minutos, depois de 30 em 30.
+  let primeira = true;
+  const ver = async () => {
+    if (!R.eu) return;
+    if (R._bloqueado) { R._actT = setTimeout(ver, 60000); return; }
+    let e;
+    try { e = await R.api(primeira ? '/api/actualizacao?seNecessario=1' : '/api/actualizacao', primeira ? { method: 'POST' } : {}); }
+    catch (er) { R._actT = setTimeout(ver, 5 * 60000); return; }
+    primeira = false;
+    R.estadoAct = e;
+    if (e.disponivel) R.avisarActualizacao(e);
+    R._actT = setTimeout(ver, (e.erro || !e.verificadoEm ? 5 : 30) * 60000);
+  };
+  R._actT = setTimeout(ver, 1500);
+};
+
+R.avisarActualizacao = async function (e, forcar) {
+  let ign = null, depois = 0;
+  try { ign = localStorage.getItem('sgrh-act-ignorar'); depois = +localStorage.getItem('sgrh-act-depois') || 0; } catch (er) { }
+  if (!forcar && !e.obrigatoria && (ign === e.versao || Date.now() < depois)) return;
+  if (!forcar && e.obrigatoria && Date.now() < depois && !e.expirada) return;
+  if (R._avisoActAberto) return; R._avisoActAberto = true;
+  const prazo = e.obrigatoria ? (e.expirada ? '<div class="caixa-info perigo">O prazo terminou: a sincronização está suspensa até actualizar.</div>' : `<div class="caixa-info aviso">Actualização <b>obrigatória</b>: faltam <b>${e.diasRestantes}</b> dia(s) (até ${R.fd(e.prazo)}). Depois do prazo, o programa só sincroniza com a versão nova.</div>`) : '';
+  const r = await R.modal({
+    titulo: 'Nova versão do SGRH-Marávia: ' + e.versao, largura: 'largo',
+    corpo: `<p style="margin-top:0">Tem a versão <b>${R.esc(e.actual)}</b>. Está disponível a versão <b>${R.esc(e.versao)}</b> (${R.fd((e.data || '').slice(0, 10))}, ${Math.round((e.tam || 0) / 1048576)} MB).</p>${prazo}
+      <h4>Novidades</h4><div class="caixa-info" style="white-space:pre-wrap">${R.esc(e.notas || '–')}</div>
+      <p class="mudo">A instalação transfere a versão nova, confirma a assinatura digital e o SHA-256, substitui o programa e reinicia-o. Os dados não são alterados.</p>`,
+    botoes: [!e.obrigatoria ? { l: 'Ignorar Esta Versão', v: 'ignorar' } : null, { l: 'Mais Tarde', v: 'depois' }, { l: 'Actualizar Agora', cls: 'prim', v: 'agora' }].filter(Boolean)
+  });
+  R._avisoActAberto = false;
+  try {
+    if (r === 'ignorar') localStorage.setItem('sgrh-act-ignorar', e.versao);
+    if (r === 'depois' || r == null) localStorage.setItem('sgrh-act-depois', String(Date.now() + (e.obrigatoria ? 4 : 24) * 3600000));
+  } catch (er) { }
+  if (r === 'agora') R.instalarActualizacao(e);
+};
+
+R.instalarActualizacao = async function (e) {
+  const fundo = document.createElement('div'); fundo.className = 'ecra-bloqueio'; fundo.style.zIndex = 9500;
+  fundo.innerHTML = `<div class="bloq-cartao act-cartao"><h2>A Actualizar para a Versão ${R.esc(e.versao)}</h2><p class="mudo" id="act-msg">A ligar à nuvem da Repartição…</p>
+    <div class="progresso grande"><i id="act-b" style="width:1%"></i></div><div class="prog-linha"><b id="act-p">0%</b><span id="act-mb" class="mudo"></span></div><div class="prog-linha mudo"><span id="act-v"></span><span id="act-t"></span></div></div>`;
+  document.body.appendChild(fundo);
+  // 2.8 – barra com percentagem, MB, velocidade e tempo previsto
+  let vista = 1; const pinta = async () => {
+    if (!fundo.isConnected || R._actFim) return;
+    try {
+      const p = await fetch('/api/actualizacao/progresso').then(x => x.json());
+      if (p.total) {
+        const real = Math.min(100, Math.round(100 * p.feito / p.total)); const vel = p.segundos > 1 ? p.feito / p.segundos : 0;
+        // entre partes avança devagar (sem passar mais de 15 pontos à frente do que já chegou)
+        vista = Math.max(real, /transferir/.test(p.fase) ? Math.min(97, vista + 0.4, real + 15) : vista);
+        R.$('#act-b').style.width = vista + '%'; R.$('#act-p').textContent = Math.floor(vista) + '%';
+        R.$('#act-msg').textContent = p.fase.charAt(0).toUpperCase() + p.fase.slice(1) + '…';
+        R.$('#act-mb').textContent = `${R.num(p.feito / 1048576, 1)} de ${R.num(p.total / 1048576, 1)} MB`;
+        R.$('#act-v').textContent = vel ? R.num(vel * 8 / 1048576, 1) + ' Mbit/s' : '';
+        R.$('#act-t').textContent = vel && vista < 100 ? 'faltam cerca de ' + R.fmtTempo((p.total - p.feito) / vel) : '';
+      }
+    } catch (er) { }
+    setTimeout(pinta, 700);
+  };
+  R._actFim = false; pinta();
+  try {
+    await R.api('/api/actualizacao/instalar', { method: 'POST' });
+    R._actFim = true; R.$('#act-b').style.width = '100%'; R.$('#act-p').textContent = '100%';
+    R.$('#act-msg').textContent = 'Instalada. A reiniciar o programa…';
+    for (let i = 0; i < 60; i++) {
+      await new Promise(ok => setTimeout(ok, 1000));
+      try { const st = await fetch('/api/estado').then(x => x.json()); if (st.versao === e.versao) { location.reload(); return; } } catch (er) { }
+    }
+    R.$('#act-msg').textContent = 'O programa demorou a reiniciar. Feche esta janela e abra o SGRH-Marávia de novo.';
+  } catch (er) { R._actFim = true; fundo.remove(); R.erro(er); }
+};
+
+/* Cartão na página Sincronização */
+R.desenharActualizacoes = async function (el, max) {
+  if (!el) return;
+  const desenhar = async (verificar) => {
+    let e; try { e = await R.api('/api/actualizacao', verificar ? { method: 'POST' } : {}); } catch (er) { el.innerHTML = `<div class="caixa-info aviso">${R.esc(er.message)}</div>`; return; }
+    const comp = e.computadores ? Object.values(e.computadores).sort((a, b) => (a.nome || '').localeCompare(b.nome || '')) : null;
+    el.innerHTML = `<div class="estado-sync"><div><small>Versão instalada</small><b>${R.esc(e.actual)}</b></div><div><small>Versão publicada</small><b>${e.disponivel ? R.esc(e.versao) + (e.obrigatoria ? ' (obrigatória)' : '') : 'nenhuma mais recente'}</b></div><div><small>Última verificação</small><b>${e.verificadoEm ? R.fdh(e.verificadoEm) : '–'}</b></div></div>
+      ${e.erro ? `<div class="caixa-info aviso">${R.esc(e.erro)}</div>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="ver">${R.ic('refresh-cw', 'p')} Procurar Agora</button>${e.disponivel ? '<button class="btn prim" data-a="inst">Ver e Instalar a Versão Nova</button>' : ''}<button class="btn" data-a="nov">O que Há de Novo</button>${max ? '<button class="btn" data-a="pub">' + R.ic('upload', 'p') + ' Publicar uma Versão</button>' : ''}</div>
+      ${comp ? `<h4>Computadores</h4><table class="tab"><thead><tr><th>Computador</th><th>Versão</th><th>Visto em</th></tr></thead><tbody>${comp.map(c => `<tr><td>${R.esc(c.nome)}</td><td>${R.esc(c.versao)} ${e.disponivel && R.compVersao(e.versao, c.versao) > 0 ? '<span class="etiqueta lar">por actualizar</span>' : '<span class="etiqueta verde">actualizado</span>'}</td><td>${R.fd(c.data)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === 'ver') { el.innerHTML = '<div class="vazio">A procurar…</div>'; desenhar(true); }
+      if (a === 'inst') R.avisarActualizacao(e, true);
+      if (a === 'nov') R.mostrarNovidades();
+      if (a === 'pub') R.publicarActualizacao().then(ok => ok && desenhar(true));
+    });
+  };
+  desenhar(false);
+};
+
+R.publicarActualizacao = async function () {
+  let ok = false;
+  await R.modal({
+    titulo: 'Publicar uma versão nova', largura: 'largo',
+    corpo: `<p class="mudo" style="margin-top:0">A versão fica disponível para todos os computadores ligados. É assinada com a <b>chave de publicação</b> (ficheiro <kbd>SGRH-chave-de-publicacao.key</kbd>, guardado só pelo Administrador máximo).</p>
+      <div id="pub-f">${R.form([{ k: 'versao', l: 'Número da versão (ex.: 2.3.1)', req: true, w: 2 }, { k: 'obrigatoria', l: 'Actualização obrigatória', t: 'check', w: 2 }, { k: 'prazoDias', l: 'Prazo (dias) para as obrigatórias', t: 'number', w: 2 }, { k: 'notas', l: 'Novidades (o que muda nesta versão)', t: 'textarea', linhas: 5, req: true, w: 6 }], { prazoDias: 7 })}
+      <div class="form"><div class="campo w3"><label>Programa novo (.exe)</label><input type="file" id="pub-exe" accept=".exe"></div><div class="campo w3"><label>Chave de publicação (.key)</label><input type="file" id="pub-k" accept=".key,.txt"></div></div></div><div id="pub-res"></div>`,
+    botoes: [{ l: 'Cancelar', v: null }, {
+      l: 'Publicar', cls: 'prim', acc: async m => {
+        if (!R.validarForm(m)) return false;
+        const d = R.lerForm(m.querySelector('#pub-f')); const exe = m.querySelector('#pub-exe').files[0], k = m.querySelector('#pub-k').files[0];
+        if (!exe || !k) { R.aviso('Escolha o programa e a chave de publicação.', 'erro'); return false; }
+        let kt; try { kt = await k.text(); } catch (e) { R.aviso('Não foi possível ler a chave de publicação.', 'erro'); return false; }
+        m.querySelector('#pub-res').innerHTML = '<div class="caixa-info">A enviar o programa… pode demorar alguns minutos.</div>';
+        await R.enviarFicheiro('/api/actualizacao/publicar', { versao: d.versao, obrigatoria: d.obrigatoria ? 'true' : 'false', prazoDias: d.prazoDias || 7, notas: d.notas, chaveTexto: kt, exe });
+        R.aviso('Versão ' + d.versao + ' publicada.', 'ok'); ok = true;
+      }
+    }]
+  });
+  return ok;
+};
+
+/* Pedido de sincronização (modo «Perguntar antes de sincronizar») */
+R.perguntarSincronizar = async function () {
+  if (R._pergSync || R.$('#modais').children.length) return; R._pergSync = true;
+  const r = await R.modal({ titulo: 'Sincronizar Agora?', largura: 'estreito', corpo: '<p style="margin-top:0">Há alterações para enviar ou receber dos outros computadores. Sincronizar agora?</p>', botoes: [{ l: 'Mais Tarde', v: 'n' }, { l: 'Sincronizar', cls: 'prim', v: 's' }] });
+  R._pergSync = false;
+  try { await R.api('/api/sync/agora' + (r === 's' ? '' : '?adiar=1'), { method: 'POST' }); if (r === 's') R.aviso('Sincronização iniciada.'); } catch (e) { R.erro(e); }
+};
+
+/* Acessibilidade: tamanho da letra, alto contraste e menos animações (guardado neste computador) */
+R.aplicarAcessibilidade = function () {
+  let a = {}; try { a = JSON.parse(localStorage.getItem('sgrh-acess') || '{}'); } catch (e) { }
+  const h = document.documentElement;
+  h.style.fontSize = a.letra ? a.letra + '%' : '';
+  h.classList.toggle('alto-contraste', !!a.contraste);
+  h.classList.toggle('menos-animacoes', !!a.animacoes);
+  return a;
+};
+R.opcoesAcessibilidade = async function () {
+  const a = R.aplicarAcessibilidade();
+  const r = await R.modal({
+    titulo: 'Leitura e acessibilidade', largura: 'estreito',
+    corpo: R.form([{ k: 'letra', l: 'Tamanho da letra', t: 'select', op: [['', 'Normal'], ['110', 'Grande (110%)'], ['125', 'Muito grande (125%)'], ['90', 'Pequena (90%)']], w: 6 }, { k: 'contraste', l: 'Alto contraste', t: 'check', w: 6 }, { k: 'animacoes', l: 'Menos animações', t: 'check', w: 6 }], a),
+    botoes: [{ l: 'Cancelar', v: null }, { l: 'Aplicar', cls: 'prim', acc: m => { try { localStorage.setItem('sgrh-acess', JSON.stringify(R.lerForm(m))); } catch (e) { } R.aplicarAcessibilidade(); } }]
+  });
+  return r;
+};
+R.aplicarAcessibilidade();
