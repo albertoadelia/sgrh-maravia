@@ -36,12 +36,16 @@ R.verFicheiro = async function (url, nome, tipo) {
   const ext = R.extensao(nome);
   const img = /^image\//.test(tipo || '') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext);
   const pdf = ext === 'pdf' || /pdf/.test(tipo || '');
-  const baixar = url + (url.includes('?') ? '&' : '?') + 'baixar=1';
+  let baixar = url + (url.includes('?') ? '&' : '?') + 'baixar=1';
+  let erroWeb = '';
+  // 2.11 – na versão Web os ficheiros vêm da nuvem (cifrados) e abrem-se a partir de uma cópia local
+  if (window.SGRH_FICHEIRO) { try { const f = await window.SGRH_FICHEIRO(url); if (f) { url = f.url; baixar = f.url; } } catch (e) { erroWeb = e.message; } }
   let corpo = '<div class="vazio">' + R.ic('loader', 'roda') + ' A abrir…</div>';
   const fecho = R.modal({ titulo: nome || 'Ficheiro', largura: 'enorme visualizador', fecharFora: true, corpo: `<div class="vis-corpo" id="vis-c">${corpo}</div>`,
     botoes: [{ l: 'Fechar', v: null }, { l: 'Guardar uma Cópia', v: 'baixar' }] });
   const c = document.querySelector('#modais .fundo-modal:last-child #vis-c');
   try {
+    if (erroWeb) throw new Error(erroWeb);
     if (img) c.innerHTML = `<img src="${R.esc(url)}" alt="" class="vis-img">`;
     else if (pdf) c.innerHTML = `<iframe src="${R.esc(url)}" class="vis-pdf" title="${R.esc(nome)}"></iframe>`;
     else {

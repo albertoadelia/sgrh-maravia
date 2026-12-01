@@ -16,7 +16,7 @@ R.CFG_PADRAO = {
   instituicao: {
     republica: 'REPÚBLICA DE MOÇAMBIQUE', provincia: 'PROVÍNCIA DE TETE', governo: 'GOVERNO DO DISTRITO DE MARÁVIA',
     servico: 'SERVIÇO DISTRITAL DE EDUCAÇÃO, JUVENTUDE E TECNOLOGIA', reparticao: 'REPARTIÇÃO DE RECURSOS HUMANOS',
-    sigla: 'SDEJT-Marávia', local: 'Fíngoe', director: '', cargoDirector: 'O Director dos Serviços Distritais',
+    sigla: 'SDEJT-Marávia', local: 'Fíngoe', director: '', cargoDirector: 'O Director do Serviço Distrital',
     chefeRH: '', cargoChefeRH: 'O Chefe da Repartição de Recursos Humanos', logotipo: ''
   }
 };
@@ -26,8 +26,8 @@ R.CFG_PADRAO = {
 R.REGRAS = [
   { id: 'apos', area: 'Aposentação', regra: 'Aposentação obrigatória por limite de idade', calculo: 'Data de nascimento + idade limite (parâmetro «idadeAposentacao»)', param: () => R.cfg.idadeAposentacao + ' anos, ambos os sexos', fonte: 'Lei n.º 10/2026, de 29 de Junho (altera o art. 176 da Lei n.º 4/2022 – EGFAE)', vigencia: 'Desde Junho de 2026', ver: '#/aposentacoes' },
   { id: 'prorrog', area: 'Aposentação', regra: 'Aviso para pedido de prorrogação', calculo: 'Alerta quando faltam menos de N dias para o limite de idade', param: () => R.cfg.diasAvisoProrrogacao + ' dias', fonte: 'Lei n.º 10/2026 (prorrogação anual, só para as carreiras de regime especial previstas)', vigencia: 'Desde Junho de 2026', ver: '#/aposentacoes' },
-  { id: 'prog', area: 'Carreira', regra: 'Progressão (mudança de escalão A→B→C)', calculo: 'Tempo no escalão ≥ parâmetro; avaliação ≥ Bom nos 2 últimos anos; avaliação de potencial; cabimento', param: () => R.cfg.anosMinEscalao + ' anos no escalão', fonte: 'Decreto n.º 36/2025, de 28 de Outubro (SCR), art. 11', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
-  { id: 'prom', area: 'Carreira', regra: 'Promoção (nível seguinte, escalão A)', calculo: 'Tempo no último escalão ≥ parâmetro; avaliação ≥ Muito Bom nos 3 últimos anos; concurso; cabimento', param: () => R.cfg.anosMinUltimoEscalao + ' anos no escalão C', fonte: 'Decreto n.º 36/2025 (SCR), art. 10', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
+  { id: 'prog', area: 'Carreira', regra: 'Progressão (mudança de escalão C→B→A dentro do nível)', calculo: 'Tempo no escalão ≥ parâmetro; avaliação ≥ Bom nos 2 últimos anos; avaliação de potencial; cabimento', param: () => R.cfg.anosMinEscalao + ' anos no escalão', fonte: 'Decreto n.º 36/2025, de 28 de Outubro (SCR), art. 11', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
+  { id: 'prom', area: 'Carreira', regra: 'Promoção (nível seguinte, escalão C – o mais baixo)', calculo: 'Tempo no último escalão (A) ≥ parâmetro; avaliação ≥ Muito Bom nos 3 últimos anos; concurso; cabimento', param: () => R.cfg.anosMinUltimoEscalao + ' anos no escalão A (o último)', fonte: 'Decreto n.º 36/2025 (SCR), art. 10', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
   { id: 'mud', area: 'Carreira', regra: 'Mudança de carreira (indicação)', calculo: 'Nível académico superior ao exigido pela carreira actual', param: () => 'Tabela de habilitações por carreira', fonte: 'Decreto n.º 36/2025 (SCR), art. 20', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
   { id: 'niveis', area: 'Carreira', regra: 'Intervalo de níveis salariais por carreira', calculo: 'Níveis 1 a 21; escalões A, B e C', param: () => R.CARREIRAS.length + ' carreiras configuradas', fonte: 'Decreto n.º 36/2025, Anexos I e II; Lei n.º 5/2022 (TSU)', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
   { id: 'pot', area: 'Carreira', regra: 'Avaliação de potencial', calculo: 'Tempo na AP (5/20/25), na carreira (15/35/50), no escalão (20/50/80), habilitações (10–75), formação não formal (25–100), desempenho (30/70/150)', param: () => 'Anexo V', fonte: 'Decreto n.º 36/2025, arts. 12–16 e Anexos IV e V', vigencia: 'Desde 28/10/2025', ver: '#/carreira' },
@@ -75,7 +75,25 @@ R.CARREIRAS = [
 R.carreira = nome => R.CARREIRAS.find(c => c.n === nome) || null;
 R.eDocente = f => { const c = R.carreira(f.carreira); return !!(c && c.docente) || /docente/i.test(f.carreira || ''); };
 
-R.ESCALOES = ['A', 'B', 'C'];
+/* Escalões pela ordem da progressão: entra-se no escalão C (o mais baixo) e progride-se C → B → A; o escalão A é o
+   último (o mais alto) do nível. Fonte: Decreto n.º 2/2023 (Anexo I da TSU, C < B < A) e Decreto n.º 36/2025, art. 10
+   («a promoção ocorre para o escalão mais baixo do nível salarial imediatamente superior»). */
+R.ESCALOES = ['C', 'B', 'A'];
+R.ESC_PRIMEIRO = 'C'; R.ESC_ULTIMO = 'A';
+/* Tabela Salarial Única em vigor – vencimento por nível e escalão (MT), Decreto n.º 2/2023, de 17 de Janeiro
+   (BR n.º 11, I Série), que altera o Anexo I do Decreto n.º 32/2022. Usada sempre que a configuração não tiver
+   outra tabela; pode ser substituída em Administração › Configuração quando sair uma nova. */
+R.TSU_FONTE = 'Decreto n.º 2/2023, de 17 de Janeiro (Anexo I da Tabela Salarial Única)';
+R.TSU_2023 = (() => { const v = { 21: [121758, 126758, 131758], 20: [105758, 107758, 109758], 19: [93758, 95758, 97758], 18: [81758, 83758, 85758], 17: [69758, 71758, 73758], 16: [60758, 61258, 61758], 15: [54758, 55258, 55758], 14: [48758, 49258, 49758], 13: [42758, 43258, 43758], 12: [37758, 38258, 38758], 11: [30958, 31358, 31758], 10: [27658, 28058, 28458], 9: [24358, 24758, 25158], 8: [21058, 21458, 21858], 7: [19258, 19658, 20058], 6: [17758, 18008, 18258], 5: [16508, 16758, 17008], 4: [14758, 15258, 15758], 3: [12758, 13258, 13758], 2: [10758, 11258, 11758], 1: [8758, 9258, 9758] }; const t = {}; Object.entries(v).forEach(([n, [c, b, a]]) => { t[n] = { C: c, B: b, A: a }; }); return t; })();
+/* normaliza a configuração recebida: tabela da TSU em vigor quando vazia; cargo do Director no singular */
+R.normCfg = c => {
+  if (!c.tabelaSalarial || !Object.keys(c.tabelaSalarial).length) { c.tabelaSalarial = JSON.parse(JSON.stringify(R.TSU_2023)); c.tabelaSalarialFonte = R.TSU_FONTE; c._tsuPadrao = true; }
+  const i = c.instituicao || {};
+  if (i.cargoDirector) i.cargoDirector = i.cargoDirector.replace(/Director(a?) dos Serviços Distritais/, 'Director$1 do Serviço Distrital');
+  // 2.11 – corpo dos documentos com entrelinha 1,5 (o cabeçalho institucional fica a 1,15)
+  if (c.docs && !c.docs.v211) { if (!c.docs.entrelinha || +c.docs.entrelinha === 1.15) c.docs.entrelinha = 1.5; c.docs.v211 = true; }
+  return c;
+};
 R.CLASSES_ANTIGAS = ['A', 'B', 'C', 'E', 'U'];
 R.SEXOS = [['M', 'Masculino'], ['F', 'Feminino']];
 R.SITUACOES = ['Activo', 'Transferido', 'Destacado', 'Licença ilimitada', 'Aposentado', 'Falecido', 'Expulso', 'Demitido', 'Exonerado', 'Desligado', 'Abandono', 'Contrato rescindido', 'Situação irregular'];
@@ -88,8 +106,8 @@ R.HAB_LITERARIAS = ['4ª Classe', '5ª Classe', '6ª Classe', '7ª Classe', '9ª
 R.HAB_PROF = ['Sem formação profissional', '6ª+1', '7ª+3', '9ª+2', '9ª+3', '10ª+1', '10ª+2', '10ª+3', '12ª+1', '12ª+2', '12ª+3', 'Magistério Primário', 'Bacharelato', 'Licenciatura', 'Mestrado', 'Doutoramento'];
 R.ESTADOS_CIVIS = ['Solteiro(a)', 'Casado(a)', 'União de facto', 'Divorciado(a)', 'Viúvo(a)'];
 R.PROVINCIAS = ['Cabo Delgado', 'Gaza', 'Inhambane', 'Manica', 'Maputo', 'Maputo Cidade', 'Nampula', 'Niassa', 'Sofala', 'Tete', 'Zambézia', 'Estrangeiro'];
-R.FUNCOES = ['Professor', 'Director de Escola', 'Director Adjunto Pedagógico', 'Director Adjunto Administrativo', 'Chefe de Secretaria', 'Director dos Serviços Distritais', 'Chefe de Repartição', 'Técnico', 'Supervisor/Inspector', 'Coordenador de ZIP', 'Bibliotecário', 'Agente de Serviço', 'Guarda', 'Motorista', 'Bolseiro', 'Tutor', 'Outro'];
-R.CARGOS_UTILIZADOR = ['Chefe da Repartição de Recursos Humanos', 'Técnico de Recursos Humanos', 'Técnico da Previdência Social', 'Gestor Financeiro', 'Ponto Focal de Saúde e HIV/SIDA', 'Director dos Serviços Distritais', 'Chefe da Repartição de Administração e Finanças', 'Chefe da Repartição Pedagógica', 'Técnico de Estatística', 'Técnico Administrativo', 'Secretário(a)', 'Outro'];
+R.FUNCOES = ['Professor', 'Director de Escola', 'Director Adjunto Pedagógico', 'Director Adjunto Administrativo', 'Chefe de Secretaria', 'Director do Serviço Distrital', 'Chefe de Repartição', 'Técnico', 'Supervisor/Inspector', 'Coordenador de ZIP', 'Bibliotecário', 'Agente de Serviço', 'Guarda', 'Motorista', 'Bolseiro', 'Tutor', 'Outro'];
+R.CARGOS_UTILIZADOR = ['Chefe da Repartição de Recursos Humanos', 'Técnico de Recursos Humanos', 'Técnico da Previdência Social', 'Gestor Financeiro', 'Ponto Focal de Saúde e HIV/SIDA', 'Director do Serviço Distrital', 'Chefe da Repartição de Administração e Finanças', 'Chefe da Repartição Pedagógica', 'Técnico de Estatística', 'Técnico Administrativo', 'Secretário(a)', 'Outro'];
 R.FUNCOES_CHEFIA = /director|chefe|dap\b|dae\b|coordenador|dir\b|dir[\s-]|delegad/i;
 R.DISCIPLINAS = ['Classes 1–3 (EP)', 'Classes 4–6 (EP)', 'Bloco 1', 'Bloco 2', 'Bloco 3', 'Português', 'Inglês', 'Francês', 'Matemática', 'Física', 'Química', 'Biologia', 'Geografia', 'História', 'Filosofia', 'Educação Física', 'Educação Visual', 'Educação Musical', 'Agro-pecuária', 'Empreendedorismo', 'TIC', 'Línguas Moçambicanas', 'Educação de Adultos', 'Gestão Escolar', 'NA'];
 R.SECTORES = ['Direcção', 'Repartição de Recursos Humanos', 'Repartição de Administração e Planificação', 'Repartição de Ensino Geral', 'Repartição de Cultura, Juventude e Desporto', 'Secretaria', 'Planificação', 'Biblioteca', 'Supervisão / Inspecção'];
@@ -238,13 +256,13 @@ R.elegibilidade = function (f) {
   const minBom2 = av.length >= 2 && av.slice(0, 2).every(a => R.ORDEM_CLASSIF[a.cl.n] >= 3);
   const minMB3 = av.length >= 3 && av.every(a => R.ORDEM_CLASSIF[a.cl.n] >= 4);
   if (!nivel || !esc) { out.motivos.push('Enquadramento na TSU (nível e escalão) por preencher'); }
-  if (nivel && esc && esc !== 'C') {
+  if (nivel && esc && esc !== R.ESC_ULTIMO) {
     const tempoOk = tEsc != null && tEsc >= R.cfg.anosMinEscalao;
     out.progressao = { possivel: tempoOk, tempoOk, avaliacaoOk: minBom2, de: nivel + esc, para: nivel + R.ESCALOES[R.ESCALOES.indexOf(esc) + 1], tEsc };
   }
-  if (nivel && esc === 'C' && c && nivel < c.max) {
+  if (nivel && esc === R.ESC_ULTIMO && c && nivel < c.max) {
     const tempoOk = tEsc != null && tEsc >= R.cfg.anosMinUltimoEscalao;
-    out.promocao = { possivel: tempoOk, tempoOk, avaliacaoOk: minMB3, de: nivel + 'C', para: (nivel + 1) + 'A', tEsc };
+    out.promocao = { possivel: tempoOk, tempoOk, avaliacaoOk: minMB3, de: nivel + R.ESC_ULTIMO, para: (nivel + 1) + R.ESC_PRIMEIRO, tEsc };
   }
   if (c && f.nivelAcademico) {
     const ord = R.NIVEIS_ACAD.indexOf(f.nivelAcademico), req = R.NIVEIS_ACAD.indexOf(c.hab);

@@ -28,7 +28,7 @@
   function Conversor(op) {
     this.op = op || {}; this.imgs = []; this.graficos = []; this.numListas = 0;
     // 2.5 – Configurações dos Documentos (tipo e tamanho de letra, espaçamentos, margens, recuo)
-    this.d = R.docsCfg ? R.docsCfg() : { fonte: 'Times New Roman', tamanho: 12, entrelinha: 1.15, espacoAntes: 0, espacoDepois: 6, alinhamento: 'justify', mSup: 2.5, mInf: 2.5, mEsq: 3, mDir: 2, recuoPrimeira: 0, tamTabela: 11, cabTabela: 'cinzento' };
+    this.d = R.docsCfg ? R.docsCfg() : { fonte: 'Times New Roman', tamanho: 12, entrelinha: 1.5, espacoAntes: 0, espacoDepois: 6, alinhamento: 'justify', mSup: 2.5, mInf: 2.5, mEsq: 3, mDir: 2, recuoPrimeira: 0, tamTabela: 11, cabTabela: 'cinzento' };
     this.corpoFonte = op.forcarFonte ? op.fonte : this.d.fonte; this.corpoPt = op.forcarFonte && op.tamanho ? op.tamanho : this.d.tamanho;
   }
   const P = Conversor.prototype;
@@ -74,7 +74,7 @@
     if (b.shd) r += `<w:shd w:val="clear" w:color="auto" w:fill="${b.shd}"/>`;
     const d = this.d;
     const antes = b.antes != null ? b.antes : (b.celula ? 0 : d.espacoAntes * 20), depois = b.depois != null ? b.depois : (b.celula ? 0 : d.espacoDepois * 20);
-    r += `<w:spacing w:before="${Math.round(antes)}" w:after="${Math.round(depois)}" w:line="${b.celula ? 240 : Math.round(240 * d.entrelinha)}" w:lineRule="auto"/>`;
+    r += `<w:spacing w:before="${Math.round(antes)}" w:after="${Math.round(depois)}" w:line="${b.celula ? 240 : Math.round(240 * (b.linha || d.entrelinha))}" w:lineRule="auto"/>`;
     if (b.recuo) r += `<w:ind w:left="${Math.round(b.recuo)}"/>`;
     if (b.prim) r += `<w:ind w:firstLine="${Math.round(b.prim)}"/>`;
     const al = { center: 'center', right: 'right', justify: 'both', left: 'left' }[b.al];
@@ -134,6 +134,8 @@
         if (tag === 'p' && bctx.celula) nb.depois = 0;
         // 2.5 – por definição nenhuma linha avança para dentro: o recuo vem só das Configurações dos Documentos
         if (tag === 'p' && !bctx.celula && this.d.recuoPrimeira > 0 && (nb.al || 'justify') === 'justify') nb.prim = this.d.recuoPrimeira * 567;
+        // 2.11 – entrelinha própria do bloco (o cabeçalho institucional usa 1,15; o corpo, a das Configurações – 1,5)
+        const lh = parseFloat(s['line-height']); if (lh > 0.8 && lh < 3 && !/px|pt|%/.test(s['line-height'] || '')) nb.linha = lh;
         if (tag === 'center') nb.al = 'center';
         if (tag === 'blockquote') nb.recuo = 567;
         if (tag === 'li') nb.num = bctx.num;
@@ -264,7 +266,7 @@
     const conv = new Conversor(op);
     const doc = new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${html}</body></html>`, 'text/html');
     /* imagens com caminho relativo precisam de URL absoluto para carregar */
-    doc.querySelectorAll('img').forEach(i => { const s = i.getAttribute('src') || ''; if (s.startsWith('/') || !/^(data:|blob:|https?:)/.test(s)) i.setAttribute('src', new URL(s, location.origin + '/').href); });
+    await R.embutirImagensDoc(doc);
     // 2.6 – sem quebras de linha (↵ no Word): cada linha separada por <br> passa a ser um parágrafo normal
     R.brParaParagrafos(doc);
     const corpo = (await conv.blocos(doc.body, { fonte: null, pt: null }, { al: conv.d.alinhamento === 'left' ? 'left' : 'justify' })).join('');

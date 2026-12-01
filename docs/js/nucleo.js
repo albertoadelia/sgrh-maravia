@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.10.2',
+  versao: '2.11.0',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida'],
 };
@@ -45,6 +45,7 @@ R.carregarTudo = async function () {
   for (const c of R.COLS) R.dados[c] = t[c] || [];
   R.cfg = Object.assign({}, R.CFG_PADRAO, t.configuracao || {});
   R.cfg.instituicao = Object.assign({}, R.CFG_PADRAO.instituicao, (t.configuracao || {}).instituicao || {});
+  R.normCfg && R.normCfg(R.cfg);
   R.reindexar();
 };
 R.reindexar = function (col) {
@@ -71,6 +72,7 @@ R.gravarConfig = async function (cfg) {
   const r = await R.api('/api/configuracao', { method: 'POST', corpo: cfg });
   R.cfg = Object.assign({}, R.CFG_PADRAO, r);
   R.cfg.instituicao = Object.assign({}, R.CFG_PADRAO.instituicao, r.instituicao || {});
+  R.normCfg && R.normCfg(R.cfg);
   R.aviso('Configuração gravada.', 'ok');
 };
 R.ehMaximo = () => !!R.eu && R.eu.perfil === 'Administrador' && R.eu.maximo === true;
@@ -234,7 +236,7 @@ R.cabecalhoDoc = function (sub) {
   const i = R.cfg.instituicao || {};
   const linhas = [i.republica || 'REPÚBLICA DE MOÇAMBIQUE', i.provincia || 'PROVÍNCIA DE TETE', i.governo || 'GOVERNO DO DISTRITO DE MARÁVIA', i.servico || 'SERVIÇO DISTRITAL DE EDUCAÇÃO, JUVENTUDE E TECNOLOGIA', i.reparticao || 'REPARTIÇÃO DE RECURSOS HUMANOS'];
   const emb = R.cfg.semEmblema ? '' : `<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:52px;width:auto;margin-bottom:4px"><br>`;
-  return `<div style="text-align:center;font-family:'Times New Roman',serif;line-height:1.3;margin-bottom:18px;color:#111">
+  return `<div style="text-align:center;font-family:'Times New Roman',serif;line-height:1.15;margin-bottom:18px;color:#111">
    ${emb}${i.logotipo ? `<img src="${i.logotipo}" style="height:40px;margin-bottom:4px"><br>` : ''}
    <b>${R.esc(linhas[0])}</b><br>${R.esc(linhas[1])}<br>${R.esc(linhas[2])}<br><b>${R.esc(linhas[3])}</b><br>${R.esc(linhas[4])}
    ${sub ? `<div style="margin-top:12px;font-size:15px;font-weight:bold;text-decoration:underline">${R.esc(sub)}</div>` : ''}</div>`;
@@ -242,7 +244,7 @@ R.cabecalhoDoc = function (sub) {
 R.cssImpressao = `body{font-family:"Segoe UI",Arial,sans-serif;font-size:11.5px;color:#111;margin:0}
  table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #9aa5a0;padding:4px 7px;text-align:left;vertical-align:top}
  th{background:#0d4a36;color:#fff;font-weight:600}tr:nth-child(even) td{background:#f3f7f5}
- td.num,th.num{text-align:right}h1,h2,h3{margin:10px 0 6px;color:#0d4a36}.rel-doc h2{color:#111;font-size:15px;text-transform:uppercase;margin-top:18px}.rel-doc h3{color:#111;font-size:14px}.rel-doc p,.rel-doc li{text-align:justify}.fonte{font-size:11px;font-style:italic;text-align:left!important;margin-top:2px}.leg-tab{text-align:left!important;margin:10px 0 2px}tr.total td{background:#e6efe9!important}.quebra{page-break-after:always;border:0;margin:0}table.tab-rel th{background:#0d4a36;color:#fff}.doc{font-family:"Times New Roman",serif;font-size:14.5px;line-height:1.6}
+ td.num,th.num{text-align:right}h1,h2,h3{margin:10px 0 6px;color:#0d4a36}.rel-doc h2{color:#111;font-size:15px;text-transform:uppercase;margin-top:18px}.rel-doc h3{color:#111;font-size:14px}.rel-doc p,.rel-doc li{text-align:justify}.fonte{font-size:11px;font-style:italic;text-align:left!important;margin-top:2px}.leg-tab{text-align:left!important;margin:10px 0 2px}tr.total td{background:#e6efe9!important}.quebra{page-break-after:always;border:0;margin:0}table.tab-rel th{background:#0d4a36;color:#fff}.doc{font-family:"Times New Roman",serif;font-size:14.5px;line-height:1.5}
  .doc table th{background:#eef2ef;color:#111}.doc tr:nth-child(even) td{background:none}
  .assin{margin-top:50px;text-align:center}.peq{font-size:9.5px;color:#555}@page{size:A4;margin:14mm 12mm}
  .quebra{page-break-after:always}`;
@@ -270,6 +272,25 @@ R.baixarWord = async function (nome, html, titulo, op = {}) {
 R.imagemBase64 = async function (url) {
   const b = await (await fetch(url)).blob();
   return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.readAsDataURL(b); });
+};
+
+/* 2.11 – imagens dos documentos (emblema, fotografias, logótipo) embutidas antes de gerar Word, PDF,
+   impressão ou pré-visualização: assim aparecem sempre, no programa e na versão Web (também numa subpasta) */
+R._imgCache = new Map();
+R.imagemDados = async function (src) {
+  if (!src || /^(data:|blob:)/.test(src)) return src;
+  const abs = src.startsWith('/') ? src : new URL(src, document.baseURI).href;
+  if (!R._imgCache.has(abs)) R._imgCache.set(abs, R.imagemBase64(abs).then(d => /^data:image\//.test(d) ? d : abs).catch(() => abs));
+  return R._imgCache.get(abs);
+};
+R.embutirImagensDoc = async function (doc) {
+  await Promise.all(Array.from(doc.querySelectorAll('img[src]')).map(async i => { const d = await R.imagemDados(i.getAttribute('src')); if (d) i.setAttribute('src', d); }));
+};
+R.embutirImagens = async function (html) {
+  if (!/<img/i.test(html || '')) return html;
+  const doc = new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${html}</body></html>`, 'text/html');
+  await R.embutirImagensDoc(doc);
+  return doc.body.innerHTML;
 };
 
 /* Pulso para o servidor saber que a janela está aberta */

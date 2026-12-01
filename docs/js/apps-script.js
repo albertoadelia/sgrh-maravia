@@ -1,7 +1,10 @@
-/* SGRH-Marávia 2.10 – código do serviço de sincronização (script publicado como aplicação Web) */
+/* SGRH-Marávia 2.11 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.10 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.11 – Serviço de sincronização e cópias (Apps Script)
+ * 2.11: assinatura canónica (cobre a pasta e a revisão), número único por pedido (repetições recusadas)
+ *       e comparação em tempo constante. Os computadores com versões anteriores continuam a funcionar;
+ *       quando todos tiverem a 2.11, mude EXIGIR_V2 para true.
  * 2.10: versão Web – acção pública «acesso_web», só de leitura, que entrega os envelopes de acesso
  *       (cifrados com a palavra-passe de cada conta). Não entrega dados nem permite escrever.
  *       Depois de colar o código: Implementar › Gerir implementações › Editar › Nova versão.
@@ -31,6 +34,7 @@ R.codigoAppsScript = () => `/**
 const SEGREDO = 'mude-este-segredo';           // igual ao segredo indicado no SGRH
 const NOTIFICAR = 'seu.email@exemplo.com';     // quem recebe o aviso das sugestões
 const MANTER_COPIAS = 60;                       // cópias completas a conservar
+const EXIGIR_V2 = false;                        // true quando todos os computadores tiverem a versão 2.11 ou posterior
 
 function doPost(e) {
   try {
@@ -38,8 +42,19 @@ function doPost(e) {
     if (d.accao === 'acesso_web') return acessoWeb();
     const agora = Math.floor(Date.now() / 1000);
     if (!d.ts || Math.abs(agora - Number(d.ts)) > 900) return resp({ ok: false, erro: 'pedido fora de prazo – acerte o relógio do computador' });
-    const esperado = hmac([d.accao || '', d.nome || '', d.sha || '', d.ts].join('|'));
-    if (esperado !== d.assinatura) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
+    // 2.11 – assinatura canónica (v2): cobre a acção, o nome, o resumo, a hora, a pasta, a revisão e um
+    // número único (não se aceita o mesmo pedido duas vezes). A comparação é feita em tempo constante.
+    if (d.assinatura2) {
+      const c = k => d[k] == null ? '' : String(d[k]);
+      if (!igual(hmac(['2', c('accao'), c('nome'), c('sha'), c('ts'), c('pasta'), c('revisaoBase'), c('nonce')].join('|')), String(d.assinatura2))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
+      if (!/^[0-9a-f]{16,64}$/.test(c('nonce'))) return resp({ ok: false, erro: 'pedido sem número único' });
+      const cache = CacheService.getScriptCache(), kn = 'n:' + d.nonce;
+      if (cache.get(kn)) return resp({ ok: false, erro: 'pedido repetido (recusado)' });
+      cache.put(kn, '1', 1800);
+    } else {
+      if (EXIGIR_V2) return resp({ ok: false, erro: 'actualize o SGRH-Marávia (2.11 ou posterior) neste computador' });
+      if (!igual(hmac([d.accao || '', d.nome || '', d.sha || '', d.ts].join('|')), String(d.assinatura || ''))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
+    }
     if (d.pasta) lembrarPasta(d.pasta);
     switch (d.accao) {
       case 'ping': return resp({ ok: true, mensagem: 'Ligação estabelecida', pasta: d.pasta ? pasta(d).getName() : '' });
@@ -70,6 +85,7 @@ function acessoWeb() {
   return resp({ ok: true, conteudo: conteudo });
 }
 
+function igual(a, b) { a = String(a); b = String(b); let r = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return r === 0; }
 function hmac(t) { return Utilities.computeHmacSha256Signature(t, SEGREDO).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
 function sha(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
 function resp(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

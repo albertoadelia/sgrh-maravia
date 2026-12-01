@@ -63,6 +63,7 @@ R.rota('/sincronizacao', async function (el) {
   const integ = Object.assign({}, R.cfg.integracao || {});
   el.innerHTML = R.cabPagina('Sincronização', 'Mantém iguais os dados de todos os computadores da Repartição: funcionários e restantes registos, fotografias, anexos, Biblioteca, mapas e documentos gerados. Trabalhe sem Internet; quando houver ligação, as alterações são enviadas e recebidas automaticamente.', '<button class="btn prim" id="sy-agora">' + R.ic('refresh-ccw-dot', 'p') + ' Sincronizar Agora</button>') +
     `<div class="cartao"><h3>${R.ic('cloud', 'p')} Estado</h3><div id="sy-est"><div class="vazio">A ler…</div></div></div>
+     <div class="cartao"><h3>${R.ic('monitor-smartphone', 'p')} Aparelhos Ligados</h3><div id="sy-disp"><div class="vazio">A ler…</div></div></div>
      <div class="grelha g2">
       <div class="cartao"><h3>${R.ic('git-merge', 'p')} Como Funciona</h3><ul class="lista-simples">
         <li>Cada computador guarda todos os dados localmente – o programa funciona sem Internet.</li>
@@ -121,7 +122,16 @@ R.rota('/sincronizacao', async function (el) {
     });
     const lp = R.$('#sy-cf-limpar'); if (lp) lp.onclick = async () => { if (!await R.confirmar('Limpar a lista de conflitos?')) return; await R.api('/api/sync/conflitos', { method: 'DELETE' }); desenharConflitos(); desenharEstado(); };
   };
-  desenharEstado(); desenharConflitos();
+  const desenharAparelhos = async () => {
+    const c = R.$('#sy-disp'); if (!c) return;
+    let l = []; try { l = await R.api('/api/sync/dispositivos') || []; } catch (e) { }
+    if (!l.length) { c.innerHTML = '<p class="mudo">Ainda nenhum aparelho se registou. Cada computador e cada navegador da versão Web aparece aqui depois da primeira sincronização (com a versão 2.11 ou posterior).</p>'; return; }
+    const ic = t => /Telem/.test(t) ? 'smartphone' : /Navegador/.test(t) ? 'globe' : 'monitor';
+    const estado = d => { const h = (Date.now() - new Date(d.ultimaSync).getTime()) / 36e5; return h < 1 ? '<span class="etiqueta verde">activo agora</span>' : h < 24 ? '<span class="etiqueta azul">hoje</span>' : h < 24 * 7 ? '<span class="etiqueta">esta semana</span>' : '<span class="etiqueta cinza">sem ligação há mais de uma semana</span>'; };
+    c.innerHTML = `<p class="mudo" style="margin-top:0">${l.length} aparelho(s) sincronizam com a nuvem da Repartição. A lista actualiza-se a cada sincronização.</p>
+      <div class="aparelhos">${l.map(d => `<div class="aparelho${d.este ? ' este' : ''}">${R.ic(ic(d.tipo || ''), 'g')}<div><b>${R.esc(d.nome || d.id)}</b>${d.este ? ' <span class="etiqueta verde">este aparelho</span>' : ''}<br><small class="mudo">${R.esc(d.tipo || '')} · versão ${R.esc(d.versao || '?')}</small><br><small>Última sincronização: ${R.fdh(d.ultimaSync)}${d.utilizador ? ' · ' + R.esc(d.utilizador) : ''}</small></div>${estado(d)}</div>`).join('')}</div>`;
+  };
+  desenharEstado(); desenharConflitos(); desenharAparelhos();
   R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
   R.desenharActualizacoes(R.$('#sy-act'), max);
   if (!adm) return;

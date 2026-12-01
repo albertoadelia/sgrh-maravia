@@ -62,7 +62,7 @@
   const idbDel = async k => { const d = await db(); return new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); };
 
   /* ---------------- estado ---------------- */
-  const S = { sess: null, lig: null, chave: null, ns: '', cols: {}, base: {}, cfg: {}, est: null, aud: [], conflitos: [], carregado: false, sync: { activa: false, fase: '', pct: 0 } };
+  const S = { man: null, sess: null, lig: null, chave: null, ns: '', cols: {}, base: {}, cfg: {}, est: null, aud: [], conflitos: [], carregado: false, sync: { activa: false, fase: '', pct: 0 } };
   const disp = (() => { let d = localStorage.getItem('sgrh-web-disp'); if (!d) { d = 'W' + aleat(6); localStorage.setItem('sgrh-web-disp', d); } return d; })();
   const kNS = k => S.ns + ':' + k;
   const guardarCifrado = async (k, obj) => idbSet(kNS(k), await cifrar(S.chave, enc.encode(JSON.stringify(obj))));
@@ -76,9 +76,13 @@
     const ts = String(Math.floor(Date.now() / 1000));
     corpo.ts = ts; corpo.pasta = S.lig.p; corpo.sistema = 'SGRH-Maravia'; corpo.versaoSistema = W.versao + '-web';
     corpo.assinatura = await hmacHex(S.lig.s, [corpo.accao || '', corpo.nome || '', corpo.sha || '', ts].join('|'));
+    const campo = k => corpo[k] == null ? '' : String(corpo[k]);
     let ultimo;
     for (let t = 0; t < 3; t++) {
       if (t) await new Promise(r => setTimeout(r, t * t * 3000));
+      // 2.11 – assinatura canónica (v2) com número único por tentativa
+      corpo.nonce = aleat(12);
+      corpo.assinatura2 = await hmacHex(S.lig.s, ['2', campo('accao'), campo('nome'), campo('sha'), campo('ts'), campo('pasta'), campo('revisaoBase'), campo('nonce')].join('|'));
       let r; try { r = await fetchOriginal(S.lig.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo), redirect: 'follow' }); }
       catch (e) { ultimo = new Error('Sem ligação à Internet (ou o serviço da nuvem não respondeu).'); continue; }
       const txt = await r.text(); let o;
@@ -142,6 +146,20 @@
     return [res, cf];
   };
 
+  /* configuração: fusão a três vias por chave (igual à do programa) */
+  const vazioCfg = v => v == null || v === '' || (Array.isArray(v) ? !v.length : (typeof v === 'object' && !Object.keys(v).length));
+  const fundirConfig = (base, local, rem) => {
+    const out = {}, ks = new Set([...Object.keys(base || {}), ...Object.keys(local), ...Object.keys(rem)]);
+    ks.forEach(k => {
+      const lv = local[k], rv = rem[k], cl = goJSON(lv === undefined ? null : lv), cr = goJSON(rv === undefined ? null : rv);
+      let e;
+      if (cl === cr) e = lv;
+      else if (!base) e = (k in rem && !vazioCfg(rv)) ? rv : lv;
+      else { const cb = goJSON(base[k] === undefined ? null : base[k]); e = cl === cb ? rv : cr === cb ? lv : (vazioCfg(lv) && !vazioCfg(rv)) ? rv : lv; }
+      if (e !== undefined && e !== null) out[k] = e;
+    });
+    return out;
+  };
   const colecoesDaSessao = () => COLECOES.filter(c => !NAO_WEB.includes(c) && (c !== 'previdencia' || temAcesso('previdencia') || temAcesso('confidencial')));
   let syncEmCurso = null;
   const sincronizar = (motivo, aoProgresso) => syncEmCurso || (syncEmCurso = (async () => {
@@ -152,6 +170,7 @@
       for (let tent = 0; tent < 3; tent++) {
         prog('a ler o estado remoto', 4);
         const [man, rev] = await obterManifesto();
+        S.man = man;
         let mudou = false;
         const cols = colecoesDaSessao();
         for (let i = 0; i < cols.length; i++) {
@@ -184,9 +203,20 @@
         {
           const k = 'configuracao.json', cfg = Object.assign({}, S.cfg); delete cfg.integracao;
           const claro = enc.encode(goJSON(cfg)), ls = await sha256hex(claro), bs = S.est.base[k], ent = man.entradas[k];
-          if (ent && ent.sha === ls) S.est.base[k] = ls;
-          else if (ent && ls === bs) { const rem = JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes))); rem.integracao = S.cfg.integracao; S.cfg = rem; await guardarCifrado('cfg', S.cfg); S.est.base[k] = ent.sha; resumo.recebidos++; }
-          else if (ent || Object.keys(cfg).length) { const obj = (ent && ent.obj) || aleat(16); const partes = await guardarObjecto(obj, claro); man.entradas[k] = { sha: ls, obj, partes, tam: claro.length, mod: agora(), disp }; S.est.base[k] = ls; mudou = true; resumo.enviados++; }
+          const enviar = async d => { const cl = enc.encode(goJSON(d)), obj = (ent && ent.obj) || aleat(16), partes = await guardarObjecto(obj, cl), sh = await sha256hex(cl); man.entradas[k] = { sha: sh, obj, partes, tam: cl.length, mod: agora(), disp }; S.est.base[k] = sh; mudou = true; resumo.enviados++; };
+          const aplicar = async d => { const integ = S.cfg.integracao; S.cfg = Object.assign({}, d); if (integ) S.cfg.integracao = integ; await guardarCifrado('cfg', S.cfg); };
+          if (ent && !ent.apagado && ent.sha === ls) { S.est.base[k] = ls; await guardarCifrado('base-cfg', cfg); }
+          else if (!ent || ent.apagado) { if (Object.keys(cfg).length) { await enviar(cfg); await guardarCifrado('base-cfg', cfg); } }
+          else {
+            const rem = JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes))); delete rem.integracao; resumo.recebidos++;
+            if (ls === bs) { await aplicar(rem); S.est.base[k] = ent.sha; await guardarCifrado('base-cfg', rem); }
+            else {
+              const base = await lerCifrado('base-cfg').catch(() => null);
+              const f = fundirConfig(base, cfg, rem); await aplicar(f);
+              if (await sha256hex(enc.encode(goJSON(f))) !== ent.sha) await enviar(f); else S.est.base[k] = ent.sha;
+              await guardarCifrado('base-cfg', f);
+            }
+          }
         }
         // registo de actividades deste navegador (só envio)
         if (S.aud.length) {
@@ -200,6 +230,7 @@
           catch (e) { if (/revisão/.test(e.message) && tent < 2) continue; throw e; }
         } else S.est.revisao = rev;
         S.est.ultimaSync = agora(); S.est.ultimoErro = ''; await persistirEst();
+        registarAparelho().catch(() => { });
         resumo.fim = agora();
         S.sync = { activa: false, fase: 'concluída', pct: 100, ultimo: resumo };
         return resumo;
@@ -211,6 +242,106 @@
       throw e;
     } finally { syncEmCurso = null; }
   })());
+
+
+  /* ---------------- 2.11: aparelhos ligados ---------------- */
+  const OBJ_DISP = 'dispositivos-v1';
+  let dispEnviado = 0, dispCache = null, dispQuando = 0;
+  const descreverNavegador = () => {
+    const ua = navigator.userAgent || '';
+    const nav = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';
+    const so = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+    const movel = /Android|iPhone|iPad|iPod|Mobile/.test(ua);
+    return { nome: nav + (so ? ' em ' + so : ''), tipo: movel ? 'Telemóvel ou tablet (versão Web)' : 'Navegador (versão Web)' };
+  };
+  const lerAparelhos = async () => {
+    const o = await pedidoNuvem({ accao: 'obter', nome: OBJ_DISP });
+    if (!o.conteudo) return {};
+    try { return JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo)))) || {}; } catch (e) { return {}; }
+  };
+  const registarAparelho = async () => {
+    if (!S.sess || Date.now() - dispEnviado < 10 * 60 * 1000) return;
+    const m = await lerAparelhos(), d = descreverNavegador();
+    m[disp] = { nome: d.nome, tipo: d.tipo, versao: W.versao, ultimaSync: agora(), utilizador: S.sess.login };
+    await guardarObjecto(OBJ_DISP, enc.encode(JSON.stringify(m)));
+    dispEnviado = Date.now(); dispCache = m; dispQuando = Date.now();
+  };
+  const listarAparelhos = async () => {
+    if (!dispCache || Date.now() - dispQuando > 60000) { try { dispCache = await lerAparelhos(); dispQuando = Date.now(); } catch (e) { dispCache = dispCache || {}; } }
+    return Object.entries(dispCache).map(([id, d]) => Object.assign({ id, este: id === disp }, d)).sort((a, b) => String(b.ultimaSync || '') < String(a.ultimaSync || '') ? -1 : 1);
+  };
+
+  /* ---------------- 2.11: fotografias, anexos e Biblioteca a pedido ----------------
+     Os ficheiros ficam na nuvem (cifrados). Quando a página pede /anexos/…, /fotos-utilizadores/… ou
+     /biblioteca/…, o navegador vai buscá-los, decifra-os e guarda uma cópia cifrada (IndexedDB). */
+  const RE_FICH = /\/(anexos|fotos-utilizadores|biblioteca)\/([^?#]+)/;
+  const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', pdf: 'application/pdf', txt: 'text/plain;charset=utf-8', csv: 'text/csv;charset=utf-8', json: 'application/json', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip' };
+  const mimeDe = n => MIME[(String(n).split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+  const casarFich = url => {
+    let u; try { u = new URL(url, location.href); } catch (e) { return null; }
+    if (u.origin !== location.origin || /\/api\//.test(u.pathname)) return null;
+    const m = u.pathname.match(RE_FICH); if (!m) return null;
+    let rel; try { rel = m[2].split('/').map(decodeURIComponent).join('/'); } catch (e) { rel = m[2]; }
+    return { tipo: m[1], rel, baixar: u.searchParams.get('baixar') === '1' };
+  };
+  const recusaFich = (tipo, rel) => {
+    if (!S.sess) return [401, 'Sessão expirada. Entre novamente.'];
+    if (S.sess.bloqueada) return [423, 'Sessão bloqueada.'];
+    if (tipo === 'anexos') {
+      if (S.sess.perfil === 'Consulta' && !Object.values(S.cols.funcionarios || {}).some(f => f.foto === rel)) return [403, 'O perfil Consulta não pode abrir documentos anexados.'];
+      const a = Object.values(S.cols.anexos || {}).find(x => x.ficheiro === rel);
+      if (a && !docVisivel('anexos', a)) return [403, 'Documento reservado (Previdência Social).'];
+    }
+    return null;
+  };
+  const nomeFich = (tipo, rel) => { if (tipo === 'anexos') { const a = Object.values(S.cols.anexos || {}).find(x => x.ficheiro === rel); if (a && a.nomeOriginal) return a.nomeOriginal; } return rel.split('/').pop(); };
+  const emCurso = new Map(), urlsBlob = new Map();
+  const obterFicheiro = (tipo, rel) => {
+    const k = tipo + '/' + rel;
+    if (emCurso.has(k)) return emCurso.get(k);
+    const p = (async () => {
+      await pronto();
+      const rec = recusaFich(tipo, rel); if (rec) { const e = new Error(rec[1]); e.st = rec[0]; throw e; }
+      let ent = S.man && S.man.entradas[k];
+      if (!ent || ent.apagado) { const [m] = await obterManifesto(); S.man = m; ent = m.entradas[k]; }
+      if (!ent || ent.apagado) { const e = new Error('Este ficheiro ainda não chegou à nuvem: o computador onde foi guardado tem de sincronizar primeiro.'); e.st = 404; throw e; }
+      const ck = kNS('fx:' + ent.sha);
+      let claro = null;
+      const guardado = await idbGet(ck).catch(() => null);
+      if (guardado) { try { claro = await decifrar(S.chave, new Uint8Array(guardado)); } catch (e) { claro = null; } }
+      if (!claro) { claro = await obterObjecto(ent.obj, ent.partes); cifrar(S.chave, claro).then(c => idbSet(ck, c)).catch(() => { }); }
+      return new Blob([claro], { type: mimeDe(rel) });
+    })();
+    emCurso.set(k, p); p.catch(() => emCurso.delete(k));
+    return p;
+  };
+  const urlDoFicheiro = async (tipo, rel) => {
+    const k = tipo + '/' + rel;
+    if (!urlsBlob.has(k)) urlsBlob.set(k, URL.createObjectURL(await obterFicheiro(tipo, rel)));
+    return urlsBlob.get(k);
+  };
+  // usado pelo visualizador (R.verFicheiro) e pelas ligações «Transferir»
+  window.SGRH_FICHEIRO = async url => { const c = casarFich(url); if (!c) return null; return { url: await urlDoFicheiro(c.tipo, c.rel), nome: nomeFich(c.tipo, c.rel), baixar: c.baixar }; };
+  const trocarFonte = el => {
+    const atr = el.tagName === 'OBJECT' ? 'data' : 'src';
+    const v = el.getAttribute(atr); if (!v || v.startsWith('blob:') || v.startsWith('data:')) return;
+    const c = casarFich(v); if (!c) return;
+    el.setAttribute(atr, 'data:image/gif;base64,R0lGODlhAQABAAAAACw='); el.dataset.sgrhFonte = v;
+    urlDoFicheiro(c.tipo, c.rel).then(b => { if (el.dataset.sgrhFonte === v) el.setAttribute(atr, b); }).catch(() => { if (el.tagName === 'IMG') el.style.visibility = 'hidden'; });
+  };
+  const varrer = raiz => { if (!raiz || raiz.nodeType !== 1) return; if (/^(IMG|IFRAME|EMBED|SOURCE|OBJECT)$/.test(raiz.tagName)) trocarFonte(raiz); raiz.querySelectorAll && raiz.querySelectorAll('img[src],iframe[src],embed[src],source[src],object[data]').forEach(trocarFonte); };
+  new MutationObserver(ms => ms.forEach(m => { if (m.type === 'attributes') varrer(m.target); else m.addedNodes.forEach(varrer); })).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data'] });
+  document.addEventListener('DOMContentLoaded', () => varrer(document.body));
+  const transferirBlob = (href, nome) => { const a = document.createElement('a'); a.href = href; a.download = nome || ''; document.body.appendChild(a); a.click(); a.remove(); };
+  document.addEventListener('click', ev => {
+    if (ev.defaultPrevented || ev.button !== 0) return;
+    const a = ev.target.closest && ev.target.closest('a[href]'); if (!a) return;
+    const c = casarFich(a.getAttribute('href')); if (!c) return;
+    ev.preventDefault();
+    const nome = nomeFich(c.tipo, c.rel);
+    if (c.baixar || a.hasAttribute('download')) urlDoFicheiro(c.tipo, c.rel).then(u => transferirBlob(u, nome)).catch(e => window.R && R.erro ? R.erro(e) : alert(e.message));
+    else if (window.R && R.verFicheiro) R.verFicheiro(a.getAttribute('href'), nome, '');
+  }, true);
 
   /* ---------------- entrada ---------------- */
   const idWeb = async login => (await sha256hex(enc.encode('sgrh-web|' + login))).slice(0, 32);
@@ -257,10 +388,27 @@
   const abrirSessao = (u) => {
     S.sess = { uid: u.id, login: String(u.utilizador).toLowerCase(), nome: u.nome || '', perfil: u.perfil, acessos: Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean), maximo: u.maximo === true, bloqueada: false };
   };
-  const guardarSessao = () => sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ lig: S.lig, k: b64(S.chave), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada }));
+  /* 2.11 – a chave e a ligação nunca ficam em claro no armazenamento do separador: vão cifradas com uma
+     chave do navegador que não pode ser exportada (guardada no IndexedDB e renovada ao sair) */
+  const chaveSessao = async (nova) => {
+    let k = nova ? null : await idbGet('chave-sessao').catch(() => null);
+    if (!k) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await idbSet('chave-sessao', k); }
+    return k;
+  };
+  const guardarSessao = async () => {
+    const k = await chaveSessao(false);
+    const n = crypto.getRandomValues(new Uint8Array(12));
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave) }))));
+    sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 2, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada }));
+  };
   const restaurarSessao = async () => {
     let s; try { s = JSON.parse(sessionStorage.getItem('sgrh-web-sessao') || 'null'); } catch (e) { }
     if (!s) return false;
+    if (s.v === 2) {
+      try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.k = o.k; }
+      catch (e) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
+    }
+    if (!s.lig || !s.k) return false;
     S.lig = s.lig; S.chave = deB64(s.k); S.ns = s.ns;
     await carregarLocal();
     const u = S.cols.utilizadores[s.uid]; if (!u || u.activo === false) return false;
@@ -297,7 +445,7 @@
     const u = Object.values(S.cols.utilizadores).find(x => String(x.utilizador).toLowerCase() === login);
     if (!u || u.activo === false || !(await verificaSenha(u, senha))) return falhar();
     localStorage.removeItem('sgrh-web-tent');
-    abrirSessao(u); guardarSessao();
+    abrirSessao(u); await guardarSessao();
     try { localStorage.setItem('sgrh-web-inst', JSON.stringify({ instituicao: S.cfg.instituicao || null, temaPadrao: S.cfg.temaPadrao || null })); } catch (e) { }
     auditar('entrar', 'sessao', '', 'Entrada no sistema pela versão Web');
     if (temLocal) setTimeout(() => sincronizar('entrada').catch(() => { }), 1500);
@@ -373,7 +521,7 @@
     if (cam === '/api/entrar' || cam === '/api/novo/entrar') return entrar(corpo.utilizador, corpo.senha);
     if (cam === '/api/pulso' || cam === '/api/beat') return R200({ ok: true });
     if (cam === '/api/acesso/info') return R200({ web: true });
-    if (cam === '/api/sair' || cam === '/api/encerrar') { if (S.sess) auditar('sair', 'sessao', '', 'Saída do sistema (versão Web)'); S.sess = null; sessionStorage.removeItem('sgrh-web-sessao'); if (S.aud.length) sincronizar('saída').catch(() => { }); return R200({ ok: true }); }
+    if (cam === '/api/sair' || cam === '/api/encerrar') { if (S.sess) auditar('sair', 'sessao', '', 'Saída do sistema (versão Web)'); S.sess = null; sessionStorage.removeItem('sgrh-web-sessao'); idbDel('chave-sessao').catch(() => { }); if (S.aud.length) sincronizar('saída').catch(() => { }); return R200({ ok: true }); }
     if (!S.sess) return ERR(401, 'Sessão expirada. Entre novamente.');
     if (S.sess.bloqueada && cam !== '/api/desbloquear' && cam !== '/api/eu') return ERR(423, 'Sessão bloqueada. Introduza a palavra-passe para continuar.');
     let m;
@@ -444,15 +592,16 @@
       u.actualizadoEm = agora(); await persistir('utilizadores'); alterou();
       return R200(cam === '/api/eu' ? publicUser(u) : { ok: true, prefs: u.prefs || {} });
     }
-    if (cam === '/api/bloquear') { S.sess.bloqueada = true; guardarSessao(); auditar('bloquear', 'sessao', '', 'Sessão bloqueada'); return R200({ ok: true }); }
+    if (cam === '/api/bloquear') { S.sess.bloqueada = true; await guardarSessao(); auditar('bloquear', 'sessao', '', 'Sessão bloqueada'); return R200({ ok: true }); }
     if (cam === '/api/desbloquear') {
       const u = S.cols.utilizadores[S.sess.uid];
       if (!(await verificaSenha(u, (corpo || {}).senha || ''))) return ERR(401, 'Palavra-passe incorrecta.');
-      S.sess.bloqueada = false; guardarSessao(); return R200({ ok: true });
+      S.sess.bloqueada = false; await guardarSessao(); return R200({ ok: true });
     }
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
     if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: 'automático', documentosAdiados: true, bytes: 0, pedido: false });
     if (cam === '/api/sync/agora') { clearTimeout(temporizadorSync); temporizadorSync = null; try { return R200(await sincronizar('manual')); } catch (e) { return ERR(502, e.message); } }
+    if (cam === '/api/sync/dispositivos') return R200(await listarAparelhos());
     if (cam === '/api/sync/conflitos') return R200(S.sess.perfil === 'Administrador' ? S.conflitos.slice().reverse() : []);
     if (cam === '/api/auditoria') {
       if (met === 'POST') { auditar(corpo.accao || 'registo', corpo.colecao || '', corpo.id || '', corpo.resumo || ''); return R200({ ok: true }); }
@@ -485,7 +634,13 @@
       } catch (e) { return ERR(502, e.message); }
     }
     if (cam === '/api/actualizacao' || cam === '/api/actualizacao/progresso') return R200({ versaoActual: W.versao, disponivel: false, web: true, nota: 'A versão Web actualiza-se sozinha quando o site é publicado de novo.' });
-    if (cam === '/api/biblioteca' && met === 'GET') { try { const r = await fetchOriginal('biblioteca.json'); return R200(await r.json()); } catch (e) { return R200([]); } }
+    if (cam === '/api/biblioteca' && met === 'GET') {
+      let l = []; try { const r = await fetchOriginal('biblioteca.json'); l = await r.json(); } catch (e) { }
+      if (!S.man) try { S.man = (await obterManifesto())[0]; } catch (e) { }
+      const ent = S.man ? S.man.entradas : {};
+      (Array.isArray(l) ? l : []).forEach(d => { if (d.ficheiro) { const e = ent['biblioteca/' + d.ficheiro]; d.existe = !!(e && !e.apagado); } });
+      return R200(l);
+    }
     if (cam === '/api/mapas' && met === 'GET') {
       const out = {}; for (const n of ['distrito', 'postos', 'contexto', 'localidades']) { try { const r = await fetchOriginal('mapas/' + n + '.geojson'); if (r.ok) out[n] = await r.json(); } catch (e) { } }
       out._origem = { distrito: 'geoBoundaries (gbOpen) – embutido', postos: 'geoBoundaries (gbOpen) – embutido', contexto: 'geoBoundaries (gbOpen) – embutido', localidades: 'Limites administrativos oficiais (2025) – as 14 localidades de Marávia, embutido' };
@@ -504,6 +659,11 @@
   window.fetch = async function (entrada, opcoes) {
     const url = typeof entrada === 'string' ? entrada : (entrada && entrada.url) || '';
     let u; try { u = new URL(url, location.href); } catch (e) { return fetchOriginal(entrada, opcoes); }
+    const cf = casarFich(url);
+    if (cf) {
+      try { const b = await obterFicheiro(cf.tipo, cf.rel); return new Response(b, { status: 200, headers: { 'Content-Type': b.type } }); }
+      catch (e) { return new Response(JSON.stringify({ erro: e.message }), { status: e.st || 502, headers: { 'Content-Type': 'application/json' } }); }
+    }
     if (u.origin !== location.origin || !/\/api\//.test(u.pathname)) return fetchOriginal(entrada, opcoes);
     const cam = u.pathname.slice(u.pathname.indexOf('/api/'));
     const met = ((opcoes && opcoes.method) || 'GET').toUpperCase();

@@ -39,7 +39,7 @@ R.editarMovimento = async function (mov) {
     { k: 'funcionarioId', l: 'Funcionário', t: 'func', req: true, w: 4 },
     { k: 'tipo', l: 'Tipo de acto', t: 'select', op: () => R.TIPOS_MOV.map(t => [t.t, t.g + ' – ' + t.t]), req: true, w: 2 },
     { k: 'data', l: 'Data do acto / proposta', t: 'date', req: true, w: 2 }, { k: 'dataEfeito', l: 'Produz efeitos a partir de', t: 'date', w: 2 }, { k: 'estado', l: 'Estado da tramitação', t: 'select', op: R.ESTADOS_MOV, w: 2 },
-    { k: 'despacho', l: 'N.º do despacho / informação-proposta', w: 2 }, { k: 'entidade', l: 'Entidade que autoriza', t: 'datalist', op: ['Administrador Distrital', 'Secretário Permanente Distrital', 'Director dos Serviços Distritais', 'Director Provincial de Educação', 'Secretário de Estado na Província'], w: 2 }, { k: 'vistoTA', l: 'Data do visto / anotação do TA', t: 'date', w: 2 },
+    { k: 'despacho', l: 'N.º do despacho / informação-proposta', w: 2 }, { k: 'entidade', l: 'Entidade que autoriza', t: 'datalist', op: ['Administrador Distrital', 'Secretário Permanente Distrital', 'Director do Serviço Distrital', 'Director Provincial de Educação', 'Secretário de Estado na Província'], w: 2 }, { k: 'vistoTA', l: 'Data do visto / anotação do TA', t: 'date', w: 2 },
     { k: 'boletim', l: 'Publicação (BR / ordem de serviço)', w: 2 }, { k: 'ate', l: 'Válido até (substituição, acumulação, destacamento)', t: 'date', w: 2 }, { k: 'impactoMensal', l: 'Impacto orçamental mensal (MT)', t: 'number', w: 2 },
     { k: 'descricao', l: 'Descrição / fundamentação', t: 'textarea', w: 6 },
   ];
@@ -56,7 +56,7 @@ R.editarMovimento = async function (mov) {
         const para = mov.para || {};
         const campos = [];
         const sug = {};
-        if (tipo === 'Progressão' && f.escalaoTSU && f.escalaoTSU !== 'C') sug.escalaoTSU = R.ESCALOES[R.ESCALOES.indexOf(f.escalaoTSU) + 1];
+        if (tipo === 'Progressão' && f.escalaoTSU && f.escalaoTSU !== R.ESC_ULTIMO) sug.escalaoTSU = R.ESCALOES[R.ESCALOES.indexOf(f.escalaoTSU) + 1];
         if (tipo === 'Promoção' && f.nivelTSU) { sug.nivelTSU = +f.nivelTSU + 1; sug.escalaoTSU = 'A'; }
         for (const k of (def.campos || [])) {
           if (k === 'escalaoTSU') campos.push({ k: 'p_escalaoTSU', l: 'Novo escalão', t: 'select', op: R.ESCALOES, w: 2 });

@@ -116,7 +116,19 @@ R.iniciarApp = async function () {
     if (r === 'visita') R.visitaGuiada();
     if (r === 'encerrar') { if (await R.confirmar('Encerrar o SGRH-Marávia? Os dados já estão gravados.')) { await R.api('/api/encerrar', { method: 'POST' }).catch(() => { }); document.body.innerHTML = '<div class="arranque"><h2>O SGRH-Marávia foi encerrado.</h2><p>Pode fechar esta janela.</p></div>'; setTimeout(() => window.close(), 800); } }
   };
-  R.$('#btn-menu').onclick = () => R.$('#app').classList.toggle('recolhido');
+  // 2.11 – um clique esconde ou mostra o menu; no telemóvel o menu abre como gaveta por cima da página
+  const telemovel = () => window.matchMedia && matchMedia('(max-width:760px)').matches;
+  const app = R.$('#app'), bm = R.$('#btn-menu');
+  try { if (localStorage.getItem('sgrh-menu-recolhido') === '1') app.classList.add('recolhido'); } catch (e) { }
+  const alternarMenu = () => {
+    if (telemovel()) app.classList.toggle('menu-aberto');
+    else { app.classList.toggle('recolhido'); try { localStorage.setItem('sgrh-menu-recolhido', app.classList.contains('recolhido') ? '1' : '0'); } catch (e) { } }
+    bm.setAttribute('aria-expanded', telemovel() ? String(app.classList.contains('menu-aberto')) : String(!app.classList.contains('recolhido')));
+  };
+  bm.onclick = alternarMenu;
+  R.$('#veu-lateral').onclick = () => app.classList.remove('menu-aberto');
+  if (!R._menuTeclas) { R._menuTeclas = true; document.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B') && R.eu) { e.preventDefault(); alternarMenu(); } if (e.key === 'Escape') app.classList.remove('menu-aberto'); }); }
+  R.$('#menu').addEventListener('click', e => { if (e.target.closest('a[href]') && telemovel()) app.classList.remove('menu-aberto'); });
   R.$('#btn-tema').onclick = () => R.escolherTema();
   R.$('#btn-bloquear').onclick = () => R.bloquear('Bloqueada pelo utilizador');
   R._ultimaActividade = Date.now();

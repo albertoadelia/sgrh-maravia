@@ -6,6 +6,24 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.11.0', d: '2026-12-02', novidades: [
+      'Ecrã adaptável a computador, tablet e telemóvel: a barra superior vai de ponta a ponta (com o emblema e «SGRH·Marávia») e um só clique (ou Ctrl+B) esconde ou mostra o menu; no telemóvel o menu abre como gaveta.',
+      'Sincronização › «Aparelhos Ligados»: lista dos computadores e navegadores (também telemóveis) que sincronizam, com a versão, a última sincronização e o utilizador.',
+      'Versão Web: fotografias de perfil (utilizadores e funcionários), anexos do processo e documentos da Biblioteca abrem e pré-visualizam; vêm da nuvem, cifrados, e ficam guardados no navegador.',
+      'Tabela Salarial Única do Decreto n.º 2/2023 (BR n.º 11, I Série, de 17 de Janeiro) já incluída: não desaparece em sessões novas nem noutros aparelhos e não é preciso importá-la. Escalões pela ordem legal C → B → A (a promoção entra no escalão C).',
+      'Formação em Gestão de RH com figuras próprias em cada módulo (ciclo de RH, linha do tempo dos diplomas, hierarquia das normas, TSU, contagem do tempo, progressão e promoção, avaliação, processo individual, necessidades de professores), legendas numeradas e novo aspecto; as figuras vão também para o Manual em Word.',
+      'Guião do Utilizador em Word e PDF: imagens de margem a margem, com setas a indicar onde clicar, legendas numeradas à esquerda e texto a 1,5.',
+      'Todos os documentos: cabeçalho institucional (República…) a 1,15 e corpo a 1,5.',
+      'Transições suaves entre páginas e no menu, iguais no programa do computador e na versão Web (desligam-se em Preferências › «Menos animações»).'
+    ], correccoes: [
+      'O emblema da República faltava em relatórios gerados (sobretudo na versão Web, num endereço com subpasta): as imagens passam a ir embutidas em todas as saídas (Word, PDF, impressão e pré-visualização).',
+      'A configuração (por exemplo a Tabela Salarial) é fundida chave a chave entre computadores: um computador novo já não apaga o que os outros têm.',
+      '«Director do Serviço Distrital» no singular em todos os documentos.',
+      'Segurança (revisão técnica): pedidos à nuvem com assinatura canónica e número único (repetições recusadas); o servidor local só aceita alterações vindas das suas próprias páginas e do próprio computador; gravação de ficheiros com nome temporário único; a chave da versão Web já não fica em claro no separador do navegador.',
+      'Endereço real do site nas instruções: https://albertoadelia.github.io/sgrh-maravia/ (pasta docs).'
+    ]
+  },
+  {
     v: '2.10.2', d: '2026-12-01', novidades: [], correccoes: [
       '«Preparar a Pasta do Site (.zip)» na janela do programa dava «Não foi possível obter o ficheiro: ligação inválida»; agora grava o .zip normalmente.',
       'Aviso na Versão Web: fase de ensaio – usar só com contas de Administrador ou dados de teste até à revisão de segurança.'
@@ -18,7 +36,7 @@ R.NOVIDADES = [
   },
   {
     v: '2.10.0', d: '2026-11-30', novidades: [
-      'Versão Web (primeira etapa): o SGRH pode abrir-se num endereço da Internet (por exemplo https://sgrh-maravia.github.io), alojado gratuitamente no GitHub Pages. Entra-se só com o utilizador e a palavra-passe; os dados continuam cifrados e só são decifrados no navegador.',
+      'Versão Web (primeira etapa): o SGRH pode abrir-se num endereço da Internet (https://albertoadelia.github.io/sgrh-maravia/), alojado gratuitamente no GitHub Pages. Entra-se só com o utilizador e a palavra-passe; os dados continuam cifrados e só são decifrados no navegador.',
       'Sincronização › Versão Web (só o Administrador máximo): «Preparar a Pasta do Site (.zip)» e «Como Publicar». A pasta não leva dados.',
       'Na versão Web: fichas e todas as colecções, relatórios, documentos gerados, sincronização com os computadores, auditoria, bloqueio, preferências e assistente; instalável como aplicação no computador e no telemóvel.',
       'Novo ícone do assistente (balão com brilho), com gradiente e aro luminoso.',

@@ -287,7 +287,7 @@ R.encaminhar = async function () {
   for (const r of R.rotas) {
     const m = r.re.exec(caminho);
     if (m) {
-      try { el.scrollTop = 0; R.registarNavegacao(h); await r.fn(el, ...m.slice(1).map(decodeURIComponent)); if (nav !== R._nav) return; R.navegacaoPagina(el, base); R.iconizar(el); }
+      try { el.scrollTop = 0; R.registarNavegacao(h); await r.fn(el, ...m.slice(1).map(decodeURIComponent)); if (nav !== R._nav) return; R.navegacaoPagina(el, base); R.iconizar(el); el.classList.remove('pagina-entra'); void el.offsetWidth; el.classList.add('pagina-entra'); }
       catch (e) { if (nav !== R._nav || e.name === 'AbortError' || e.cancelado) return; R.erro(e); el.innerHTML = `<div class="caixa-info perigo">Ocorreu um erro ao abrir esta página: ${R.esc(e.message)}</div>`; }
       return;
     }

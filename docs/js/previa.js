@@ -7,7 +7,7 @@
      como no EduData Concept. O PDF sai sem as cores e molduras do programa. */
 'use strict';
 
-R.DOCS_PADRAO = { fonte: 'Times New Roman', tamanho: 12, entrelinha: 1.15, espacoAntes: 0, espacoDepois: 6, alinhamento: 'justify', mSup: 2.5, mInf: 2.5, mEsq: 3, mDir: 2, recuoPrimeira: 0, tamTabela: 11, cabTabela: 'cinzento', previa: true };
+R.DOCS_PADRAO = { fonte: 'Times New Roman', tamanho: 12, entrelinha: 1.5, espacoAntes: 0, espacoDepois: 6, alinhamento: 'justify', mSup: 2.5, mInf: 2.5, mEsq: 3, mDir: 2, recuoPrimeira: 0, tamTabela: 11, cabTabela: 'cinzento', previa: true };
 R._docsSessao = {}; // escolhas feitas na barra do editor para os documentos desta sessão
 R.docsCfg = () => Object.assign({}, R.DOCS_PADRAO, (R.cfg && R.cfg.docs) || {}, R._docsSessao || {});
 R.FONTES_DOCS = ['Times New Roman', 'Arial', 'Calibri', 'Cambria', 'Georgia', 'Garamond', 'Book Antiqua', 'Bookman Old Style', 'Palatino Linotype', 'Century Gothic', 'Century Schoolbook', 'Segoe UI', 'Tahoma', 'Trebuchet MS', 'Verdana', 'Arial Narrow', 'Courier New'];
@@ -156,7 +156,7 @@ R.cartaoConfigDocs = function () {
     <div style="margin-top:10px"><button type="button" class="btn" id="cf-docs-ver">${R.ic('eye', 'p')} Ver Exemplo</button> <button type="button" class="btn" id="cf-docs-repor">Repor Valores Recomendados</button></div></div>`;
 };
 R.ligarConfigDocs = function (cfg) {
-  const ler = () => { const v = R.lerForm(R.$('#cf-docs')); ['tamanho', 'entrelinha', 'espacoAntes', 'espacoDepois', 'recuoPrimeira', 'tamTabela', 'mSup', 'mInf', 'mEsq', 'mDir'].forEach(k => { if (v[k] !== '' && v[k] != null) v[k] = +String(v[k]).replace(',', '.'); else v[k] = R.DOCS_PADRAO[k]; }); return v; };
+  const ler = () => { const v = R.lerForm(R.$('#cf-docs')); ['tamanho', 'entrelinha', 'espacoAntes', 'espacoDepois', 'recuoPrimeira', 'tamTabela', 'mSup', 'mInf', 'mEsq', 'mDir'].forEach(k => { if (v[k] !== '' && v[k] != null) v[k] = +String(v[k]).replace(',', '.'); else v[k] = R.DOCS_PADRAO[k]; }); v.v211 = true; return v; };
   R.$('#cf-docs-ver').onclick = () => { const antes = R.cfg.docs; R.cfg.docs = ler(); R.preVisualizar(R.cabecalhoDoc('EXEMPLO DE DOCUMENTO') + `<p>Este é um parágrafo de exemplo com o tipo de letra, o tamanho e o espaçamento escolhidos. O texto fica justificado, sem recuo na primeira linha, e os parágrafos ficam separados pelo espaço definido.</p><p>Segundo parágrafo, para se ver a distância entre parágrafos e entre as linhas do mesmo parágrafo quando o texto ocupa mais do que uma linha na folha.</p><table><thead><tr><th>N.º</th><th>Nome</th><th>Carreira</th></tr></thead><tbody><tr><td>1</td><td>Funcionário de exemplo</td><td>Docente N3</td></tr><tr><td>2</td><td>Outro funcionário</td><td>Técnico N4</td></tr></tbody></table>`, 'Exemplo', { formatos: ['imprimir'] }).finally(() => { R.cfg.docs = antes; }); };
   R.$('#cf-docs-repor').onclick = () => { R.$('#cf-docs').innerHTML = R.$('#cf-docs').innerHTML; const tmp = document.createElement('div'); const antes = R.cfg.docs; R.cfg.docs = {}; tmp.innerHTML = R.cartaoConfigDocs(); R.cfg.docs = antes; R.$('#cf-docs').innerHTML = tmp.querySelector('#cf-docs').innerHTML; R.aviso('Valores recomendados repostos – grave a configuração.'); };
   return ler;
