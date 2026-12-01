@@ -1,4 +1,4 @@
-SGRH-Marávia – Versão Web (2.11.0)
+SGRH-Marávia – Versão Web (2.12.0)
 Autor: Alberto Adélia Manhice
 
 Esta pasta é o site do SGRH-Marávia. Não leva dados: os dados continuam cifrados na nuvem da Repartição
