@@ -15,7 +15,7 @@ R.MODELOS = [
      ${c.semVistoDias ? `<p>Observação: do tempo acima, ${R.amdTexto(c.semVisto)} correspondem a contrato sem visto do Tribunal Administrativo, cuja contagem depende de confirmação nos termos da legislação aplicável.</p>` : ''}
      <p>Por ser verdade e me ter sido pedida, passa-se a presente certidão, que vai assinada e autenticada com o carimbo a óleo em uso neste Serviço, destinada a ${R.esc(x.finalidade || '__________')}.</p>
      <p style="text-align:center;margin-top:24px">${R.esc(i.local || 'Marávia')}, ${R.extenso(x.data)}</p>
-     <p style="text-align:center;margin-top:28px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}</p><p style="text-align:center;margin-top:40px">_________________________________</p><p style="text-align:center;margin:0">${R.esc(i.chefeRH || '')}</p>
+     <p style="text-align:center;margin-top:28px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}</p><p style="text-align:center;margin-top:40px">_________________________________</p><p style="text-align:center;margin:0">${R.nomeAss(i, 'chefeRH')}</p>
      <p class="peq" style="margin-top:14px">Contagem feita pelo SGRH-Marávia a partir das datas da ficha (ingresso, contrato, nomeações) e da Assiduidade. Confira com os documentos originais antes de assinar.</p></div>`; }
   },
   {
@@ -24,7 +24,7 @@ R.MODELOS = [
      <p style="text-align:justify;text-indent:0">Para os devidos efeitos, declara-se que <b>${R.esc(f.nome)}</b>, ${f.sexo === 'F' ? 'filha' : 'filho'} de ${R.esc(f.nomePai || '________________')} e de ${R.esc(f.nomeMae || '________________')}, natural de ${R.esc(f.naturalidade || '________')}, portador${f.sexo === 'F' ? 'a' : ''} do Bilhete de Identidade n.º ${R.esc(f.bi || '________________')}, NUIT ${R.esc(f.nuit || '________')}, é funcionári${f.sexo === 'F' ? 'a' : 'o'} do Estado${f.tipoProvimento ? ' (' + R.esc(f.tipoProvimento) + ')' : ''}, na carreira de <b>${R.esc(f.carreira || '')}</b>${R.nivelEsc(f) ? ', nível salarial ' + f.nivelTSU + ', escalão ' + f.escalaoTSU : ''}, em exercício de funções de ${R.esc((f.funcao || 'funcionário').toLowerCase())} ${R.local(f) ? 'na ' + R.esc(R.local(f)) : ''}, afect${f.sexo === 'F' ? 'a' : 'o'} a este Serviço Distrital, desde ${R.extenso(f.dataIngresso || f.vta) || '____________'}.</p>
      <p style="text-align:justify;text-indent:0">Por ser verdade e ter sido solicitada, passa-se a presente declaração, que vai assinada e autenticada com o carimbo a óleo em uso neste Serviço, destinada a ${R.esc(x.finalidade || '')}.</p>
      <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, ${R.extenso(x.data)}</p>
-     <div class="assin" style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.esc(i.director || '')}</div></div>`
+     <div class="assin" style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.nomeAss(i, 'director')}</div></div>`
   },
   {
     id: 'comissao', t: 'Despacho de Nomeação em Comissão de Serviço', ic: '🏛️', campos: [{ k: 'funcaoNova', l: 'Função de direcção/chefia', req: true, w: 3 }, { k: 'destino', l: 'Unidade orgânica / escola', w: 3 }, { k: 'entidade', l: 'Entidade que assina', def: 'O Administrador do Distrito', w: 3 }, { k: 'nomeEntidade', l: 'Nome da entidade', w: 3 }],
@@ -57,7 +57,7 @@ R.MODELOS = [
      <p style="text-align:justify;text-indent:0">Ausentando-se por ${R.esc(x.motivo || '________')} ${R.esc(x.titular || 'o titular do cargo')}, proponho, nos termos do artigo 25 do Regulamento do Subsistema de Carreiras e Remuneração (Decreto n.º 36/2025, de 28 de Outubro), que as suas funções sejam acumuladas por <b>${R.esc(f.nome)}</b>, ${R.esc(f.carreira || '')}, ${R.esc(f.funcao || '')}, a partir de ${R.extenso(x.aPartir) || '__________'}, por período não superior a 180 dias, com direito ao subsídio de disponibilidade enquanto durar a acumulação.</p>
      <p style="text-indent:0">Existe disponibilidade financeira para o efeito.</p>
      <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, aos ${R.extenso(x.data)}</p>
-     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.esc(i.director || '')}</div></div>`
+     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.nomeAss(i, 'director')}</div></div>`
   },
   {
     id: 'destacamento', t: 'Despacho de Destacamento', ic: '↗️', campos: [{ k: 'destino', l: 'Organismo / sector de destino', req: true, w: 3 }, { k: 'funcaoNova', l: 'Função a exercer', w: 3 }, { k: 'entidade', l: 'Entidade que assina', def: 'O Administrador do Distrito', w: 3 }, { k: 'nomeEntidade', l: 'Nome da entidade', w: 3 }],
@@ -72,7 +72,7 @@ R.MODELOS = [
      <table><tr><th>Nome</th><td>${R.esc(f.nome)}</td></tr><tr><th>Carreira / nível</th><td>${R.esc(f.carreira || '')} ${R.nivelEsc(f)}</td></tr><tr><th>Função</th><td>${R.esc(f.funcao || '')}</td></tr><tr><th>Local de origem</th><td>${R.esc(R.local(f))}</td></tr><tr><th>Destino</th><td><b>${R.esc(x.destino || '')}</b></td></tr><tr><th>Motivo</th><td>${R.esc(x.motivo || '')}</td></tr><tr><th>Apresentar-se até</th><td>${R.fd(x.apresentacao)}</td></tr><tr><th>Acompanhado de</th><td>${R.esc(x.agregado || '–')}</td></tr><tr><th>Último vencimento pago</th><td>____________________</td></tr></table>
      <p style="text-align:justify;text-indent:0;margin-top:16px">Solicita-se às autoridades civis e militares que prestem ao portador o apoio de que necessitar para o cumprimento da presente guia.</p>
      <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, ${R.extenso(x.data)}</p>
-     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.esc(i.director || '')}</div>
+     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.nomeAss(i, 'director')}</div>
      <p style="margin-top:40px"><b>Apresentação no destino:</b> apresentou-se em ___/___/______ · Assinatura e carimbo: __________________</p></div>`
   },
   {
@@ -81,19 +81,19 @@ R.MODELOS = [
      <p style="text-align:justify;text-indent:0">Comunica-se a V. Ex.ª que <b>${R.esc(f.nome)}</b>, ${R.esc(f.carreira || '')}, foi colocad${f.sexo === 'F' ? 'a' : 'o'} na <b>${R.esc(x.destino || '')}</b> para exercer a função de ${R.esc(x.funcaoNova || '')}, a partir de ${R.extenso(x.aPartir) || '__________'}, devendo apresentar-se à Direcção da escola nessa data.</p>
      <p style="text-indent:0">Solicita-se a confirmação da apresentação e o registo no mapa de efectividade.</p>
      <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, ${R.extenso(x.data)}</p>
-     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.esc(i.director || '')}</div></div>`
+     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.nomeAss(i, 'director')}</div></div>`
   },
   {
     id: 'ferias', t: 'Guia de Férias', ic: '🏖️', campos: [{ k: 'aPartir', l: 'Início das férias', t: 'date', req: true, w: 2 }, { k: 'ate', l: 'Fim das férias', t: 'date', req: true, w: 2 }, { k: 'local2', l: 'Local onde vai gozar as férias', w: 3 }],
     html: (f, x, i) => `${R.cabecalhoDoc('GUIA DE FÉRIAS')}<div class="doc"><p style="text-align:right">N.º ${R.esc(x.numero)}</p>
      <p style="text-align:justify;text-indent:0">Concede-se a <b>${R.esc(f.nome)}</b>, ${R.esc(f.carreira || '')}, ${R.esc(f.funcao || '')} na ${R.esc(R.local(f))}, o gozo de <b>${R.diasUteis(x.aPartir, x.ate)} dias úteis</b> de férias referentes ao ano de ${(x.aPartir || '').slice(0, 4)}, no período de ${R.extenso(x.aPartir)} a ${R.extenso(x.ate)}${x.local2 ? ', que irá gozar em ' + R.esc(x.local2) : ''}, devendo retomar o serviço no primeiro dia útil seguinte.</p>
      <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, ${R.extenso(x.data)}</p>
-     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}<br><br>_________________________________<br>${R.esc(i.chefeRH || '')}</div></div>`
+     <div style="text-align:center;margin-top:40px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}<br><br>_________________________________<br>${R.nomeAss(i, 'chefeRH')}</div></div>`
   },
   {
     id: 'livre', t: 'Ofício / Documento Livre', ic: '✉️', campos: [{ k: 'assunto', l: 'Assunto', req: true, w: 4 }, { k: 'destinatario', l: 'Destinatário', w: 2 }],
     html: (f, x, i) => `${R.cabecalhoDoc('')}<div class="doc"><p>N.º ${R.esc(x.numero)}<br>Ao ${R.esc(x.destinatario || '')}<br><b>Assunto: ${R.esc(x.assunto || '')}</b></p><p style="text-align:justify;text-indent:0">${f && f.id ? 'Relativamente ao funcionário <b>' + R.esc(f.nome) + '</b>, ' + R.esc(f.carreira || '') + ', ' + R.esc(R.local(f)) + ', ' : ''}[escreva aqui o texto do documento]</p>
-     <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, ${R.extenso(x.data)}</p><div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.esc(i.director || '')}</div></div>`
+     <p style="text-align:center;margin-top:30px">${R.esc(i.local || 'Fíngoe')}, ${R.extenso(x.data)}</p><div style="text-align:center;margin-top:40px">${R.esc(i.cargoDirector || 'O Director do Serviço Distrital')}<br><br>_________________________________<br>${R.nomeAss(i, 'director')}</div></div>`
   },
 ];
 
@@ -103,7 +103,9 @@ R.enqTexto = f => `enquadrad${f.sexo === 'F' ? 'a' : 'o'} na Carreira de ${R.esc
 R.sr = f => f.sexo === 'F' ? 'a Senhora' : 'o Senhor';
 R.cabProposta = (titulo, numero, data, para) => `<table style="width:100%;border-collapse:collapse;margin:8px 0"><tr><td style="border:1px solid #555;width:50%;height:90px;vertical-align:top;padding:6px"><b>PARECER</b></td><td style="border:1px solid #555;vertical-align:top;padding:6px"><b>DESPACHO</b></td></tr></table>
   <p style="text-align:left"><b>${titulo} N.º ${R.esc(numero)}</b></p><p style="text-align:left">Data: ${R.fd(data) || '____/____/______'} &nbsp;&nbsp;&nbsp; Para: ${R.esc(para)}</p>`;
-R.assinaturaDir = i => `<div style="text-align:center;margin-top:36px">O Director do Serviço Distrital<br><br>_________________________________<br>${R.esc(i.director || '')}${i.carreiraDirector ? '<br><i>/' + R.esc(i.carreiraDirector) + '/</i>' : ''}</div>`;
+/* 2.14 – E: linha da carreira por baixo do nome de quem assina (Configuração › Instituição e Assinaturas) */
+R.nomeAss = (i, k) => { i = i || {}; const c = k === 'chefeRH' ? i.carreiraChefeRH : k === 'director' ? i.carreiraDirector : i['carreira' + k[0].toUpperCase() + k.slice(1)]; return R.esc(i[k] || '') + (c ? '<br><i>/' + R.esc(c) + '/</i>' : ''); };
+R.assinaturaDir = i => `<div style="text-align:center;margin-top:36px">O Director do Serviço Distrital<br><br>_________________________________<br>${R.nomeAss(i, 'director')}</div>`;
 R.assinaturaAdm = x => `<div style="text-align:center;margin-top:36px">${R.esc(x.entidade || 'O Administrador Distrital')}<br><br>_________________________________<br>${R.esc(x.nomeEntidade || '')}${x.carreiraEntidade ? '<br><i>/' + R.esc(x.carreiraEntidade) + '/</i>' : ''}</div>`;
 R.cabGabinete = sub => { const i = R.cfg.instituicao || {}; return `<div style="text-align:center;font-family:'Times New Roman',serif;line-height:1.15;margin-bottom:16px">${R.cfg.semEmblema ? '' : '<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:72px"><br>'}<b>${R.esc(i.republica || 'REPÚBLICA DE MOÇAMBIQUE')}</b><br>${R.esc(i.provincia || 'PROVÍNCIA DE TETE')}<br>${R.esc(i.governo || 'GOVERNO DO DISTRITO DE MARÁVIA')}<br><b>GABINETE DO ADMINISTRADOR</b>${sub ? `<div style="margin-top:12px;font-weight:bold">${R.esc(sub)}</div>` : ''}</div>`; };
 const ADM = [{ k: 'entidade', l: 'Entidade que assina o despacho', def: 'O Administrador Distrital', w: 3 }, { k: 'nomeEntidade', l: 'Nome da entidade', w: 3 }, { k: 'carreiraEntidade', l: 'Carreira da entidade (opcional)', w: 3 }];
@@ -168,7 +170,7 @@ R.MODELOS.push(
      <p style="text-align:justify">De acordo com as normas vigentes, todo o dirigente que cessa funções de direcção, chefia ou confiança deve fazer a entrega dos bens que estejam a seu cargo e transmitir as informações de que tenha conhecimento ao novo empossado. Nesta conformidade, o presente acto de entrega cumpre as regras estabelecidas.</p>
      <p style="text-align:justify">Cumpridas as disposições legais, é realizado o presente acto de entrega em cerimónia, orientada por ______________________ e ______________________, Chefe da Repartição de Recursos Humanos. Para constar, lavrou-se o presente auto que, depois de conferido, vai ser assinado por quem o redigiu, pelo cessante, pel${f.sexo === 'F' ? 'a nova directora nomeada' : 'o novo director nomeado'} e pelo Chefe do Posto Administrativo.</p>
      <p style="text-align:center;margin-top:24px">${R.esc(x.posto || i.local || 'Marávia')}, aos ____ de ____________ de ${(x.data || '').slice(0, 4)}</p>
-     <table style="width:100%;margin-top:26px;border:0"><tr><td style="border:0;text-align:center">Entreguei<br><br>_____________________<br>${R.esc(x.cessante || '')}</td><td style="border:0;text-align:center">Recebi<br><br>_____________________<br>${R.esc(f.nome)}</td></tr><tr><td style="border:0;text-align:center;padding-top:26px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}<br><br>_____________________<br>${R.esc(i.chefeRH || '')}</td><td style="border:0;text-align:center;padding-top:26px">O Chefe do Posto Administrativo<br><br>_____________________</td></tr></table></div>`
+     <table style="width:100%;margin-top:26px;border:0"><tr><td style="border:0;text-align:center">Entreguei<br><br>_____________________<br>${R.esc(x.cessante || '')}</td><td style="border:0;text-align:center">Recebi<br><br>_____________________<br>${R.esc(f.nome)}</td></tr><tr><td style="border:0;text-align:center;padding-top:26px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}<br><br>_____________________<br>${R.nomeAss(i, 'chefeRH')}</td><td style="border:0;text-align:center;padding-top:26px">O Chefe do Posto Administrativo<br><br>_____________________</td></tr></table></div>`
   });
 
 R.proximoNumeroDoc = () => {
@@ -209,15 +211,15 @@ R.rota('/documentos', function (el) {
     if (st.corrigir) { const ant = R.porId('documentos', st.corrigir); if (ant) { Object.assign(reg, { id: ant.id, seq: ant.seq, ano: ant.ano, numero: x.numero || ant.numero, corrigido: true }); } st.corrigir = null; }
     await R.gravar('documentos', reg, true); st.extra = {};
   };
-  R.$('#d-imp').onclick = async () => { if (!f && mod.id !== 'livre') return R.aviso('Escolha um funcionário.', 'erro'); R.imprimir(R.$('#d-doc').innerHTML, mod.t + (f ? ' – ' + f.nome : '')); await registar(); R.aviso('Documento registado no livro.', 'ok'); setTimeout(() => R.encaminhar(), 800); };
-  R.$('#d-varios').onclick = async () => {
+  R.$('#d-imp').onclick = async () => { if (mod.emitir) { if (!f) return R.aviso('Escolha um funcionário.', 'erro'); return mod.emitir(f); } if (!f && mod.id !== 'livre') return R.aviso('Escolha um funcionário.', 'erro'); R.imprimir(R.$('#d-doc').innerHTML, mod.t + (f ? ' – ' + f.nome : '')); await registar(); R.aviso('Documento registado no livro.', 'ok'); setTimeout(() => R.encaminhar(), 800); };
+  R.$('#d-varios').onclick = async () => { if (mod.emitir) return R.aviso('Este documento leva código QR e emite-se um de cada vez (escolha o funcionário e carregue em «Guardar em Word»).', 'erro');
     const ids = await R.escolherVarios('Gerar «' + mod.t + '» para vários funcionários'); if (!ids || !ids.length) return;
     const x = lerExtra(); const base = R.proximoNumeroDoc(); const html = []; const regs = [];
     ids.forEach((id, k) => { const fx = R.porId('funcionarios', id); const xx = Object.assign({}, x); mod.campos.forEach(c => { if (c.deF) xx[c.k] = c.deF(fx); }); xx.numero = String(base.seq + k).padStart(3, '0') + '/RRH/' + ((R.cfg.instituicao || {}).sigla || 'SDEJT-M') + '/' + base.ano; html.push(mod.html(fx, xx, R.cfg.instituicao || {})); regs.push({ modelo: mod.id, titulo: mod.t, numero: xx.numero, seq: base.seq + k, ano: base.ano, data: xx.data, funcionarioId: fx.id, funcionarioNome: fx.nome, campos: xx }); });
     R.$('#d-doc').innerHTML = html.join('<div class="quebra"></div>');
     if (await R.confirmar(`Foram gerados ${ids.length} documentos (n.º ${regs[0].numero} a ${regs[regs.length - 1].numero}). Registar no livro de documentos?`)) { await R.gravar('documentos', regs, true); R.aviso('Registados no livro.', 'ok'); }
   };
-  R.$('#d-word').onclick = async () => { if (!f && mod.id !== 'livre') return R.aviso('Escolha um funcionário.', 'erro'); R.baixarWord(mod.t + (f ? ' - ' + f.nome : ''), R.$('#d-doc').innerHTML, mod.t); await registar(); };
+  R.$('#d-word').onclick = async () => { if (mod.emitir) { if (!f) return R.aviso('Escolha um funcionário.', 'erro'); return mod.emitir(f); } if (!f && mod.id !== 'livre') return R.aviso('Escolha um funcionário.', 'erro'); R.baixarWord(mod.t + (f ? ' - ' + f.nome : ''), R.$('#d-doc').innerHTML, mod.t); await registar(); };
 });
 
 R.livroDocumentos = function () {

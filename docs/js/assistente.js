@@ -14,7 +14,7 @@ R.FUNCOES_PAGINAS = {
   '#/relatorios': 'relatórios e estatísticas com gráficos, Word, Excel e PDF', '#/relatorio-rep': 'relatório periódico da Repartição', '#/documentos': 'modelos de documentos (declarações, despachos, guias, certidão de contagem de tempo) com editor e pré-visualização',
   '#/evolucao': 'evolução do efectivo', '#/planificacao': 'planificação de efectivos', '#/previsoes': 'previsões e necessidades', '#/qualidade': 'qualidade dos dados (regras Q-01…)',
   '#/biblioteca': 'leis e documentos, actualizar ficheiros', '#/regras': 'regras e fontes legais usadas nos cálculos', '#/carreiras-historia': 'carreiras antigas e actuais', '#/glossario': 'glossário e ajuda', '#/sugestoes': 'sugestões',
-  '#/utilizadores': 'contas e perfis (Administrador máximo)', '#/pedidos-acesso': 'aprovar ou recusar pedidos de acesso', '#/auditoria': 'quem fez o quê, quando e em que computador', '#/importar': 'importar e exportar dados, base completa em .zip',
+  '#/utilizadores': 'contas e perfis (Administrador máximo)', '#/pedidos-acesso': 'aprovar ou recusar pedidos de acesso', '#/auditoria': 'quem fez o quê, quando e em que computador', '#/importar': 'importar e exportar dados, base completa em .zip', '#/verificar': 'verificar a autenticidade de um documento com código QR (número e código)',
   '#/folhas': 'folhas de salários', '#/copias': 'cópias de segurança e pacote de dados', '#/sincronizacao': 'sincronização com a nuvem, chave de emergência', '#/configuracao': 'configuração, Configurações dos Documentos, instituição'
 };
 R.mapaPrograma = function () {
@@ -144,16 +144,19 @@ R.mostrarAnexo = function () {
 };
 R.pintarAssistente = function () {
   const fio = R.$('#ass-fio'); if (!fio) return;
+  // 2.14 – C5: data e hora de cada pedido e resposta (hora local, venha a marca em UTC ou local)
+  R.horaLocal = R.horaLocal || (q => { if (!q) return ''; if (/Z$|[+-]\d\d:\d\d$/.test(q)) { const d = new Date(q); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } return String(q).slice(11, 16); });
+  R.diaLocal = R.diaLocal || (q => { if (!q) return ''; if (/Z$|[+-]\d\d:\d\d$/.test(q)) { const d = new Date(q); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); } return String(q).slice(0, 10); });
   const h = R.assist.hist || [];
   const nome = ((R.eu && R.eu.nome) || '').split(' ')[0];
   let ultimoDia = '';
   fio.innerHTML = (h.length ? '' : `<div class="ass-ola"><span class="ass-av g">${R.ic('assistente')}</span><p><b>Olá${nome ? ', ' + R.esc(nome) : ''}!</b> Pergunte-me como fazer algo no programa ou sobre as regras de RH. Também pode anexar uma captura de ecrã.</p></div>`) +
     h.map((m, i) => {
-      const dia = (m.quando || '').slice(0, 10); let sep = '';
+      const hora = R.horaLocal(m.quando); const dia = R.diaLocal(m.quando); let sep = ''; const hh = hora ? `<small class="ass-hora" title="${R.esc(R.fd(dia) + ' às ' + hora)}">${hora}</small>` : '';
       if (dia && dia !== ultimoDia) { ultimoDia = dia; sep = `<div class="ass-dia">${dia === R.hoje() ? 'Hoje' : R.fd(dia)}</div>`; }
-      if (m.papel === 'eu') return sep + `<div class="ass-msg eu">${m.imagem ? `<small>${R.ic('image', 'p')} captura anexada</small><br>` : ''}${m.doc ? `<small>${R.ic('file-text', 'p')} ${R.esc(m.doc)}</small><br>` : ''}<button type="button" class="ass-editar" data-editar="${i}" title="Editar e voltar a perguntar">${R.ic('pencil', 'p')}</button>${R.esc(m.texto).replace(/\n/g, '<br>')}</div>`;
+      if (m.papel === 'eu') return sep + `<div class="ass-msg eu">${m.imagem ? `<small>${R.ic('image', 'p')} captura anexada</small><br>` : ''}${m.doc ? `<small>${R.ic('file-text', 'p')} ${R.esc(m.doc)}</small><br>` : ''}<button type="button" class="ass-editar" data-editar="${i}" title="Editar e voltar a perguntar">${R.ic('pencil', 'p')}</button>${R.esc(m.texto).replace(/\n/g, '<br>')}${hh}</div>`;
       if (m.aEscrever) return sep + '<div class="ass-msg ele"><span class="ass-pontos"><i></i><i></i><i></i></span></div>';
-      return sep + `<div class="ass-msg ele ${m.erro ? 'erro' : ''}">${m.erro ? R.esc(m.texto) : R.markdown(m.texto)}${m.erro ? '' : `<button type="button" class="ass-copiar" data-copiar="${i}" title="Copiar a resposta">${R.ic('copy', 'p')}</button>${R.editorAberto() ? `<button type="button" class="ass-copiar ass-ins" data-inserir="${i}" title="Inserir no documento aberto">${R.ic('file-down', 'p')}</button>` : ''}`}</div>`;
+      return sep + `<div class="ass-msg ele ${m.erro ? 'erro' : ''}">${m.erro ? R.esc(m.texto) : R.markdown(m.texto)}${hh}${m.erro ? '' : `<button type="button" class="ass-copiar" data-copiar="${i}" title="Copiar a resposta">${R.ic('copy', 'p')}</button>${R.editorAberto() ? `<button type="button" class="ass-copiar ass-ins" data-inserir="${i}" title="Inserir no documento aberto">${R.ic('file-down', 'p')}</button>` : ''}`}</div>`;
     }).join('');
   fio.scrollTop = fio.scrollHeight;
   const pag = (location.hash || '#/painel').split('?')[0].split('/').slice(0, 2).join('/');

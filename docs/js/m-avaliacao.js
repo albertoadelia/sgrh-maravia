@@ -74,7 +74,7 @@ R.rota('/avaliacao/:id', function (el, id) {
     const tem1 = Object.values(a.pontos.s1).some(v => v !== '' && v != null), tem2 = Object.values(a.pontos.s2).some(v => v !== '' && v != null);
     a.s1 = tem1 ? c1.total : ''; a.s2 = tem2 ? c2.total : '';
     a.final = tem1 && tem2 ? Math.round((c1.total + c2.total) / 2 * 100) / 100 : (a.periodoInferior && (tem1 || tem2) ? (tem2 ? c2.total : c1.total) : '');
-    if ((R.SAD[a.categoria] || {}).anual) { a.s2 = ''; a.final = tem1 ? c1.total : (a.historico && a.final !== '' ? a.final : ''); }
+    if ((R.SAD[a.categoria] || {}).anual || a.soAnual) { a.s2 = ''; a.final = tem1 ? c1.total : (a.historico && a.final !== '' ? a.final : ''); }
     const cl = a.final !== '' ? R.classificar(a.final) : null;
     const set = (sel, v) => { const e = el.querySelector(sel); if (e) e.innerHTML = v; };
     set('#k-s1', tem1 ? R.num(c1.total, 2) : '–'); set('#k-s2', tem2 ? R.num(c2.total, 2) : '–');
@@ -83,13 +83,14 @@ R.rota('/avaliacao/:id', function (el, id) {
     el.querySelectorAll('[data-med]').forEach(e => { const k = e.dataset.med, v1 = a.pontos.s1[k], v2 = a.pontos.s2[k]; e.textContent = (v1 !== '' && v1 != null && v2 !== '' && v2 != null) ? R.num((+v1 + +v2) / 2, 1) : ''; });
   };
   const desenhar = () => {
-    const def = R.SAD[a.categoria] || R.SAD.tecnico;
+    const def0 = R.SAD[a.categoria] || R.SAD.tecnico; const def = a.soAnual && !def0.anual ? Object.assign({}, def0, { anual: true, soAnual: true }) : def0;
     const anterior = R.dados.avaliacoes.find(x => x.funcionarioId === a.funcionarioId && +x.ano === +a.ano - 1);
     const scans = (R.dados.anexos || []).filter(x => x.funcionarioId === a.funcionarioId && x.categoria === 'Ficha de avaliação' && String(x.ano || '') === String(a.ano));
-    el.innerHTML = `<div class="cab-pagina ${def.anual ? 'sad-anual' : ''}"><div class="tit"><a href="#/avaliacao" class="mudo" style="text-decoration:none">‹ Avaliação do desempenho</a><h1>${def.anual ? 'Ficha de Classificação Anual do Pessoal Docente' : 'Ficha de Avaliação do Desempenho'} – ${a.ano}</h1><p>${R.esc(f.nome)} · ${R.esc(f.carreira || '')} · ${R.esc(R.local(f))}</p></div>
+    el.innerHTML = `<div class="cab-pagina ${def.anual ? 'sad-anual' : ''}"><div class="tit"><a href="#/avaliacao" class="mudo" style="text-decoration:none">‹ Avaliação do desempenho</a><h1>${def0.anual ? 'Ficha de Classificação Anual do Pessoal Docente' : def.soAnual ? 'Ficha de Avaliação do Desempenho (Anual)' : 'Ficha de Avaliação do Desempenho'} – ${a.ano}</h1><p>${R.esc(f.nome)} · ${R.esc(f.carreira || '')} · ${R.esc(R.local(f))}</p></div>
      <div class="accoes"><button class="btn" id="imp-av">🖨 Imprimir Ficha</button>${pode && anterior && anterior.pontos ? '<button class="btn" id="ant-av">↺ Copiar do Ano Anterior</button>' : ''}${pode ? '<label class="btn" style="cursor:pointer">📎 Anexar ficha digitalizada<input type="file" id="scan-av" accept=".pdf,image/*" hidden></label><button class="btn perigo" id="del-av">Eliminar</button><button class="btn prim" id="grv-av">💾 Gravar</button>' : ''}</div></div>
      ${anterior && anterior.final !== '' && anterior.final != null ? `<div class="caixa-info">Classificação obtida no ano anterior (${anterior.ano}): <b>${R.num(+anterior.final, 2)}</b> – ${(R.classificar(+anterior.final) || {}).n || ''}.</div>` : ''}
-     ${scans.length ? `<div class="caixa-info">${R.ic('paperclip', 'p')} Fichas digitalizadas: ${scans.map(x => `<a href="/anexos/${R.esc(x.ficheiro)}" target="_blank">${R.esc(x.nome || x.descricao || 'ficha')}</a>`).join(' · ')}</div>` : ''}
+     ${scans.length ? `<div class="caixa-info">${R.ic('paperclip', 'p')} Fichas digitalizadas: ${scans.map(x => `<a href="#" data-ver-scan="${R.esc(x.id)}">${R.esc(x.nomeOriginal || x.nome || x.descricao || 'ficha')}</a>${x.id === a.anexoOrigem ? ' <span class="etiqueta verde">origem dos valores</span>' : ''} <small class="mudo">(${R.esc(String(x.criadoEm || '').replace('T', ' ').slice(0, 16))})</small>${pode ? ` <button class="btn peq" data-ler-scan="${R.esc(x.id)}">${R.ic('scan-text', 'p')} Ler a ficha</button>` : ''}`).join(' · ')}</div>` : ''}
+     ${a.anexoOrigem && !scans.some(x => x.id === a.anexoOrigem) && R.porId('anexos', a.anexoOrigem) ? `<div class="caixa-info">Valores lidos da ficha <a href="#" data-ver-scan="${R.esc(a.anexoOrigem)}">${R.esc(R.porId('anexos', a.anexoOrigem).nomeOriginal || 'anexada')}</a>.</div>` : ''}
      <div class="grelha g4 ${def.anual ? 'sad-anual' : ''}"><div class="kpi"><span class="rot">${def.anual ? 'Pontuação anual' : 'I semestre'}</span><span class="val" id="k-s1"></span></div><div class="kpi so-semestral"><span class="rot">II semestre</span><span class="val" id="k-s2"></span></div>
       <div class="kpi"><span class="rot">Classificação final</span><span class="val" id="k-fin"></span><span class="sub" id="k-cl"></span></div>
       <div class="kpi"><span class="rot">Assiduidade registada ${a.ano}</span><span class="val" style="font-size:20px">${nFaltas} faltas · ${nAtrasos} atrasos</span><span class="sub">sugestão: assiduidade ${R.sugestaoAssiduidade(nFaltas)} · pontualidade ${R.sugestaoPontualidade(nAtrasos)}</span></div></div>
@@ -98,7 +99,8 @@ R.rota('/avaliacao/:id', function (el, id) {
       <div class="campo w2"><label>Avaliador (superior hierárquico directo)</label><input id="av-avaliador" value="${R.esc(a.avaliador || '')}"></div>
       <div class="campo w2"><label>Função do avaliador</label><input id="av-funcAval" value="${R.esc(a.funcaoAvaliador || '')}"></div>
       <div class="campo w2"><label>Data da notificação ao avaliado</label><input type="date" id="av-notif" value="${R.esc(a.dataNotificacao || '')}"></div>
-      <div class="campo chk w2"><input type="checkbox" id="av-inf" ${a.periodoInferior ? 'checked' : ''}><label for="av-inf">Período de avaliação inferior a um ano (art. 16, n.º 3)</label></div></div></div>
+      <div class="campo chk w2"><input type="checkbox" id="av-inf" ${a.periodoInferior ? 'checked' : ''}><label for="av-inf">Período de avaliação inferior a um ano (art. 16, n.º 3)</label></div>
+      ${def0.anual ? '' : `<div class="campo chk w2"><input type="checkbox" id="av-anual" ${a.soAnual ? 'checked' : ''} ${pode ? '' : 'disabled'}><label for="av-anual">Só avaliação anual (ficha preenchida uma vez no ano, sem semestres)</label></div>`}</div></div>
      <div class="cartao"><h3>Plano Individual de Actividades e acompanhamento (arts. 9 e 11)</h3>
       <table class="simples" id="plano"><tr><th>Actividade</th><th>Meta / indicador</th><th>Prazo</th><th>Estado</th><th>Prazo cumprido</th><th>Qualidade</th><th></th></tr>
       ${a.plano.map((p, i) => `<tr data-i="${i}"><td><input data-p="actividade" value="${R.esc(p.actividade || '')}"></td><td><input data-p="meta" value="${R.esc(p.meta || '')}"></td><td><input type="date" data-p="prazo" value="${R.esc(p.prazo || '')}"></td><td><select data-p="estado">${['', 'Concluída', 'Em curso', 'Por realizar'].map(o => `<option ${o === p.estado ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td><select data-p="noPrazo">${['', 'Dentro do prazo', 'Fora do prazo'].map(o => `<option ${o === p.noPrazo ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td><select data-p="qualidade">${['', 'Excelente', 'Muito boa', 'Boa', 'Regular', 'Má'].map(o => `<option ${o === p.qualidade ? 'selected' : ''}>${o}</option>`).join('')}</select></td><td>${pode ? `<button class="btn peq perigo" data-rm="${i}">✕</button>` : ''}</td></tr>`).join('')}</table>
@@ -121,12 +123,28 @@ R.rota('/avaliacao/:id', function (el, id) {
     calcular();
     const cat = R.$('#av-cat'); cat.onchange = async () => { if (Object.keys(a.pontos.s1).length && !await R.confirmar('Mudar a ficha apaga as pontuações já lançadas. Continuar?')) { cat.value = a.categoria; return; } lerResto(); a.categoria = cat.value; a.pontos = { s1: {}, s2: {} }; desenhar(); };
     R.$('#av-inf').onchange = e => { lerResto(); a.periodoInferior = e.target.checked; desenhar(); };
+    const an1 = R.$('#av-anual'); if (an1) an1.onchange = e => { lerResto(); a.soAnual = e.target.checked; if (a.soAnual) a.pontos.s2 = {}; desenhar(); };
     el.querySelectorAll('#plano [data-p]').forEach(i => i.onchange = () => { a.plano[+i.closest('tr').dataset.i][i.dataset.p] = i.value; });
     el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { lerResto(); a.plano.splice(+b.dataset.rm, 1); desenhar(); });
     const ap = R.$('#add-plano'); if (ap) ap.onclick = () => { lerResto(); a.plano.push({}); desenhar(); };
     const g = R.$('#grv-av'); if (g) g.onclick = async () => { lerResto(); await R.gravar('avaliacoes', a); R.encaminhar(); };
     const an = R.$('#ant-av'); if (an) an.onclick = async () => { if (!await R.confirmar('Copiar as pontuações e o plano do ano ' + anterior.ano + ' como ponto de partida? Os valores actuais serão substituídos.')) return; lerResto(); if (anterior.categoria === a.categoria) a.pontos = JSON.parse(JSON.stringify(anterior.pontos || { s1: {}, s2: {} })); a.plano = JSON.parse(JSON.stringify(anterior.plano || [])).map(p => Object.assign(p, { estado: '', noPrazo: '', qualidade: '' })); desenhar(); R.aviso('Copiado. Reveja e grave.'); };
     const sc = R.$('#scan-av'); if (sc) sc.onchange = async () => { const fic = sc.files[0]; if (!fic) return; try { const d = await R.enviarFicheiro('/api/anexos/' + a.funcionarioId, { ficheiro: fic, categoria: 'Ficha de avaliação', descricao: 'Ficha de avaliação ' + a.ano, ano: a.ano }); R.dados.anexos.push(d); R.reindexar('anexos'); R.aviso('Ficha digitalizada anexada.', 'ok'); lerResto(); desenhar(); } catch (e) { R.erro(e); } };
+    // 2.14 – D-3/D-4: a ficha digitalizada abre no visualizador interno e pode ser lida (notas e comentários)
+    el.querySelectorAll('[data-ver-scan]').forEach(l => l.onclick = e => { e.preventDefault(); const x = R.porId('anexos', l.dataset.verScan); if (x) R.verFicheiro('/anexos/' + x.ficheiro, x.nomeOriginal || 'Ficha digitalizada', x.mime); });
+    el.querySelectorAll('[data-ler-scan]').forEach(b => b.onclick = async () => {
+      const x = R.porId('anexos', b.dataset.lerScan); if (!x) return;
+      lerResto();
+      try {
+        const r = await R.lerFichaAnexada({ anexo: x, categoria: a.categoria, ano: a.ano, soAnual: !!a.soAnual });
+        if (!r) return;
+        if (r.categoria !== a.categoria) { a.categoria = r.categoria; a.pontos = { s1: {}, s2: {} }; }
+        ['s1', 's2'].forEach(p => { if (r.notas[p]) Object.assign(a.pontos[p], r.notas[p]); });
+        Object.entries(r.campos).forEach(([k, v]) => { if (v) a[k] = v; });
+        a.anexoOrigem = x.id; a.lidoDaFichaEm = r.lidoEm || new Date().toISOString();
+        desenhar(); R.aviso('Valores lidos da ficha. Reveja-os e carregue em «Gravar».', 'ok');
+      } catch (e) { R.erro(e); }
+    });
     const d = R.$('#del-av'); if (d) d.onclick = async () => { if (await R.confirmar('Eliminar esta ficha de avaliação?')) { await R.eliminar('avaliacoes', a.id); R.irPara('#/avaliacao'); } };
     R.$('#imp-av').onclick = () => { lerResto(); R.imprimirSAD(a, f); };
   };

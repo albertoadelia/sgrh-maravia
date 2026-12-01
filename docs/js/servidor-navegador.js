@@ -127,7 +127,7 @@
 
   /* fusão a três vias, igual à do programa */
   const quando = d => d ? (d.actualizadoEm || d.criadoEm || '') : '';
-  const VOLATEIS = new Set(['actualizadoEm', 'actualizadoPor', 'ultimoAcesso', 'visto', 'ultimaEntrada', 'lidas']);
+  const VOLATEIS = new Set(['revGravacao', 'actualizadoEm', 'actualizadoPor', 'ultimoAcesso', 'visto', 'ultimaEntrada', 'lidas']);
   const fundirCampos = (b, l, r, remMaisRecente) => {
     const out = {}; let choque = false; const NADA = '\u0000';
     new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)]).forEach(k => {
@@ -246,6 +246,55 @@
           const k = 'auditoria/' + disp + '.jsonl', b = enc.encode(S.aud.map(x => goJSON(x)).join('\n') + '\n'), s = await sha256hex(b);
           if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp }; mudou = true; }
         }
+        // 2.14 – H2: catálogo da Biblioteca igual ao do programa (handlers.go › catalogoBiblioteca)
+  const catalogoBibWeb = (cat, arr, ent) => {
+    const presente = rel => { const e = rel && ent['biblioteca/' + rel]; return !!(e && !e.apagado); };
+    const extra = {}, sub = {}, apagados = new Set();
+    arr.forEach(d => {
+      if (d.apagado) apagados.add(String(d.apagado).toLowerCase()); if (d.reposto) apagados.delete(String(d.reposto).toLowerCase());
+      if (d.substitui) { const m = Object.assign({}, sub[d.substitui] || {}); Object.entries(d).forEach(([k, v]) => { if (!(typeof v === 'string' && v === '')) m[k] = v; }); sub[d.substitui] = m; if (d.ficheiro) extra[d.ficheiro] = m; return; }
+      if (d.ficheiro) extra[d.ficheiro] = d;
+    });
+    const aplicar = (d, o) => ['titulo', 'categoria', 'estado', 'nota', 'actualizadoPor', 'actualizadoEm'].forEach(k => { if (typeof o[k] === 'string' && o[k]) d[k] = o[k]; });
+    const conhecidos = new Set(); const out = [];
+    cat.forEach(d0 => {
+      const f = String(d0.ficheiro || ''); if (f && apagados.has(f.toLowerCase())) { conhecidos.add(f.toLowerCase()); return; }
+      const d = Object.assign({}, d0); conhecidos.add(f.toLowerCase()); const chave = f || 'ref:' + d.titulo;
+      d.original = chave; d.existe = presente(f);
+      const o = sub[chave]; if (o) { aplicar(d, o); if (o.ficheiro) { conhecidos.add(String(o.ficheiro).toLowerCase()); d.ficheiro = o.ficheiro; d.existe = presente(o.ficheiro); d.substituido = true; } }
+      out.push(d);
+    });
+    Object.keys(ent).filter(k => k.startsWith('biblioteca/') && !ent[k].apagado).map(k => k.slice(11)).forEach(rel => {
+      const nome = rel.split('/').pop();
+      if (conhecidos.has(rel.toLowerCase()) || /\.json$/i.test(rel) || apagados.has(rel.toLowerCase()) || /^(\.|~\$)|\.tmp$/i.test(nome) || nome === 'Thumbs.db' || nome === 'desktop.ini') return;
+      const o = sub[rel]; if (o && o.ficheiro && o.ficheiro !== rel) return;
+      const c = Object.assign({}, extra[rel] || { titulo: nome.replace(/\.[^.]+$/, ''), categoria: 'Outros documentos', estado: 'Sem classificação', nota: '' });
+      c.ficheiro = rel; if (o) aplicar(c, o); c.existe = true; c.adicionado = true; c.original = rel; out.push(c);
+    });
+    return out;
+  };
+  // 2.14 – C2: texto reconhecido (OCR) guardado junto do anexo
+  const textoAnexoWeb = async (id, corpo) => {
+    if (!podeEscrever('anexos')) return ERR(403, 'O seu perfil não permite alterar anexos.');
+    const a = (S.cols.anexos || {})[id]; if (!a || !docVisivel('anexos', a)) return ERR(404, 'Anexo não encontrado.');
+    const t = agora(); S.cols.anexos[id] = Object.assign({}, a, { textoOCR: String(corpo.texto || '').trim().slice(0, 30000), tipoDetectado: String(corpo.tipo || '').slice(0, 80), ocrEm: t, actualizadoEm: t });
+    await persistir('anexos'); alterou(); return R200({ ok: true, ocrEm: t });
+  };
+  // 2.14 – B8: reciclagem comum (envia a deste navegador; recebe a dos outros aparelhos)
+        try {
+          const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+          const meus = ((await lerCifrado('reciclagem').catch(() => null)) || []).filter(x => String(x.data) >= lim && x.colecao !== 'utilizadores');
+          if (meus.length) {
+            const k = 'reciclagem/' + disp + '.jsonl', b = enc.encode(meus.map(x => goJSON(x)).join('\n') + '\n'), sh = await sha256hex(b);
+            if (!man.entradas[k] || man.entradas[k].sha !== sh) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: sh, obj, partes, tam: b.length, mod: agora(), disp }; mudou = true; }
+          }
+          const rem = (await lerCifrado('recic-remota').catch(() => null)) || {}; let mudouRem = false;
+          for (const [k, e] of Object.entries(man.entradas)) {
+            if (!k.startsWith('reciclagem/') || e.apagado || k === 'reciclagem/' + disp + '.jsonl' || (rem[k] && rem[k].sha === e.sha)) continue;
+            const txt = dec.decode(await obterObjecto(e.obj, e.partes)); rem[k] = { sha: e.sha, linhas: txt.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (x) { return null; } }).filter(Boolean) }; mudouRem = true;
+          }
+          if (mudouRem) await guardarCifrado('recic-remota', rem);
+        } catch (e) { /* a reciclagem não impede a sincronização */ }
         // 2.13 – anexos enviados nesta versão Web: o ficheiro já está na nuvem; falta só a entrada no manifesto
         const pendF = (await lerCifrado('pend-fich').catch(() => null)) || [];
         pendF.forEach(pf => { const e = man.entradas[pf.k]; if (!e || e.sha !== pf.sha) { man.entradas[pf.k] = { sha: pf.sha, obj: pf.obj, partes: pf.partes, tam: pf.tam, mod: pf.mod, disp }; mudou = true; } });
@@ -323,6 +372,7 @@
       if (S.sess.perfil === 'Consulta' && !Object.values(S.cols.funcionarios || {}).some(f => f.foto === rel)) return [403, 'O perfil Consulta não pode abrir documentos anexados.'];
       const a = Object.values(S.cols.anexos || {}).find(x => x.ficheiro === rel);
       if (a && !docVisivel('anexos', a)) return [403, 'Documento reservado (sem o acesso necessário).'];
+      if (!a && !Object.values(S.cols.funcionarios || {}).some(f => f.foto === rel)) return [404, 'Documento sem registo.']; // 2.14 – A10
     }
     return null;
   };
@@ -383,7 +433,7 @@
     const v = el.getAttribute(atr); if (!v || v.startsWith('blob:') || v.startsWith('data:')) return;
     const c = casarFich(v); if (!c) return;
     el.setAttribute(atr, 'data:image/gif;base64,R0lGODlhAQABAAAAACw='); el.dataset.sgrhFonte = v;
-    urlDoFicheiro(c.tipo, c.rel).then(b => { if (el.dataset.sgrhFonte === v) el.setAttribute(atr, b); }).catch(() => { if (el.tagName === 'IMG') el.style.visibility = 'hidden'; });
+    urlDoFicheiro(c.tipo, c.rel).then(b => { if (el.dataset.sgrhFonte === v) el.setAttribute(atr, b); }).catch(() => { if (el.tagName === 'IMG') { el.style.visibility = 'hidden'; el.dispatchEvent(new Event('error')); } }); // 2.14 – a página pode mostrar uma indicação
   };
   const varrer = raiz => { if (!raiz || raiz.nodeType !== 1) return; if (/^(IMG|IFRAME|EMBED|SOURCE|OBJECT)$/.test(raiz.tagName)) trocarFonte(raiz); raiz.querySelectorAll && raiz.querySelectorAll('img[src],iframe[src],embed[src],source[src],object[data]').forEach(trocarFonte); };
   new MutationObserver(ms => ms.forEach(m => { if (m.type === 'attributes') varrer(m.target); else m.addedNodes.forEach(varrer); })).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data'] });
@@ -536,12 +586,15 @@
   /* ---------------- 2.13: pedidos de acesso também na versão Web (o mesmo objecto cifrado da nuvem) ---------------- */
   const chavePedidos = async () => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(S.lig.s + '|pedidos-acesso|v1')));
   const codigoInstituicao = async () => { const h = await hmacHex(S.lig.s, 'codigo-instituicao|v1'); return String(parseInt(h.slice(0, 8), 16) % 1000000).padStart(6, '0'); };
-  const lerPedidos = async () => { const o = await pedidoNuvem({ accao: 'obter', nome: 'pedidos-acesso.bin' }); if (!o.conteudo) return []; return JSON.parse(dec.decode(await decifrar(await chavePedidos(), deB64(o.conteudo)))) || []; };
+  // 2.14 – controlo de versão: guarda-se o resumo do que se leu; ao gravar, o script recusa se outro aparelho gravou entretanto
+  const lerPedidos = async () => { const o = await pedidoNuvem({ accao: 'obter', nome: 'pedidos-acesso.bin' }); if (!o.conteudo) { S._shaPed = ''; return []; } const b = deB64(o.conteudo); S._shaPed = await sha256hex(b); return JSON.parse(dec.decode(await decifrar(await chavePedidos(), b))) || []; };
   const gravarPedidos = async l => {
     const lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
     let k = l.filter(p => p.estado === 'pendente' || String(p.criado) >= lim); if (k.length > 200) k = k.slice(-200);
     const c = await cifrar(await chavePedidos(), enc.encode(JSON.stringify(k)));
-    await pedidoNuvem({ accao: 'guardar', nome: 'pedidos-acesso.bin', sha: await sha256hex(c), conteudo: b64(c) });
+    const r = await pedidoNuvem({ accao: 'guardar', nome: 'pedidos-acesso.bin', sha: await sha256hex(c), conteudo: b64(c), shaBase: S._shaPed == null ? undefined : S._shaPed });
+    if (r && r.conflito) { const e = new Error('conflito'); e.conflito = true; throw e; }
+    S._shaPed = await sha256hex(c);
   };
   const rotasAcesso = async (cam, met, corpo) => {
     if (cam === '/api/acesso/pedidos') {
@@ -572,7 +625,14 @@
         p.estado = 'aprovado'; auditar('criar', 'utilizadores', id, 'Aprovou o pedido de acesso de ' + p.nome + ' (' + perfil + ')');
       } else { p.estado = 'recusado'; auditar('recusar acesso', 'sistema', '', 'Recusou o pedido de acesso de ' + p.nome); }
       p.resposta = resp; p.hash = ''; p.salt = '';
-      await gravarPedidos(l);
+      try { await gravarPedidos(l); } catch (e) {
+        if (!e.conflito) throw e;
+        for (let t = 0; t < 4; t++) { // outro aparelho gravou ao mesmo tempo: reaplicar a decisão sobre a lista nova
+          await new Promise(ok => setTimeout(ok, 300 * (t + 1)));
+          const l2 = await lerPedidos(); l2.forEach(x => { if (x.id === p.id) Object.assign(x, { estado: p.estado, resposta: p.resposta, hash: '', salt: '' }); });
+          try { await gravarPedidos(l2); break; } catch (e2) { if (!e2.conflito || t === 3) throw e2; }
+        }
+      }
       if (q.aprovar) sincronizar('conta aprovada').catch(() => { });
       const corpoEmail = q.aprovar ? `Caro(a) ${p.nome},\n\nO seu pedido de acesso ao SGRH-Marávia foi aprovado com o perfil «${perfil}».\n\nAbra o SGRH-Marávia no computador onde fez o pedido e clique em «Já fiz um pedido – ver a resposta»; depois entre com o utilizador «${p.utilizador}» e a palavra-passe que escolheu.\n\nRepartição de Recursos Humanos` : `Caro(a) ${p.nome},\n\nO seu pedido de acesso ao SGRH-Marávia não foi aprovado.${resp.motivo ? '\n\nMotivo: ' + resp.motivo : ''}\n\nRepartição de Recursos Humanos`;
       const ass = q.aprovar ? '[SGRH-Marávia] O seu acesso foi aprovado' : '[SGRH-Marávia] Pedido de acesso não aprovado';
@@ -631,12 +691,12 @@
       return R200({ naoLidas: n, ultima: ult });
     }
     if (cam === '/api/mensagens' && met === 'GET') {
-      const l = Object.values(S.cols.mensagens || {}).filter(destinatarioMsg).sort((a, b) => String(a.quando) < String(b.quando) ? -1 : 1);
+      const l = Object.values(S.cols.mensagens || {}).filter(d => destinatarioMsg(d) && !d.rastoRemovido).sort((a, b) => String(a.quando) < String(b.quando) ? -1 : 1);
       let naoLidas = 0; const hoje = agora().slice(0, 10); const out = [];
       for (const d of l) {
         const m = { id: d.id, de: d.de, deNome: d.deNome, para: d.para, todos: d.todos, orientacao: d.orientacao, quando: d.quando, resposta: d.resposta, editadaEm: d.editadaEm };
         if (d.apagada) { Object.assign(m, { apagada: true, lida: true, texto: '' }); out.push(m); continue; }
-        if (Array.isArray(d.anexos) && d.anexos.length) m.anexos = d.anexos.map(a => ({ nome: a.nome, tipo: a.tipo, tam: a.tam, expira: a.expira, expirado: a.expirado === true || String(a.expira) < hoje, soPrograma: true }));
+        if (Array.isArray(d.anexos) && d.anexos.length) m.anexos = d.anexos.map(a => ({ nome: a.nome, tipo: a.tipo, tam: a.tam, expira: a.expira, expirado: a.expirado === true || String(a.expira) < hoje, naNuvem: !!a.obj }));
         m.lida = !!(d.lidas || {})[S.sess.login]; if (d.de === S.sess.login) m.lidaPor = d.lidas; if (!m.lida) naoLidas++;
         try { const c = JSON.parse(dec.decode(await decifrar(await chaveDaMsg(d), deB64(d.cif)))); m.texto = c.texto; m.assunto = c.assunto; } catch (e) { m.fechada = true; }
         out.push(m);
@@ -674,6 +734,14 @@
       let n = 0; (corpo.ids || []).forEach(id => { const d0 = (S.cols.mensagens || {})[id]; if (!d0 || !destinatarioMsg(d0) || (d0.lidas || {})[S.sess.login]) return; const d = structuredClone(d0); d.lidas = Object.assign({}, d.lidas, { [S.sess.login]: agora() }); d.actualizadoEm = agora(); S.cols.mensagens[id] = d; n++; });
       if (n) { await persistir('mensagens'); alterou(); }
       return R200({ ok: true, n });
+    }
+    const mr = cam.match(/^\/api\/mensagens\/([^/]+)\/rasto$/); // 2.14 – G4: remover o rasto de uma mensagem apagada
+    if (mr && met === 'POST') {
+      const d0 = (S.cols.mensagens || {})[mr[1]];
+      if (!d0 || d0.de !== S.sess.login) return ERR(403, 'Só pode remover o rasto das suas mensagens.');
+      if (!d0.apagada) return ERR(409, 'Apague primeiro a mensagem para todos.');
+      const t = agora(); S.cols.mensagens[d0.id] = Object.assign(structuredClone(d0), { rastoRemovido: true, rastoRemovidoEm: t, actualizadoEm: t });
+      await persistir('mensagens'); alterou(); auditar('remover rasto de mensagem', 'mensagens', d0.id, 'Rasto da mensagem apagada removido pelo autor'); return R200({ ok: true });
     }
     const me = cam.match(/^\/api\/mensagens\/([^/]+)\/(editar|apagar)$/);
     if (me && met === 'POST') {
@@ -728,7 +796,7 @@
     c.integracao = o; return c;
   };
   const resumoDoc = (col, d) => d.nome || d.titulo || d.tipo || d.utilizador || d.id;
-  const diff = (old, nw) => { const out = []; new Set([...Object.keys(old || {}), ...Object.keys(nw || {})]).forEach(k => { if (['actualizadoEm', 'actualizadoPor', 'criadoEm', 'criadoPor', 'hash', 'salt'].includes(k)) return; const a = old[k], b = nw[k]; if (goJSON(a == null ? null : a) !== goJSON(b == null ? null : b)) out.push({ campo: k, antes: a == null ? '' : a, depois: b == null ? '' : b }); }); return out; };
+  const diff = (old, nw) => { const out = []; new Set([...Object.keys(old || {}), ...Object.keys(nw || {})]).forEach(k => { if (['revGravacao', 'actualizadoEm', 'actualizadoPor', 'criadoEm', 'criadoPor', 'hash', 'salt'].includes(k)) return; const a = old[k], b = nw[k]; if (goJSON(a == null ? null : a) !== goJSON(b == null ? null : b)) out.push({ campo: k, antes: a == null ? '' : a, depois: b == null ? '' : b }); }); return out; };
   const auditar = (accao, col, id, resumo, alt) => {
     const rec = { data: agora(), utilizador: S.sess ? S.sess.login : '', accao, colecao: col, id, resumo, computador: (() => { try { return descreverNavegador().nome + ' (versão Web)'; } catch (e) { return 'Navegador (versão Web)'; } })() };
     if (alt && alt.length) rec.alteracoes = alt;
@@ -743,7 +811,13 @@
     }
   };
   let temporizadorSync = null;
-  const alterou = () => { clearTimeout(temporizadorSync); temporizadorSync = setTimeout(() => { temporizadorSync = null; sincronizar('alterações').catch(() => { }); }, 8000); };
+  // 2.14 – B1: cada alteração segue 3 s depois (ou 20 s no máximo, se continuarem a chegar)
+  let primeiraPendente = 0;
+  const alterou = () => {
+    clearTimeout(temporizadorSync); if (!primeiraPendente) primeiraPendente = Date.now();
+    const espera = Math.max(0, Math.min(3000, 20000 - (Date.now() - primeiraPendente)));
+    temporizadorSync = setTimeout(() => { temporizadorSync = null; primeiraPendente = 0; if (!navigator.onLine) { S.semInternet = true; return; } sincronizar('alterações').then(() => { S.semInternet = false; }).catch(e => { if (/Internet|rede|fetch/i.test(e.message)) S.semInternet = true; }); }, espera);
+  };
 
   /* ---------------- rotas ---------------- */
   const R200 = o => [200, o];
@@ -795,6 +869,14 @@
     auditar('anexar', 'anexos', d.id, nomeOrig + ' → ' + fid); alterou();
     return R200(d);
   };
+  // 2.14 – B8: reciclagem comum (este navegador + o que os outros aparelhos enviaram), sem os que já voltaram a existir
+  const reciclagemComum = async () => {
+    const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const proprios = (await lerCifrado('reciclagem').catch(() => null)) || [];
+    const remotos = (await lerCifrado('recic-remota').catch(() => null)) || {};
+    const todos = proprios.concat(...Object.values(remotos).map(x => x.linhas || [])), vistos = new Set();
+    return todos.filter(x => { if (!x || !x.registo || String(x.data) < lim) return false; const k = x.colecao + '|' + x.registo.id + '|' + x.data; if (vistos.has(k)) return false; vistos.add(k); return !(S.cols[x.colecao] || {})[x.registo.id]; }).sort((a, b) => String(a.data) < String(b.data) ? -1 : 1);
+  };
   const SO_EXE = 'Esta função ainda só existe no programa do computador (versão Web – primeira etapa).';
   const rotas = async (met, cam, q, corpo) => {
     await pronto();
@@ -808,7 +890,7 @@
     }
     if (cam === '/api/novo/estado') return R200({ embutida: true, web: true });
     if (cam === '/api/entrar' || cam === '/api/novo/entrar') return entrar(corpo.utilizador, corpo.senha);
-    if (cam === '/api/pulso' || cam === '/api/beat') return R200({ ok: true });
+    if (cam === '/api/pulso' || cam === '/api/beat' || cam === '/api/sync/actividade') return R200({ ok: true });
     if (cam === '/api/acesso/info') return R200({ web: true });
     if (cam === '/api/sair' || cam === '/api/encerrar') { if (S.sess) auditar('sair', 'sessao', '', 'Saída do sistema (versão Web)'); S.sess = null; S.msgPriv = null; S._msgKey = null; sessionStorage.removeItem('sgrh-web-sessao'); idbDel('chave-sessao').catch(() => { }); if (S.aud.length) sincronizar('saída').catch(() => { }); return R200({ ok: true }); }
     if (!S.sess) return ERR(401, 'Sessão expirada. Entre novamente.');
@@ -854,9 +936,9 @@
       alterou();
       return R200(Array.isArray(corpo) ? saved : saved[0]);
     }
-    if (cam === '/api/reciclagem') { const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior'; const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; return R200(lx.filter(x => g || x.utilizador === S.sess.login).reverse().map(x => ({ data: x.data, utilizador: x.utilizador, colecao: x.colecao, id: x.registo.id, resumo: resumoDoc(x.colecao, x.registo) }))); }
+    if (cam === '/api/reciclagem') { const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior'; const lx = await reciclagemComum(); return R200(lx.filter(x => (g || x.utilizador === S.sess.login) && x.colecao !== 'utilizadores' && docVisivel(x.colecao, x.registo)).reverse().map(x => ({ data: x.data, utilizador: x.utilizador, colecao: x.colecao, id: x.registo.id, resumo: resumoDoc(x.colecao, x.registo) }))); }
     if (cam === '/api/reciclagem/repor' && met === 'POST') {
-      const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; const e = lx.find(x => x.colecao === corpo.colecao && x.registo.id === corpo.id && (!corpo.data || x.data === corpo.data));
+      const lx = await reciclagemComum(); const e = lx.find(x => x.colecao === corpo.colecao && x.registo.id === corpo.id && (!corpo.data || x.data === corpo.data));
       if (!e) return ERR(404, 'Registo não encontrado na reciclagem deste navegador.'); if (!podeEscrever(e.colecao)) return ERR(403, 'Não pode repor este registo.');
       if ((S.cols[e.colecao] || {})[e.registo.id]) return ERR(409, 'Já existe um registo com este identificador.');
       const d = Object.assign({}, e.registo, { actualizadoEm: agora(), actualizadoPor: S.sess.login }); S.cols[e.colecao][d.id] = d; await persistir(e.colecao); auditar('repor', e.colecao, d.id, 'Reposto da reciclagem: ' + resumoDoc(e.colecao, d)); alterou();
@@ -888,7 +970,7 @@
     if (cam === '/api/eu/preferencias' || cam === '/api/eu') {
       const u0 = S.cols.utilizadores[S.sess.uid]; if (!u0) return ERR(400, 'Utilizador inexistente.');
       const u = structuredClone(u0); S.cols.utilizadores[S.sess.uid] = u;
-      if (cam === '/api/eu/preferencias') { const perm = ['visita', 'tema', 'letra', 'densidade', 'animacoes', 'inicio', 'som', 'destaque', 'formatoData', 'formacao', 'formacaoRH', 'novidadesVistas', 'notifLidas', 'somTipo', 'somVolume']; u.prefs = Object.assign({}, u.prefs || {}); Object.entries(corpo || {}).forEach(([k, v]) => { if (perm.includes(k)) u.prefs[k] = v; }); }
+      if (cam === '/api/eu/preferencias') { const perm = ['fundoChat', 'visita', 'tema', 'letra', 'densidade', 'animacoes', 'inicio', 'som', 'destaque', 'formatoData', 'formacao', 'formacaoRH', 'novidadesVistas', 'notifLidas', 'somTipo', 'somVolume']; u.prefs = Object.assign({}, u.prefs || {}); Object.entries(corpo || {}).forEach(([k, v]) => { if (perm.includes(k)) u.prefs[k] = v; }); }
       else ['nome', 'email', 'telefone', 'cargo', 'tema'].forEach(k => { if (corpo && corpo[k] !== undefined) u[k] = corpo[k]; });
       u.actualizadoEm = agora(); await persistir('utilizadores'); alterou();
       return R200(cam === '/api/eu' ? publicUser(u) : { ok: true, prefs: u.prefs || {} });
@@ -900,7 +982,7 @@
       S.sess.bloqueada = false; await guardarSessao(); return R200({ ok: true });
     }
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
-    if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: 'automático', documentosAdiados: true, bytes: 0, pedido: false });
+    if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false });
     if (cam === '/api/sync/agora') { clearTimeout(temporizadorSync); temporizadorSync = null; try { return R200(await sincronizar('manual')); } catch (e) { return ERR(502, e.message); } }
     if (cam === '/api/sync/dispositivos') return R200(await listarAparelhos());
     if (cam === '/api/sync/conflitos') return R200(S.sess.perfil === 'Administrador' ? S.conflitos.slice().reverse() : []);
@@ -930,6 +1012,18 @@
       if (met === 'DELETE') { await guardarCifrado('hist:' + S.sess.uid, []); enviarHistNuvem([]).catch(() => { }); return R200({ ok: true }); }
       return R200(await historicoAssistente());
     }
+    if (cam === '/api/folhas/resumo' && met === 'GET') { // 2.14 – E1: totais por mês e orgânico, sem nomes
+      if (!podeEscrever('funcionarios')) return ERR(403, 'Área reservada à equipa de Recursos Humanos.');
+      const m = {}; Object.values(S.cols.remuneracoes || {}).forEach(d => { if (!d.mes) return; const k = d.mes + '|' + (d.organico || ''); const t = m[k] = m[k] || { mes: d.mes, organico: d.organico || '', unidade: d.unidadeFolha || '', n: 0, bruto: 0, descontos: 0, bancarios: 0, liquido: 0 }; t.n++; t.bruto += +d.totalAbonos || 0; t.descontos += +d.totalDescontos || 0; t.bancarios += +d.descontosBancarios || 0; t.liquido += +d.liquido || 0; });
+      return R200(Object.values(m).sort((a, b) => b.mes.localeCompare(a.mes) || a.organico.localeCompare(b.organico)));
+    }
+    { const mt = cam.match(/^\/api\/anexos\/([A-Za-z0-9_-]+)\/texto$/); if (mt && met === 'POST') return textoAnexoWeb(mt[1], corpo || {}); }
+    if (cam === '/api/assistente' && corpo && corpo.semHistorico) {
+      // 2.14 – leitura de fichas: recorte sem nomes, sem histórico, resposta em JSON
+      const pergunta = String(corpo.pergunta || '').trim(); if (!pergunta || !corpo.imagem) return ERR(400, 'Falta o recorte da ficha.');
+      try { const o = await pedidoNuvem({ accao: 'assistente', nome: 'assistente', sha: await sha256hex(enc.encode(pergunta + '\n' + (corpo.pagina || ''))), pergunta, pagina: corpo.pagina || '', leitura: true, historico: [], primeira: false, tratamento: '', perfil: S.sess.perfil, mapa: '', imagem: corpo.imagem, mime: corpo.mime || 'image/jpeg', hora: agora().slice(11, 16) }); return R200({ resposta: String(o.resposta || ''), modelo: o.modelo, quando: agora() }); }
+      catch (e) { return ERR(502, e.message); }
+    }
     if (cam === '/api/assistente') {
       const p = String(corpo.pergunta || '').trim() || 'Explique o que se vê nesta imagem do SGRH-Marávia e o que devo fazer.';
       const hist = await historicoAssistente();
@@ -943,7 +1037,7 @@
         hist.push({ quando: agora(), papel: 'eu', texto: p, imagem: !!corpo.imagem }, { quando: agora(), papel: 'assistente', texto: resp });
         await guardarCifrado('hist:' + S.sess.uid, hist.slice(-300));
         enviarHistNuvem(hist.slice(-300)).catch(() => { });
-        return R200({ resposta: resp, modelo: o.modelo });
+        return R200({ resposta: resp, modelo: o.modelo, quando: agora() });
       } catch (e) { return ERR(502, e.message); }
     }
     if (cam === '/api/actualizacao' || cam === '/api/actualizacao/progresso') return R200({ versaoActual: W.versao, disponivel: false, web: true, nota: 'A versão Web actualiza-se sozinha quando o site é publicado de novo.' });
@@ -951,8 +1045,10 @@
       let l = []; try { const r = await fetchOriginal('biblioteca.json'); l = await r.json(); } catch (e) { }
       if (!S.man) try { S.man = (await obterManifesto())[0]; } catch (e) { }
       const ent = S.man ? S.man.entradas : {};
-      (Array.isArray(l) ? l : []).forEach(d => { if (d.ficheiro) { const e = ent['biblioteca/' + d.ficheiro]; d.existe = !!(e && !e.apagado); } });
-      return R200(l);
+      // 2.14 – H2: o mesmo catálogo do programa – substituições, documentos acrescentados e apagados (biblioteca-extra.json)
+      let extra = []; const ex = ent['biblioteca-extra.json'];
+      if (ex && !ex.apagado) try { extra = JSON.parse(dec.decode(await obterObjecto(ex.obj, ex.partes))); } catch (e) { extra = []; }
+      return R200(catalogoBibWeb(Array.isArray(l) ? l : [], Array.isArray(extra) ? extra : [], ent));
     }
     if (cam === '/api/mapas' && met === 'GET') {
       const out = {}; for (const n of ['distrito', 'postos', 'contexto', 'localidades']) { try { const r = await fetchOriginal('mapas/' + n + '.geojson'); if (r.ok) out[n] = await r.json(); } catch (e) { } }
@@ -994,8 +1090,44 @@
   /* aplicação instalável */
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   /* sincronização periódica e ao fechar */
-  // 2.13 – intervalo da configuração (5 a 60 minutos; 15 por omissão); verifica a cada minuto
-  let ultimaPeriodica = Date.now();
-  setInterval(() => { const min = Math.min(60, Math.max(5, +((S.cfg || {}).minutosSync) || 15)); if (S.sess && !S.sess.bloqueada && navigator.onLine && Date.now() - ultimaPeriodica >= min * 60000) { ultimaPeriodica = Date.now(); sincronizar('periódica').catch(() => { }); } }, 60 * 1000);
+  /* 2.14 – B2–B5: procura de novidades com uma pergunta mínima ao script («qual é a revisão?»).
+     15 s com a página visível e em uso; 60 s sem uso há 5 min; parada com a página escondida (retoma ao voltar);
+     abranda quando as quotas do Google passam dos 70 %. Sem Internet espera e retoma sozinha. */
+  let ultimaPeriodica = Date.now(), ultimaConsulta = 0, ultimaActividade = Date.now(), ultimosAvisos = 0;
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { ultimaActividade = Date.now(); }, { passive: true, capture: true }));
+  const LIM = { pedidos: 60000, propriedades: 50000, urlfetch: 20000 };
+  const fraccao = () => Math.max(0, ...Object.keys(LIM).map(k => (+((S.quota || {})[k]) || 0) / LIM[k]));
+  const intervaloWeb = () => { let d = Date.now() - ultimaActividade > 5 * 60000 ? 60000 : 15000; const f = fraccao(); if (f >= 0.9) d = 600000; else if (f >= 0.7) d *= 4; return d; };
+  const consultar = async () => {
+    if (!S.sess || S.sess.bloqueada || syncEmCurso || document.hidden) return;
+    if (!navigator.onLine) { S.semInternet = true; return; }
+    if (S.scriptAntigo) { // script por actualizar: como na 2.13 (intervalo)
+      const min = Math.min(60, Math.max(5, +((S.cfg || {}).minutosSync) || 15));
+      if (Date.now() - ultimaPeriodica >= min * 60000) { ultimaPeriodica = Date.now(); sincronizar('periódica').catch(() => { }); }
+      return;
+    }
+    if (Date.now() - ultimaConsulta < intervaloWeb()) return;
+    ultimaConsulta = Date.now();
+    try {
+      const o = await pedidoNuvem({ accao: 'revisao' });
+      S.semInternet = false; if (o.quota) S.quota = o.quota;
+      if (typeof o.revisao === 'number' && o.revisao !== S.est.revisao) { ultimaPeriodica = Date.now(); await sincronizar('novidades de outro aparelho'); }
+      else if (Date.now() - ultimaPeriodica > 30 * 60000) { ultimaPeriodica = Date.now(); await sincronizar('verificação'); }
+      if (Date.now() - ultimosAvisos > 20 * 60000) { ultimosAvisos = Date.now(); verificarSegredoNovo().catch(() => { }); }
+    } catch (e) {
+      if (/acção desconhecida/.test(e.message)) S.scriptAntigo = true;
+      else if (/fetch|rede|Internet|Failed/i.test(e.message)) S.semInternet = true;
+    }
+  };
+  setInterval(consultar, 2000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { ultimaActividade = Date.now(); ultimaConsulta = 0; consultar(); } });
+  window.addEventListener('online', () => { S.semInternet = false; if (S.sess) sincronizar('Internet de volta').catch(() => { }); });
+  window.addEventListener('offline', () => { S.semInternet = true; });
+  // 2.14 – D3: segredo novo da instituição (aviso cifrado com a chave dos dados)
+  const verificarSegredoNovo = async () => {
+    const o = await pedidoNuvem({ accao: 'obter', nome: 'segredo.bin' }); if (!o.conteudo) return;
+    const a = JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo))));
+    if (a && a.segredo && a.segredo.length >= 24 && a.segredo !== S.lig.s) { S.lig.s = a.segredo; await guardarSessao(); auditar('rodar segredo', 'sistema', '', 'Esta versão Web passou a usar o segredo novo da instituição'); }
+  };
   window.SGRH_WEB_INTERNO = { S, sincronizar, goJSON, serializar };
 })();

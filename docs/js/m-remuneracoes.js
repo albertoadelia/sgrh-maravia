@@ -6,50 +6,7 @@
 'use strict';
 
 /* ---------------- leitura do recibo (pdf.js com posições: abonos à esquerda, descontos à direita) ---------------- */
-R.lerReciboFAE = async function (ficheiro) {
-  await R.carregarPdfJs();
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await ficheiro.arrayBuffer()) }).promise;
-  const recibos = [];
-  for (let p = 1; p <= pdf.numPages; p++) {
-    const pg = await pdf.getPage(p); const tc = await pg.getTextContent();
-    const its = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str.trim(), x: i.transform[4], y: Math.round(i.transform[5]) }));
-    const texto = its.map(i => i.s).join(' ');
-    if (!/Recibo\s+De\s+Pagamento\s+de\s+Sal[áa]rio/i.test(texto)) continue;
-    // linhas por y (tolerância de 2 pt)
-    const linhas = []; its.sort((a, b) => b.y - a.y || a.x - b.x).forEach(i => { const l = linhas.find(l => Math.abs(l.y - i.y) <= 2); if (l) l.its.push(i); else linhas.push({ y: i.y, its: [i] }); });
-    linhas.forEach(l => l.its.sort((a, b) => a.x - b.x));
-    const hdrDesc = its.find(i => /^Descontos$/i.test(i.s)); const xDesc = hdrDesc ? hdrDesc.x - 4 : 300;
-    const r = { abonos: [], descontos: [] };
-    const depois = (re) => { const i = its.findIndex(x => re.test(x.s)); if (i < 0) return ''; const m = re.exec(its[i].s); const resto = its[i].s.replace(re, '').trim(); return resto || (its[i + 1] ? its[i + 1].s : ''); };
-    r.nuit = (/NUIT\s*:?\s*(\d{9})/.exec(texto) || [])[1] || '';
-    r.nome = (/Nome:\s*([A-ZÀ-Ü][A-ZÀ-Ü' .-]+?)(?=\s+NIB|\s+Org|\s*$)/.exec(texto) || [])[1] || depois(/^Nome:/);
-    r.nib = (/NIB:?\s*(\d{15,25})/.exec(texto) || [])[1] || '';
-    const org = /Org[âa]nico:\s*(\d{2}[A-Z]\d{6})\s*-\s*(.+?)(?=\s+Detalhes|\s{2,}|$)/.exec(texto); r.organico = org ? org[1] : ''; r.unidadeFolha = org ? org[2].trim() : '';
-    const am = /(\d{4})\/(\d{1,2})(?!\d)/.exec(texto.slice(texto.search(/Ano\/M[êe]s/i)) || ''); r.mes = am ? am[1] + '-' + am[2].padStart(2, '0') : '';
-    const dp = /(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2})/.exec(texto); r.dataPagamento = dp ? `${dp[3]}-${dp[2]}-${dp[1]}` : '';
-    r.ordem = (/([0-9]{4}[A-Z0-9]{6,}OP[0-9]+)/.exec(texto) || [])[1] || '';
-    linhas.forEach(l => {
-      const esq = l.its.filter(i => i.x < xDesc).map(i => i.s).join(' '), dir = l.its.filter(i => i.x >= xDesc).map(i => i.s).join(' ');
-      [[esq, 'abonos'], [dir, 'descontos']].forEach(([t, k]) => { const m = /^(\d{3})\s*-\s*(.+?)\s+(-?[\d.]+,\d\d)$/.exec(t.trim()); if (m) r[k].push({ codigo: m[1], descricao: m[2].trim(), valor: R.numPt(m[3]) }); });
-    });
-    const tot = (re) => { const m = re.exec(texto); return m ? R.numPt(m[1]) : null; };
-    r.totalAbonos = tot(/Total Abonos:?\s*([\d.]+,\d\d)/); r.totalDescontos = tot(/Total Descontos:?\s*([\d.]+,\d\d)/); r.liquido = tot(/Sal[áa]rio L[íi]quido:?\s*(-?[\d.]+,\d\d)/);
-    if (r.totalAbonos == null) r.totalAbonos = Math.round(100 * r.abonos.reduce((s, a) => s + a.valor, 0)) / 100;
-    if (r.totalDescontos == null) r.totalDescontos = Math.round(100 * r.descontos.reduce((s, a) => s + a.valor, 0)) / 100;
-    if (r.liquido == null) r.liquido = Math.round(100 * (r.totalAbonos - r.totalDescontos)) / 100;
-    r.descontosBancarios = Math.round(100 * r.descontos.filter(d => R.BANCOS_FOLHA.includes(d.codigo)).reduce((s, d) => s + d.valor, 0)) / 100;
-    r.vencimentoBase = (r.abonos.find(a => ['801', '101'].includes(a.codigo)) || {}).valor || null;
-    const somaA = Math.round(100 * r.abonos.reduce((s, a) => s + a.valor, 0)) / 100, somaD = Math.round(100 * r.descontos.reduce((s, a) => s + a.valor, 0)) / 100;
-    r.conferido = Math.abs(somaA - r.totalAbonos) < 0.02 && Math.abs(somaD - r.totalDescontos) < 0.02;
-    r.ficheiro = ficheiro.name;
-    if (!r.mes) throw new Error(ficheiro.name + ': não foi possível ler o ano e o mês da folha.');
-    recibos.push(r);
-  }
-  if (!recibos.length) throw new Error(ficheiro.name + ': não parece um recibo de pagamento de salário do Portal FAE.');
-  return recibos;
-};
-
-/* ---------------- valores por extenso (meticais) ---------------- */
+/* 2.14 – D2: os recibos já não se lêem de PDF; o sistema EMITE-os a partir das folhas de salários (v214-emissao.js). */
 R.porExtenso = function (n) {
   const U = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'catorze', 'quinze', 'dezasseis', 'dezassete', 'dezoito', 'dezanove'];
   const D = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
@@ -71,9 +28,9 @@ R.rota('/remuneracoes', function (el) {
   const recs = (R.dados.remuneracoes || []).slice().sort((a, b) => String(b.mes).localeCompare(String(a.mes)));
   const porF = {}; recs.forEach(r => (porF[r.funcionarioId] = porF[r.funcionarioId] || []).push(r));
   const nome = id => (R.porId('funcionarios', id) || {}).nome || '(ficha não encontrada)';
-  el.innerHTML = R.cabPagina('Remunerações', 'Recibos de pagamento de salário do Portal FAE: abonos, descontos, líquido e evolução salarial de cada funcionário. O recibo serve de folha de salário individual.', '') +
-    `<div class="grelha g3"><div class="cartao"><h3>${R.ic('upload')} Carregar Recibos</h3><input type="file" id="rm-f" accept=".pdf,.zip" multiple><button class="btn prim" id="rm-ler" style="margin-top:10px">Ler os Recibos</button><p class="mudo">Um ou vários PDF (ou um .zip) de qualquer mês. Cada recibo é associado à ficha pelo NUIT ou pelo nome.</p></div>
-     <div class="kpi"><span class="rot">Recibos registados</span><span class="val">${recs.length}</span><span class="sub">${Object.keys(porF).length} funcionários · ${R.uniq(recs.map(r => r.mes)).length} meses</span></div>
+  el.innerHTML = R.cabPagina('Remunerações', 'Valores mensais de cada funcionário guardados a partir das folhas de salários (e-CAF): abonos, descontos, líquido e evolução salarial. Daqui emitem-se os recibos e as declarações, com código QR de verificação.', '') +
+    `<div class="grelha g3"><div class="cartao"><h3>${R.ic('file-text')} Emitir Recibos</h3>${(() => { const ms = R.uniq(recs.map(r => r.mes)).sort().reverse(); const orgs = R.uniq(recs.map(r => r.organico).filter(Boolean)).sort(); return ms.length ? `<div class="form"><div class="campo w3"><label>Mês da folha</label><select id="rm-mes">${ms.map(m => `<option value="${m}">${R.esc(R.mesExtenso(m))}</option>`).join('')}</select></div><div class="campo w3"><label>Orgânico</label><select id="rm-org"><option value="">Todos</option>${orgs.map(o => `<option>${R.esc(o)}</option>`).join('')}</select></div></div><button class="btn prim" id="rm-emitir" style="margin-top:10px">${R.ic('file-down')} Emitir os Recibos do Mês</button><p class="mudo">Um recibo por funcionário, com código QR de verificação, num só documento Word.</p>` : `<p class="mudo">Ainda não há meses guardados. Carregue as folhas de salários em <a href="#/folhas">Folhas de Salários</a>: cada mês fica guardado aqui e serve para emitir os recibos e as declarações.</p>`; })()}</div>
+     <div class="kpi"><span class="rot">Meses guardados</span><span class="val">${recs.length}</span><span class="sub">${Object.keys(porF).length} funcionários · ${R.uniq(recs.map(r => r.mes)).length} meses</span></div>
      <div class="kpi"><span class="rot">Último mês</span><span class="val">${R.esc(R.mesExtenso(recs[0] && recs[0].mes) || '—')}</span><span class="sub">${recs[0] ? R.mt(recs.filter(r => r.mes === recs[0].mes).reduce((s, r) => s + (+r.liquido || 0), 0)) + ' líquido' : ''}</span></div></div>
      <div id="rm-leit"></div>
      <div class="cartao" style="margin-top:16px"><h3>Funcionários com Recibos</h3><div id="rm-t"></div></div>`;
@@ -82,33 +39,12 @@ R.rota('/remuneracoes', function (el) {
     cols: [{ l: 'Nome', k: 'nome' }, { l: 'Recibos', k: 'n', num: true }, { l: 'Último mês', k: 'ult' }, { l: 'Bruto', v: x => x.bruto, f: x => R.mt(x.bruto), num: true }, { l: 'Descontos bancários', v: x => x.banc, f: x => R.mt(x.banc), num: true }, { l: 'Líquido', v: x => x.liquido, f: x => R.mt(x.liquido), num: true }],
     aoClicar: id => R.irPara('#/remuneracoes/' + id)
   });
-  R.zonaLargar && R.zonaLargar(R.$('#rm-f').closest('.cartao'), fs => { R._recibosLargados = fs; R.$('#rm-ler').click(); }, 'Largue aqui os recibos em PDF');
-  R.$('#rm-ler').onclick = async () => {
-    const fs0 = R._recibosLargados || Array.from(R.$('#rm-f').files); R._recibosLargados = null; if (!fs0.length) return R.aviso('Escolha os recibos em PDF.', 'erro');
-    const box = R.$('#rm-leit'); box.innerHTML = '<div class="vazio">A ler os recibos…</div>';
-    try {
-      const fs = [];
-      for (const f of fs0) { if (/\.zip$/i.test(f.name)) { const z = await JSZip.loadAsync(await f.arrayBuffer()); for (const e of Object.values(z.files)) if (!e.dir && /\.pdf$/i.test(e.name)) fs.push(new File([await e.async('blob')], e.name.split('/').pop(), { type: 'application/pdf' })); } else fs.push(f); }
-      let L = [], erros = [];
-      for (const f of fs) { try { L = L.concat(await R.lerReciboFAE(f)); } catch (e) { erros.push(e.message); } }
-      if (!L.length) throw new Error(erros.join(' · ') || 'Nenhum recibo lido.');
-      const porMes = {}; L.forEach(l => (porMes[l.mes] = porMes[l.mes] || []).push(l)); // a mesma pessoa pode ter vários meses
-      const C = Object.values(porMes).flatMap(g => R.corresponderFolha(g));
-      box.innerHTML = `<div class="cartao" style="margin-top:16px"><h3>Recibos Lidos – ${C.length}</h3>${erros.length ? `<div class="caixa-info aviso">${R.esc(erros.join(' · '))}</div>` : ''}<div id="rm-lt"></div><div class="accoes" style="margin-top:10px"><button class="btn prim" id="rm-grav">${R.ic('check')} Gravar os Recibos Associados</button></div></div>`;
-      R.tabela(R.$('#rm-lt'), { linhas: C.map((l, k) => Object.assign(l, { id: 'R' + k })), exportar: false, cols: [{ l: 'Mês', k: 'mes' }, { l: 'Nome no recibo', k: 'nome' }, { l: 'Ficha', f: l => l.f ? R.esc(l.f.nome) : '<span class="etiqueta lar">sem correspondência</span>', v: l => l.f ? l.f.nome : '' }, { l: 'Bruto', f: l => R.mt(l.totalAbonos), v: l => l.totalAbonos, num: true }, { l: 'Descontos', f: l => R.mt(l.totalDescontos), v: l => l.totalDescontos, num: true }, { l: 'Líquido', f: l => R.mt(l.liquido), v: l => l.liquido, num: true }, { l: 'Conferido', f: l => l.conferido ? '✔' : '<span class="etiqueta lar">rever</span>' }] });
-      R.$('#rm-grav').onclick = async () => {
-        const docs = C.filter(l => l.f).map(l => { const ant = (R.dados.remuneracoes || []).find(x => x.funcionarioId === l.f.id && x.mes === l.mes); const d = Object.assign({}, ant || {}, { funcionarioId: l.f.id, mes: l.mes, dataPagamento: l.dataPagamento, ordem: l.ordem, nuit: l.nuit, nib: l.nib, organico: l.organico, unidadeFolha: l.unidadeFolha, abonos: l.abonos, descontos: l.descontos, totalAbonos: l.totalAbonos, totalDescontos: l.totalDescontos, liquido: l.liquido, descontosBancarios: l.descontosBancarios, vencimentoBase: l.vencimentoBase, conferido: l.conferido, ficheiro: l.ficheiro }); return d; });
-        if (!docs.length) return R.aviso('Nenhum recibo tem ficha associada.', 'erro');
-        try {
-          await R.gravar('remuneracoes', docs, true);
-          // o recibo mais recente de cada funcionário passa a ser a sua folha de salário
-          const ult = {}; docs.forEach(d => { if (!ult[d.funcionarioId] || d.mes > ult[d.funcionarioId].mes) ult[d.funcionarioId] = d; });
-          const fsAct = Object.values(ult).map(d => { const f = R.porId('funcionarios', d.funcionarioId); if (!f || (f.folhaSalario && f.folhaSalario.mes > d.mes)) return null; const o = Object.assign({}, f, { folhaSalario: { mes: d.mes, organico: d.organico, unidadeFolha: d.unidadeFolha, vencimentoBase: d.vencimentoBase, totalAbonos: d.totalAbonos, totalDescontos: d.totalDescontos, liquido: d.liquido, abonos: d.abonos, descontos: d.descontos, descontosBancarios: d.descontosBancarios, origem: 'Recibo de salário' } }); if (!o.nuit && d.nuit) o.nuit = d.nuit; return o; }).filter(Boolean);
-          if (fsAct.length) await R.gravar('funcionarios', fsAct, true);
-          R.aviso(docs.length + ' recibos gravados.', 'ok'); R.encaminhar();
-        } catch (e) { R.erro(e); }
-      };
-    } catch (e) { box.innerHTML = `<div class="caixa-info aviso">${R.esc(e.message || e)}</div>`; }
+  const be = R.$('#rm-emitir'); if (be) be.onclick = async () => {
+    const m = R.$('#rm-mes').value, o = R.$('#rm-org').value;
+    const l = recs.filter(r => r.mes === m && (!o || r.organico === o)).map(r => ({ f: R.porId('funcionarios', r.funcionarioId), r })).filter(x => x.f).sort((a, b) => a.f.nome.localeCompare(b.f.nome));
+    if (!l.length) return R.aviso('Sem valores guardados para esse mês.', 'erro');
+    if (l.length > 1 && !await R.confirmar(`Emitir ${l.length} recibos de ${R.mesExtenso(m)}${o ? ' (' + o + ')' : ''}? Cada um recebe um número no Livro de Documentos.`)) return;
+    be.disabled = true; try { await R.emitirRecibos(l); } finally { be.disabled = false; }
   };
 });
 
@@ -117,14 +53,15 @@ R.rota('/remuneracoes/:id', function (el, id) {
   const f = R.porId('funcionarios', id); if (!f) { el.innerHTML = '<div class="vazio">Ficha não encontrada.</div>'; return; }
   const l = (R.dados.remuneracoes || []).filter(r => r.funcionarioId === id).sort((a, b) => String(a.mes).localeCompare(String(b.mes)));
   const ult = l[l.length - 1] || {};
-  el.innerHTML = R.cabPagina('Remunerações – ' + f.nome, `${R.esc(f.carreira || '')} · NUIT ${R.esc(f.nuit || ult.nuit || '')}`, `<button class="btn" data-d="rend">${R.ic('file-text')} Declaração de Rendimento</button><button class="btn" data-d="cred">${R.ic('landmark')} Declaração para Crédito Bancário</button><button class="btn" data-d="det">${R.ic('list')} Detalhes de Abonos e Descontos</button><button class="btn" data-d="evo">${R.ic('trending-up')} Evolução Salarial</button>`, [['#/remuneracoes', 'Remunerações']]) +
+  el.innerHTML = R.cabPagina('Remunerações – ' + f.nome, `${R.esc(f.carreira || '')} · NUIT ${R.esc(f.nuit || ult.nuit || '')}`, `<button class="btn prim" data-e="recibo">${R.ic('file-text')} Recibo de Salário</button><button class="btn" data-e="rendimento">${R.ic('file-text')} Declaração de Rendimento Mensal</button><button class="btn" data-e="tempo">${R.ic('hourglass')} Comprovativo de Contagem de Tempo</button><button class="btn" data-e="enq">${R.ic('scale')} Enquadramento na TSU</button><button class="btn" data-d="cred">${R.ic('landmark')} Declaração para Crédito Bancário</button><button class="btn" data-d="det">${R.ic('list')} Detalhes de Abonos e Descontos</button><button class="btn" data-d="evo">${R.ic('trending-up')} Evolução Salarial</button>`, [['#/remuneracoes', 'Remunerações']]) +
     `<div class="grelha g4"><div class="kpi"><span class="rot">Último mês</span><span class="val">${R.esc(R.mesExtenso(ult.mes) || '—')}</span></div><div class="kpi"><span class="rot">Bruto</span><span class="val">${R.mt(ult.totalAbonos)}</span></div><div class="kpi"><span class="rot">Descontos</span><span class="val">${R.mt(ult.totalDescontos)}</span><span class="sub">bancários: ${R.mt(ult.descontosBancarios)}</span></div><div class="kpi"><span class="rot">Líquido</span><span class="val">${R.mt(ult.liquido)}</span><span class="sub">${R.pct(ult.liquido, ult.totalAbonos)} do bruto</span></div></div>
     <div class="grelha g2" style="margin-top:16px"><div class="cartao"><h3>Evolução do Salário</h3><canvas id="rm-g" height="220"></canvas></div><div class="cartao"><h3>Conferência com a Tabela Salarial Única</h3>${R.conferirTSU(f, ult)}</div></div>
     <div class="cartao" style="margin-top:16px"><h3>Recibos</h3><div id="rm-r"></div></div>`;
-  R.tabela(R.$('#rm-r'), { linhas: l.slice().reverse(), nomeExport: 'Recibos ' + f.nome, cols: [{ l: 'Mês', k: 'mes' }, { l: 'Pago em', f: r => R.fd(r.dataPagamento), v: r => r.dataPagamento }, { l: 'Vencimento base', f: r => R.mt(r.vencimentoBase), v: r => r.vencimentoBase, num: true }, { l: 'Bruto', f: r => R.mt(r.totalAbonos), v: r => r.totalAbonos, num: true }, { l: 'Descontos', f: r => R.mt(r.totalDescontos), v: r => r.totalDescontos, num: true }, { l: 'Bancários', f: r => R.mt(r.descontosBancarios), v: r => r.descontosBancarios, num: true }, { l: 'Líquido', f: r => R.mt(r.liquido), v: r => r.liquido, num: true }],
-    aoClicar: rid => { const r = R.porId('remuneracoes', rid); if (r) R.modal({ titulo: 'Recibo de ' + R.mesExtenso(r.mes), largura: 'largo', corpo: R.htmlDetalheRecibo(r), botoes: [{ l: 'Fechar', v: null }, R.pode('editar') ? { l: 'Eliminar', cls: 'perigo', acc: async () => { if (await R.confirmar('Eliminar este recibo?')) { await R.eliminar('remuneracoes', r.id); R.encaminhar(); return 'x'; } return false; } } : null].filter(Boolean) }); } });
+  R.tabela(R.$('#rm-r'), { linhas: l.slice().reverse(), nomeExport: 'Recibos ' + f.nome, cols: [{ l: 'Mês', k: 'mes' }, { l: 'Orgânico', k: 'organico' }, { l: 'Vencimento base', f: r => R.mt(r.vencimentoBase), v: r => r.vencimentoBase, num: true }, { l: 'Bruto', f: r => R.mt(r.totalAbonos), v: r => r.totalAbonos, num: true }, { l: 'Descontos', f: r => R.mt(r.totalDescontos), v: r => r.totalDescontos, num: true }, { l: 'Bancários', f: r => R.mt(r.descontosBancarios), v: r => r.descontosBancarios, num: true }, { l: 'Líquido', f: r => R.mt(r.liquido), v: r => r.liquido, num: true }],
+    aoClicar: rid => { const r = R.porId('remuneracoes', rid); if (r) R.modal({ titulo: 'Valores de ' + R.mesExtenso(r.mes), largura: 'largo', corpo: R.htmlDetalheRecibo(r), botoes: [{ l: 'Fechar', v: null }, { l: 'Emitir o Recibo', cls: 'prim', acc: () => { R.emitirRecibos([{ f, r }]); } }, R.pode('editar') ? { l: 'Eliminar', cls: 'perigo', acc: async () => { if (await R.confirmar('Eliminar este recibo?')) { await R.eliminar('remuneracoes', r.id); R.encaminhar(); return 'x'; } return false; } } : null].filter(Boolean) }); } });
   if (window.Chart && l.length) new Chart(R.$('#rm-g'), { type: 'line', data: { labels: l.map(r => r.mes), datasets: [{ label: 'Bruto', data: l.map(r => r.totalAbonos), borderColor: '#0d4a36', tension: .2 }, { label: 'Líquido', data: l.map(r => r.liquido), borderColor: '#c58b00', tension: .2 }] }, options: { plugins: { legend: { position: 'bottom' } } } });
   R.$$('[data-d]').forEach(b => b.onclick = () => R.docRemuneracao(b.dataset.d, f, l));
+  R.$$('[data-e]').forEach(b => b.onclick = () => R.emitirDocRem(b.dataset.e, f, l)); // 2.14 – documentos com código QR
 });
 
 R.htmlDetalheRecibo = r => {
@@ -154,7 +91,7 @@ R.docRemuneracao = async function (tipo, f, l) {
   if (tipo === 'rend') {
     const u3 = l.slice(-3); const med = u3.reduce((s, r) => s + r.totalAbonos, 0) / u3.length, medL = u3.reduce((s, r) => s + r.liquido, 0) / u3.length;
     tit = 'Declaração de Rendimento';
-    corpo = `<p style="text-align:justify">Para os devidos efeitos, declara-se que ${id}, aufere mensalmente, segundo o recibo de pagamento de salário de ${R.mesExtenso(ult.mes)}, o vencimento ilíquido de <b>${R.mt(ult.totalAbonos)}</b> (${R.porExtenso(ult.totalAbonos)}), a que correspondem descontos de ${R.mt(ult.totalDescontos)} e o salário líquido de <b>${R.mt(ult.liquido)}</b> (${R.porExtenso(ult.liquido)}).</p>
+    corpo = `<p style="text-align:justify">Para os devidos efeitos, declara-se que ${id}, aufere mensalmente, segundo a folha de salários de ${R.mesExtenso(ult.mes)}, o vencimento ilíquido de <b>${R.mt(ult.totalAbonos)}</b> (${R.porExtenso(ult.totalAbonos)}), a que correspondem descontos de ${R.mt(ult.totalDescontos)} e o salário líquido de <b>${R.mt(ult.liquido)}</b> (${R.porExtenso(ult.liquido)}).</p>
       <p style="text-align:justify">A média dos últimos ${u3.length} meses (${u3.map(r => R.mesExtenso(r.mes)).join(', ')}) é de ${R.mt(med)} ilíquidos e ${R.mt(medL)} líquidos.</p>
       <p style="text-align:justify">Por ser verdade e ter sido solicitada, passa-se a presente declaração, que vai assinada e autenticada com o carimbo a óleo em uso neste Serviço.</p>`;
   } else if (tipo === 'cred') {
@@ -173,9 +110,10 @@ R.docRemuneracao = async function (tipo, f, l) {
     corpo = `<p style="text-align:justify">${id}. Entre ${R.mesExtenso(pri.mes)} e ${R.mesExtenso(ult.mes)}, o vencimento ilíquido passou de ${R.mt(pri.totalAbonos)} para ${R.mt(ult.totalAbonos)} (${R.pct(ult.totalAbonos - pri.totalAbonos, pri.totalAbonos)}) e o líquido de ${R.mt(pri.liquido)} para ${R.mt(ult.liquido)}.</p>
       <table class="tab"><thead><tr><th>Mês</th><th class="num">Vencimento base</th><th class="num">Bruto</th><th class="num">Descontos</th><th class="num">Bancários</th><th class="num">Líquido</th><th class="num">Variação do bruto</th></tr></thead><tbody>${l.map((r, k) => `<tr><td>${R.mesExtenso(r.mes)}</td><td class="num">${R.mt(r.vencimentoBase)}</td><td class="num">${R.mt(r.totalAbonos)}</td><td class="num">${R.mt(r.totalDescontos)}</td><td class="num">${R.mt(r.descontosBancarios)}</td><td class="num">${R.mt(r.liquido)}</td><td class="num">${k ? R.mt(r.totalAbonos - l[k - 1].totalAbonos) : '—'}</td></tr>`).join('')}</tbody></table>`;
   }
-  const html = `<div class="doc">${R.cabecalhoDoc(tit.toUpperCase())}${corpo}${tipo === 'rend' || tipo === 'cred' ? local + ass : `<p class="peq" style="margin-top:16px">Fonte: recibos de pagamento de salário (Portal FAE). Documento reservado.</p>`}</div>`;
+  const em = R.registarEmissao ? await R.registarEmissao({ tipo: tipo === 'cred' ? 'credito' : tipo === 'evo' ? 'evolucao' : tipo === 'det' ? 'detalhes' : 'rendimento', titulo: tit, f, mes: ult.mes, valores: [ult.totalAbonos, ult.totalDescontos, ult.liquido] }) : null;
+  const html = `<div class="doc">${R.cabecalhoDoc(tit.toUpperCase())}${corpo}${tipo === 'rend' || tipo === 'cred' ? local + ass : `<p class="peq" style="margin-top:16px">Fonte: folhas de salários (e-CAF) guardadas no SGRH-Marávia. Documento reservado.</p>`}${em ? R.blocoVerificacao(em) : ''}</div>`;
   R.registarAuditoria('emitir', 'Remunerações (reservado): ' + tit + ' – ' + f.nome);
-  await R.baixarWord(tit + ' - ' + f.nome, html, tit + ' – ' + f.nome, { assunto: tit, palavras: 'remunerações; recibo de salário; ' + tit.toLowerCase(), categoria: 'Remunerações (reservado)', comentarios: 'Gerado a partir dos recibos de salário do Portal FAE.' });
+  await R.baixarWord(tit + ' - ' + f.nome, html, tit + ' – ' + f.nome, { assunto: tit, palavras: 'remunerações; recibo de salário; ' + tit.toLowerCase(), categoria: 'Remunerações (reservado)', comentarios: 'Gerado a partir das folhas de salários guardadas no SGRH-Marávia; documento com código QR de verificação.' });
 };
 
 /* ---------------- 2.13: extrair dados de um documento para a ficha (no próprio computador, com confirmação) ----------------

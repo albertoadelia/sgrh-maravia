@@ -6,6 +6,35 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.14.0', d: '2026-12-05', novidades: [
+      'Sincronização quase em tempo real: cada alteração é enviada logo (em 3 segundos) e os outros aparelhos sabem que há novidades em cerca de 15 segundos, com uma consulta leve que respeita as quotas gratuitas do Google; sem Internet continua tudo a funcionar e guarda-se no aparelho.',
+      'Quota da nuvem à vista em Sincronização (pedidos, propriedades, chamadas externas) e ritmo automático: abranda quando o aparelho está parado ou a quota passa dos 70%.',
+      'Digitalizar: junto de cada campo de ficheiro, «Digitalizar» com a câmara do telemóvel (várias páginas, rodar, endireitar, cortar e realçar) e um PDF no fim; também se pode arrastar o ficheiro para o campo.',
+      'Texto reconhecido (OCR) das digitalizações, no próprio aparelho e sem Internet: o tipo de documento é reconhecido e o texto fica junto do anexo («Texto»).',
+      'Avaliação do Desempenho: «Ler a ficha» anexada – o modelo, o ano e o período reconhecem-se no aparelho; as notas manuscritas e os comentários são lidos pelo assistente só a partir dos recortes marcados (sem nome, NUIT nem cabeçalho) e tudo é confirmado antes de gravar; a ficha abre no visualizador interno e a avaliação guarda a ficha de origem.',
+      'Fichas só anuais para os modelos semestrais; leitura também da folha trimestral (200 pontos, 3 períodos).',
+      'Remunerações: as folhas de salários ficam guardadas por mês e orgânico; daí EMITEM-SE o Recibo de Pagamento de Salário, a Declaração de Rendimento Mensal, a declaração para crédito e a evolução salarial; o Comprovativo de Contagem de Tempo e a Comunicação de Enquadramento Provisório na TSU também em Documentos e Modelos.',
+      'Código QR em todos os documentos emitidos e nova página «Verificar Documento» (número e código, leitura do QR no telemóvel e conferência do valor líquido).',
+      'Folhas de Salários: totais por ano e mês e por orgânico (sem nomes) e Excel do ano.',
+      'Mudança e Conversão de Carreira separadas (Docente N4 → N3 → N2 → N1 é mudança; Docente → Instrutor e Técnico Pedagógico é conversão) e Plano do gestor com o ano de cada acto e o impacto orçamental.',
+      'Linha da carreira por baixo do nome de quem assina (Configuração › Instituição e Assinaturas).',
+      'Mensagens ao estilo do WhatsApp: caixa de escrever arredondada, câmara, miniaturas, fundo das conversas (cor, padrão ou imagem própria, em todos os aparelhos); apagar para todos e depois «Remover o rasto».',
+      'Pré-visualização do Excel antes de guardar; botão «Voltar» sempre visível ao descer nas páginas.',
+      'Segurança: troca do segredo do script sem parar ninguém, chave dos dados protegida pelo Windows, cópia de quarentena antes de desligar um computador, cópias de segurança verificadas, restauro que volta atrás se falhar e actualização que volta à versão anterior se a nova não arrancar.',
+      'Data e hora em cada pedido ao assistente e em cada anexo.'
+    ], correccoes: [
+      'O tema escolhido na versão Web passa a aplicar-se também no programa (e vice-versa).',
+      'Mensagens: imagens visíveis no telemóvel; acções (editar, apagar) também sem rato.',
+      'Biblioteca na versão Web: documentos substituídos ou acrescentados no programa já abrem.',
+      'Reciclagem comum ao programa e à versão Web.',
+      'Janela da Classificação: todos os campos visíveis.',
+      'Folhas de vários meses de uma vez: a mesma pessoa já não aparece como «sem correspondência»; um mês antigo já não substitui a folha mais recente da ficha.',
+      'Ficheiros sem registo (órfãos) ou fora do catálogo deixam de se servir.',
+      'Contas novas entram logo na versão Web (o script deixa de guardar a lista antiga durante um minuto).',
+      'Duas pessoas a gravar a mesma ficha ao mesmo tempo no mesmo computador (ou pela rede local): ficam as alterações das duas, campo a campo.'
+    ]
+  },
+  {
     v: '2.13.0', d: '2026-12-04', novidades: [
       'Remunerações (acesso reservado): carregar os recibos de salário do Portal FAE (PDF ou .zip), com abonos, descontos, líquido, NIB e orgânico por mês; o recibo passa a ser a folha de salário de cada funcionário; Declaração de Rendimento, Declaração para Crédito Bancário (com a margem de um terço), Detalhes de Abonos e Descontos e Evolução Salarial em Word; conferência do vencimento com a TSU.',
       'Folhas de Salários: indicadores de gastos com pessoal (massa salarial, vencimentos base, descontos legais e bancários, líquido, médias, sobreendividamento) por sector, carreira, sexo, vínculo e por tipo de abono ou desconto.',

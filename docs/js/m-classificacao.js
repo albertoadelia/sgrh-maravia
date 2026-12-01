@@ -68,7 +68,8 @@ R.editarFicha200 = async function (f, ano, a) {
   a.periodos = a.periodos || { p1: {}, p2: {}, p3: {} };
   const sel = (i, p) => `<select data-i="${i}" data-p="${p}"><option value="">–</option>${R.IND_200[i].op.map(([v, l]) => `<option value="${v}" ${String(a.periodos[p][i]) === String(v) ? 'selected' : ''}>${v} – ${R.esc(l)}</option>`).join('')}</select>`;
   const r = await R.modal({ titulo: `Folha de classificação (modelo antigo) – ${f.nome} – ${ano}`, largura: 'mlargo',
-    corpo: `<div class="form">${R.form([{ k: 'classeDisciplina', l: 'Classe / disciplina', w: 2 }, { k: 'avaliador', l: 'Avaliador (Director da Escola)', w: 2 }, { k: 'dataClassificacao', l: 'Data da classificação final', t: 'date', w: 2 }], { classeDisciplina: a.classeDisciplina || f.disciplina || '', avaliador: a.avaliador || '', dataClassificacao: a.dataClassificacao || '' })}</div>
+    corpo: `<div class="form">${R.form([{ k: 'classeDisciplina', l: 'Classe / disciplina', w: 3 }, { k: 'avaliador', l: 'Avaliador (Director da Escola)', w: 3 }, { k: 'dataClassificacao', l: 'Data da classificação final', t: 'date', w: 3 }], { classeDisciplina: a.classeDisciplina || f.disciplina || '', avaliador: a.avaliador || '', dataClassificacao: a.dataClassificacao || '' })}</div>
+      ${(() => { const sc = (R.dados.anexos || []).filter(x => x.funcionarioId === f.id && x.categoria === 'Ficha de avaliação' && String(x.ano || '') === String(ano)); return sc.length && R.pode('editar') ? `<div class="caixa-info">${R.ic('paperclip', 'p')} Folhas digitalizadas: ${sc.map(x => `<a href="#" data-ver-scan="${R.esc(x.id)}">${R.esc(x.nomeOriginal || 'folha')}</a> <button type="button" class="btn peq" data-ler-scan="${R.esc(x.id)}">${R.ic('scan-text', 'p')} Ler a folha</button>`).join(' · ')}</div>` : ''; })()}
       <div class="tabela-env"><table class="tab"><thead><tr><th>Indicador</th><th>1º período</th><th>2º período</th><th>3º período</th><th class="num">Média</th></tr></thead><tbody>${R.IND_200.map((x, i) => `<tr><td><b>${i + 1}. ${R.esc(x.t)}</b><br><small class="mudo">${R.esc(x.d)} (máx. ${R.MAX_200[i]})</small></td><td>${sel(i, 'p1')}</td><td>${sel(i, 'p2')}</td><td>${sel(i, 'p3')}</td><td class="num" data-med="${i}"></td></tr>`).join('')}
       <tr class="total"><td>Total (máximo 200)</td><td class="num" data-tp="p1"></td><td class="num" data-tp="p2"></td><td class="num" data-tp="p3"></td><td class="num" id="f2-tot"></td></tr></tbody></table></div>
       <p id="f2-men" style="font-weight:600"></p><p class="mudo">Menções: Muito Bom 170–200 · Bom 140–169 · Regular 100–139 · Mau menos de 100. Para os gráficos usa-se a equivalência em 0–20 (total ÷ 10).</p>
@@ -82,6 +83,18 @@ R.editarFicha200 = async function (f, ano, a) {
         m.querySelector('#f2-men').textContent = `Classificação final: ${R.num(tot, 1)} pontos – ${R.mencao200(tot)}${temTudo ? '' : ' (incompleta)'}`;
       };
       m.querySelectorAll('select[data-i]').forEach(s => s.onchange = calc); calc();
+      // 2.14 – D-2: leitura da folha trimestral anexada (3 períodos); valores ajustados à opção mais próxima
+      m.querySelectorAll('[data-ver-scan]').forEach(l => l.onclick = e => { e.preventDefault(); const x = R.porId('anexos', l.dataset.verScan); if (x) R.verFicheiro('/anexos/' + x.ficheiro, x.nomeOriginal || 'Folha', x.mime); });
+      m.querySelectorAll('[data-ler-scan]').forEach(b => b.onclick = async () => {
+        const x = R.porId('anexos', b.dataset.lerScan); if (!x) return;
+        try {
+          const r = await R.lerFichaAnexada({ anexo: x, categoria: 'docente200', ano, so200: true }); if (!r) return;
+          ['p1', 'p2', 'p3'].forEach(p => Object.entries(r.notas[p] || {}).forEach(([i, v]) => { const sel = m.querySelector(`[data-i="${i}"][data-p="${p}"]`); if (!sel) return; const ops = R.IND_200[+i].op.map(o => o[0]); const prox = ops.reduce((x, y) => Math.abs(y - v) < Math.abs(x - v) ? y : x, ops[0]); sel.value = String(prox); }));
+          const fx = (k, v) => { const e = m.querySelector(`[name="${k}"],#f-${k},[data-k="${k}"]`); if (e && v) e.value = v; };
+          fx('avaliador', r.campos.avaliador); fx('observacoes', r.campos.observacoes); fx('despacho', r.campos.despacho);
+          a.anexoOrigem = x.id; a.lidoDaFichaEm = r.lidoEm || ''; calc(); R.aviso('Valores lidos da folha. Confira e carregue em «Gravar».', 'ok');
+        } catch (e) { R.erro(e); }
+      });
     },
     botoes: [{ l: 'Cancelar', v: null }, { l: 'Gravar', cls: 'prim', acc: m => {
       const per = { p1: {}, p2: {}, p3: {} }; m.querySelectorAll('select[data-i]').forEach(s => { if (s.value !== '') per[s.dataset.p][s.dataset.i] = +s.value; });

@@ -115,7 +115,7 @@ R.gerarRelatorioRep = function (P) {
   <h2>1.7. Perspectivas para o Período Seguinte</h2>
   <ul style="text-align:justify"><li><i>[Indique as actividades previstas.]</i></li></ul>
   <p style="text-align:center;margin-top:36px">${R.esc(i.local || 'Marávia')}, ${R.extenso(R.hoje() < P.ate ? R.hoje() : P.ate)}</p>
-  <div style="text-align:center;margin-top:30px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}<br><br>_______________________________<br>${R.esc(i.chefeRH || '')}</div>`;
+  <div style="text-align:center;margin-top:30px">${R.esc(i.cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}<br><br>_______________________________<br>${R.nomeAss(i, 'chefeRH')}</div>`;
   return `<div class="doc rel-doc">${corpo}</div>`;
 };
 

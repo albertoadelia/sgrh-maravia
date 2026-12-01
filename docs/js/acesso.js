@@ -113,12 +113,16 @@ R.desligarComputador = async function () {
       <div class="campo"><label>Escreva DESLIGAR para confirmar</label><input id="dc-c" autocomplete="off"></div>`,
     botoes: [{ l: 'Cancelar', v: null }, { l: 'Desligar', cls: 'perigo', acc: m => m.querySelector('#dc-c').value }] });
   if (!r || r === true) return;
-  const fim = () => { document.body.innerHTML = '<div class="arranque"><h2>Este computador foi desligado do SGRH-Marávia.</h2><p>Os dados foram apagados deste computador. Pode fechar esta janela.</p></div>'; };
-  try { await R.api('/api/computador/desligar', { method: 'POST', corpo: { confirmar: r } }); fim(); }
+  const fim = x => { document.body.innerHTML = '<div class="arranque"><h2>Este computador foi desligado do SGRH-Marávia.</h2><p>Os dados foram retirados deste computador.' + (x && x.quarentena ? ` Como nem tudo chegou à nuvem, ficou uma cópia <b>cifrada</b> na pasta «SGRH-quarentena», ao lado da pasta do programa: <kbd>${R.esc(x.quarentena)}</kbd>. Durante 30 dias pode ser aberta em qualquer computador da Repartição (Cópias › Restaurar a partir de ficheiro); depois é apagada.` : '') + ' Pode fechar esta janela.</p></div>'; };
+  try { fim(await R.api('/api/computador/desligar', { method: 'POST', corpo: { confirmar: r } })); }
   catch (e) {
     if (!/Desligar mesmo assim/.test(e.message)) return R.aviso(e.message, 'erro');
-    if (!await R.confirmar(R.esc(e.message), 'Não foi possível enviar', 'perigo', 'Desligar mesmo assim')) return;
-    try { await R.api('/api/computador/desligar', { method: 'POST', corpo: { confirmar: r, forcar: true } }); fim(); } catch (e2) { R.erro(e2); }
+    // 2.14 – A4: mostrar o que fica por enviar e pedir confirmação reforçada
+    const d = e.dados || {}, lista = (d.pendentesLista || []).slice(0, 12);
+    const r2 = await R.modal({ titulo: 'Não Foi Possível Enviar Tudo', largura: 'estreito', corpo: `<p style="margin-top:0;line-height:1.5">${R.esc(e.message)}</p>${d.pendentes ? `<p><b>Por enviar: ${d.pendentes}</b></p><ul class="mudo">${lista.map(x => `<li>${R.esc(typeof x === 'string' ? x : (x.nome || x.colecao || JSON.stringify(x)))}</li>`).join('')}</ul>` : ''}<p>Antes de retirar os dados é criada e verificada uma cópia cifrada em quarentena (30 dias).</p><div class="campo"><label>Escreva QUARENTENA para confirmar</label><input id="dc-q" autocomplete="off"></div>`,
+      botoes: [{ l: 'Cancelar', v: null }, { l: 'Desligar mesmo assim', cls: 'perigo', acc: m => { if (m.querySelector('#dc-q').value.trim().toUpperCase() !== 'QUARENTENA') { R.aviso('Escreva QUARENTENA para confirmar.', 'erro'); return false; } return true; } }] });
+    if (r2 !== true) return;
+    try { fim(await R.api('/api/computador/desligar', { method: 'POST', corpo: { confirmar: r, forcar: true } })); } catch (e2) { R.erro(e2); }
   }
 };
 /* ao terminar a sessão num computador emprestado, lembrar de desligar */

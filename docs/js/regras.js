@@ -425,22 +425,35 @@ R.emFalta = f => R.CAMPOS_ESSENCIAIS.filter(([k]) => !f[k]).map(([, l]) => l);
    por uma carreira superior da mesma família (Docente, Instrutor e Técnico Pedagógico, Técnico Superior…) */
 R.ORDEM_HAB = ['Primário', 'Básico', 'Médio', 'Licenciatura', 'Mestrado', 'Doutoramento'];
 R.familiaCarreira = n => String(n || '').replace(/\s+N\d$/, '');
+/* 2.14 – F1: distinguir dois actos diferentes:
+   • MUDANÇA DE CARREIRA – na mesma família, por habilitação mais alta (Docente N4 → N3 → N2 → N1; Técnico N… → Técnico Superior…):
+     a pessoa começa a carreira nova.
+   • CONVERSÃO DE CARREIRA – passagem para outra carreira por causa das funções que de facto exerce (ex.: Docente que trabalha
+     como técnico pedagógico → Instrutor e Técnico Pedagógico N3 ou N1, conforme a habilitação), mesmo sem habilitação nova.
+   Em ambos entra no escalão inicial do primeiro nível que garanta, pelo menos, o vencimento que já tinha. */
 R.mudancasCarreira = function (fs) {
   const ano = new Date().getFullYear(), out = [];
   const rank = h => R.ORDEM_HAB.indexOf(h);
+  const posicao = (f, alvo) => { const escAct = f.escalaoTSU || R.ESC_PRIMEIRO, sd = R.salario(f.nivelTSU, escAct); let nivel = alvo.min; while (nivel < alvo.max && sd && R.salario(nivel, R.ESC_PRIMEIRO) < sd) nivel++; const sp = R.salario(nivel, R.ESC_PRIMEIRO); return { sd, sp, dif: sp - sd, novaPos: nivel + R.ESC_PRIMEIRO }; };
   for (const f of fs) {
     const c = R.carreira(f.carreira); if (!c) continue;
     const habAct = rank(f.nivelAcademico); const fim = f.emFormacao && f.grauEmFormacao && f.inicioFormacao ? (+f.inicioFormacao + (+f.duracaoFormacao || (f.grauEmFormacao === 'Licenciatura' ? 4 : f.grauEmFormacao === 'Mestrado' ? 2 : 3))) : 0;
     const habFut = fim ? Math.max(habAct, rank(f.grauEmFormacao)) : habAct;
-    const fam = R.CARREIRAS.filter(x => x.g === c.g && (R.familiaCarreira(x.n) === R.familiaCarreira(c.n) || (c.docente && /^Instrutor e Técnico Pedagógico/.test(x.n))) && x.min > c.min);
+    const hab = (f.nivelAcademico || 'não indicado') + (fim && habFut > habAct ? ` (${f.grauEmFormacao} em curso)` : '');
+    // mudança: mesma família, habilitação acima da exigida pela carreira actual
+    const fam = R.CARREIRAS.filter(x => x.g === c.g && R.familiaCarreira(x.n) === R.familiaCarreira(c.n) && x.min > c.min);
     const melhor = h => fam.filter(x => rank(x.hab) <= h && rank(x.hab) > rank(c.hab)).sort((a, b) => b.min - a.min)[0];
     let alvo = melhor(habAct), situacao = 'elegível';
     if (!alvo && habFut > habAct) { alvo = melhor(habFut); situacao = fim <= ano ? 'curso a terminar este ano' : 'prevista em ' + fim; }
-    if (!alvo) continue;
-    const escAct = f.escalaoTSU || R.ESC_PRIMEIRO, sd = R.salario(f.nivelTSU, escAct);
-    let nivel = alvo.min; while (nivel < alvo.max && sd && R.salario(nivel, R.ESC_PRIMEIRO) < sd) nivel++;
-    const sp = R.salario(nivel, R.ESC_PRIMEIRO);
-    out.push({ id: f.id, nome: f.nome, de: f.carreira, pos: (f.nivelTSU || '?') + (f.escalaoTSU || ''), hab: (f.nivelAcademico || 'não indicado') + (fim && habFut > habAct ? ` (${f.grauEmFormacao} em curso)` : ''), para: alvo.n, novaPos: nivel + R.ESC_PRIMEIRO, situacao, sd, sp, dif: sp - sd, ano: fim || ano });
+    if (alvo) out.push(Object.assign({ id: f.id, nome: f.nome, acto: 'Mudança de carreira', de: f.carreira, pos: (f.nivelTSU || '?') + (f.escalaoTSU || ''), hab, para: alvo.n, situacao, ano: fim || ano }, posicao(f, alvo)));
+    // conversão: docente → Instrutor e Técnico Pedagógico (a carreira da função técnico-pedagógica), conforme a habilitação
+    if (c.docente) {
+      const itp = R.CARREIRAS.filter(x => /^Instrutor e Técnico Pedagógico/.test(x.n));
+      const conv = h => itp.filter(x => rank(x.hab) <= h).sort((a, b) => b.min - a.min)[0];
+      let a2 = conv(habAct), sit2 = R.emSala && R.emSala(f) ? 'só se exercer funções técnico-pedagógicas' : 'elegível';
+      if (habFut > habAct) { const a3 = conv(habFut); if (a3 && (!a2 || a3.min > a2.min)) out.push(Object.assign({ id: f.id, nome: f.nome, acto: 'Conversão de carreira', de: f.carreira, pos: (f.nivelTSU || '?') + (f.escalaoTSU || ''), hab, para: a3.n, situacao: fim <= ano ? 'curso a terminar este ano' : 'prevista em ' + fim, ano: fim || ano }, posicao(f, a3))); }
+      if (a2) out.push(Object.assign({ id: f.id, nome: f.nome, acto: 'Conversão de carreira', de: f.carreira, pos: (f.nivelTSU || '?') + (f.escalaoTSU || ''), hab: f.nivelAcademico || 'não indicado', para: a2.n, situacao: sit2, ano }, posicao(f, a2)));
+    }
   }
-  return out.sort((a, b) => (a.situacao === 'elegível' ? 0 : 1) - (b.situacao === 'elegível' ? 0 : 1) || a.ano - b.ano || String(a.nome).localeCompare(b.nome));
+  return out.sort((a, b) => (a.situacao === 'elegível' ? 0 : 1) - (b.situacao === 'elegível' ? 0 : 1) || a.ano - b.ano || String(a.nome).localeCompare(b.nome) || a.acto.localeCompare(b.acto));
 };

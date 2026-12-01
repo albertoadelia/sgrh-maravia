@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.13.0',
+  versao: '2.14.0',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -27,7 +27,7 @@ R.api = async function (url, opcoes = {}) {
   if (tipo.includes('json')) dados = await resp.json(); else dados = await resp.text();
   if (resp.status === 401 && !url.includes('/api/entrar')) { R.mostrarEntrada && R.mostrarEntrada('A sua sessão expirou. Entre novamente.'); throw new Error('Sessão expirada'); }
   if (resp.status === 423) { R.mostrarBloqueio && R.mostrarBloqueio('Sessão bloqueada'); const e = new Error('Sessão bloqueada'); e.cancelado = true; throw e; }
-  if (!resp.ok) throw new Error((dados && dados.erro) || ('Erro ' + resp.status));
+  if (!resp.ok) { const e = new Error((dados && dados.erro) || ('Erro ' + resp.status)); e.status = resp.status; e.dados = dados; throw e; } // 2.14 – o resto da resposta fica disponível
   return dados;
 };
 R.enviarFicheiro = async function (url, campos) {

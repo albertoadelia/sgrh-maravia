@@ -23,8 +23,9 @@ R.iniciarIndicadorSync = function () {
     if (e.pedido && !and.activa) setTimeout(() => R.perguntarSincronizar(), 300);
     if (and.activa) { txt = 'A sincronizar…'; cls = 'activa'; }
     else if (e.ultimoErro && (!e.ultimaSync || e.ultimaTentativa > e.ultimaSync)) { txt = 'Sem ligação'; cls = 'erro'; }
-    else if (e.pendentes) { txt = e.pendentes + ' por enviar'; cls = 'pend'; }
-    else txt = e.ultimaSync ? 'Sincronizado ' + R.haQuanto(e.ultimaSync) : 'Por sincronizar';
+    else if (e.semInternet) { txt = 'Sem Internet – a guardar neste aparelho'; cls = 'pend'; }
+    else if (e.pendentes) { txt = (e.modo === 'sempre' ? 'A enviar ' : '') + e.pendentes + ' por enviar'; cls = 'pend'; }
+    else txt = e.modo === 'sempre' ? (e.ultimaSync ? 'Sincronizado' : 'Por sincronizar') : (e.ultimaSync ? 'Sincronizado ' + R.haQuanto(e.ultimaSync) : 'Por sincronizar'); // 2.14 – B6
     if (cls) ind.classList.add(cls);
     ind.innerHTML = `${R.ic(cls === 'erro' ? 'triangle-alert' : 'refresh-ccw-dot')}<span>${R.esc(txt)}</span>`;
     ind.title = 'Sincronização – ' + (e.ultimaSync ? 'última: ' + R.fdh(e.ultimaSync) : 'ainda não sincronizado') + (e.ultimoErro ? '\nÚltimo erro: ' + e.ultimoErro : '') + (e.conflitos ? '\n' + e.conflitos + ' conflito(s) para rever' : '');
@@ -32,13 +33,14 @@ R.iniciarIndicadorSync = function () {
     if (u && u.fim && u.fim !== R._ultimoFimSync) {
       const primeira = R._ultimoFimSync === undefined; R._ultimoFimSync = u.fim;
       if (!primeira && u.recebidos > 0) {
-        await R.carregarTudo(); R.actualizarAlertas && R.actualizarAlertas();
-        try { const st = await R.api('/api/estado'); if (st.eu) { R.eu = st.eu; R.desenharUtilizador(); } } catch (e) { }
-        if (!R.$('#modais').children.length && !R.$('.editor-ficha, form.editando')) R.encaminhar();
-        R.aviso(`Recebidas ${u.recebidos} alteração(ões) de outro computador.`, 'ok'); R.notificar && R.notificar('sync', 'Alterações recebidas', u.recebidos + ' alteração(ões) de outro computador.', '#/sincronizacao');
+        await R.carregarTudo(); R.actualizarAlertas && R.actualizarAlertas(); R.actualizarMensagens && R.actualizarMensagens();
+        try { const st = await R.api('/api/estado'); if (st.eu) { R.eu = st.eu; R.desenharUtilizador(); R.aplicarTemaDoUtilizador && R.aplicarTemaDoUtilizador(); } } catch (e) { } // 2.14 – B7: o tema vindo de outro aparelho aplica-se logo
+        const ae = document.activeElement; // 2.14 – não refazer a página com alguém a escrever
+        if (!R.$('#modais').children.length && !R.$('.editor-ficha, form.editando, .doc-editavel:focus') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && R.$('#conteudo') && R.$('#conteudo').contains(ae))) R.encaminhar();
+        if (e.modo !== 'sempre') { R.aviso(`Recebidas ${u.recebidos} alteração(ões) de outro computador.`, 'ok'); R.notificar && R.notificar('sync', 'Alterações recebidas', u.recebidos + ' alteração(ões) de outro computador.', '#/sincronizacao'); } // 2.14: no modo «sempre» actualiza sem avisar a cada passo
       }
     }
-    clearTimeout(R._indSync); R._indSync = setTimeout(actualizar, and.activa ? 2500 : 30000);
+    clearTimeout(R._indSync); R._indSync = setTimeout(actualizar, and.activa ? 2000 : (document.hidden ? 30000 : 5000)); // 2.14 – estado local a cada 5 s
   };
   R._indSync = setTimeout(actualizar, 1500);
   R.$('#sync-ind').onclick = () => {
@@ -76,8 +78,8 @@ R.rota('/sincronizacao', async function (el) {
      ${adm ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
         { k: 'activo', l: 'Sincronização ligada', t: 'check', w: 2 },
         { k: 'sincronizar', l: 'Sincronizar de 15 em 15 minutos', t: 'check', w: 2 },
-        { k: 'modoSync', l: 'Quando chegar a hora', t: 'select', op: [['automatico', 'Sincronizar sozinho'], ['perguntar', 'Perguntar antes de sincronizar']], w: 2 }
-      ], Object.assign({ modoSync: 'automatico' }, integ))}</div><button class="btn" id="sy-func-grv" style="margin-top:8px">${R.ic('check', 'p')} Gravar</button>${integ.embutida ? '<p class="mudo">Este programa traz a ligação embutida (pacote de instalação).</p>' : ''}</div>` : ''}
+        { k: 'modoSync', l: 'Como sincronizar', t: 'select', op: [['sempre', 'Sempre (quase imediata – recomendado)'], ['automatico', 'Sozinho, de tempos a tempos (intervalo)'], ['perguntar', 'Perguntar antes de sincronizar']], w: 2 }
+      ], Object.assign({ modoSync: 'sempre' }, integ))}</div><button class="btn" id="sy-func-grv" style="margin-top:8px">${R.ic('check', 'p')} Gravar</button>${integ.embutida ? '<p class="mudo">Este programa traz a ligação embutida (pacote de instalação).</p>' : ''}</div>` : ''}
      <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><div id="sy-act"><div class="vazio">A ler…</div></div></div>
      ${max ? `<div class="cartao"><h3>${R.ic('settings', 'p')} Ligação</h3><p class="mudo" style="margin-top:0">Peça os dados ao Administrador que instalou o serviço (as instruções estão no ficheiro LEIA-ME). Os campos ficam ocultos – use o ícone do olho para os ver.</p>
       <div id="sy-form">${R.form([

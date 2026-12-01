@@ -86,6 +86,9 @@ R.rota('/folhas', function (el) {
       { titulo: 'Folha de salários – abonos e descontos por funcionário' });
   };
   if (comFolha.length) R.$('#fo-res').insertAdjacentHTML('beforebegin', R.indicadoresFolha(comFolha)); // 2.13
+  // 2.14 – E1: folhas guardadas por ano, mês e orgânico (totais, sem nomes)
+  R.$('#fo-res').insertAdjacentHTML('afterend', `<div class="cartao" style="margin-top:16px" id="fo-hist"><h3>${R.ic('calendar-days')} Folhas por Ano e Mês</h3><div class="vazio">A carregar…</div></div>`);
+  R.api('/api/folhas/resumo', { daPagina: true }).then(l => R.desenharResumoFolhas && R.desenharResumoFolhas(R.$('#fo-hist'), l)).catch(e => { const h = R.$('#fo-hist'); if (h) h.querySelector('.vazio').textContent = e.message; });
   const bx = R.$('#fo-xls'); if (bx) bx.onclick = () => xlsFolha(comFolha.map(f => Object.assign({ nuit: f.nuit }, f)), 'Folha de salarios ' + (comFolha[0] || {}).folhaSalario.mes);
   const mostrar = () => {
     const L = st.linhas; if (!L) return;
@@ -96,14 +99,28 @@ R.rota('/folhas', function (el) {
     R.$('#fo-x2').onclick = () => xlsFolha(L, 'Leitura da folha ' + (L[0] || {}).mes);
     R.$('#fo-apl').onclick = async () => {
       const novos = R.$('#fo-novos').checked; const docs = [];
-      L.forEach(l => {
-        const fs = { mes: l.mes, organico: l.organico, unidadeFolha: l.unidadeFolha, vencimentoBase: l.vencimentoBase, totalAbonos: l.totalAbonos, totalDescontos: l.totalDescontos, liquido: l.liquido, abonos: l.abonos, descontos: l.descontos, descontosBancarios: l.descontosBancarios };
-        if (l.f) { const d = Object.assign({}, l.f, { folhaSalario: fs }); if (!d.nuit || l.nuitDif) { if (l.nuitDif) d.observacoes = ((d.observacoes || '') + ` NUIT anterior ${l.f.nuit} substituído pelo da folha ${l.mes}.`).trim(); d.nuit = l.nuit; } docs.push(d); }
+      const fsDe = l => ({ mes: l.mes, organico: l.organico, unidadeFolha: l.unidadeFolha, vencimentoBase: l.vencimentoBase, totalAbonos: l.totalAbonos, totalDescontos: l.totalDescontos, liquido: l.liquido, abonos: l.abonos, descontos: l.descontos, descontosBancarios: l.descontosBancarios });
+      // 2.14 – a ficha fica com a folha MAIS RECENTE de cada pessoa (carregar meses antigos já não a substitui)
+      const ultima = {}; L.forEach(l => { const k = l.f ? 'F' + l.f.id : 'N' + l.nuit; if (!ultima[k] || l.mes > ultima[k].mes) ultima[k] = l; });
+      Object.values(ultima).forEach(l => {
+        const fs = fsDe(l);
+        if (l.f) { const d = Object.assign({}, l.f); if (!l.f.folhaSalario || !l.f.folhaSalario.mes || l.f.folhaSalario.mes <= l.mes) d.folhaSalario = fs; if (!d.nuit || l.nuitDif) { if (l.nuitDif) d.observacoes = ((d.observacoes || '') + ` NUIT anterior ${l.f.nuit} substituído pelo da folha ${l.mes}.`).trim(); d.nuit = l.nuit; } docs.push(d); }
         else if (novos) docs.push({ nome: R.nomeProprio(l.nome), nuit: l.nuit, situacao: 'Activo', nacionalidade: 'Moçambicana', relacaoQuadro: 'AQ: desempenho normal', folhaSalario: fs, localOriginal: l.unidadeFolha, observacoes: `Criado a partir da folha de salários ${l.mes} – completar a ficha.`, origemDados: 'Folha de salários e-CAF ' + l.mes });
       });
       if (!docs.length) return R.aviso('Nada a aplicar.');
       if (!await R.confirmar(`Actualizar ${docs.filter(d => d.id).length} fichas${novos ? ` e criar ${docs.filter(d => !d.id).length} novas` : ''}?`)) return;
-      try { for (let i = 0; i < docs.length; i += 100) await R.gravar('funcionarios', docs.slice(i, i + 100), true); R.aviso('Folha aplicada às fichas.', 'ok'); st.linhas = null; R.encaminhar(); } catch (e) { R.erro(e); }
+      try {
+        for (let i = 0; i < docs.length; i += 100) await R.gravar('funcionarios', docs.slice(i, i + 100), true);
+        // 2.14 – E1: cada mês fica guardado por funcionário (Remunerações, reservado) – base dos recibos e declarações emitidos
+        let nRem = 0;
+        if (R.pode('remuneracoes')) {
+          const porNuit = new Map(R.dados.funcionarios.filter(f => f.nuit).map(f => [String(f.nuit).replace(/\D/g, ''), f]));
+          const rems = L.map(l => { const f = l.f || porNuit.get(l.nuit); if (!f) return null; const ant = (R.dados.remuneracoes || []).find(x => x.funcionarioId === f.id && x.mes === l.mes); return Object.assign({}, ant || {}, fsDe(l), { funcionarioId: f.id, nuit: l.nuit, conferido: l.confere, origem: 'Folha de salários (e-CAF)' }); }).filter(Boolean);
+          for (let i = 0; i < rems.length; i += 200) await R.gravar('remuneracoes', rems.slice(i, i + 200), true);
+          nRem = rems.length;
+        }
+        R.aviso('Folha aplicada às fichas' + (nRem ? ' e ' + nRem + ' meses guardados em Remunerações' : R.pode('remuneracoes') ? '' : ' (os valores mensais por pessoa só ficam guardados por quem tem o acesso «Remunerações»)') + '.', 'ok'); st.linhas = null; R.encaminhar();
+      } catch (e) { R.erro(e); }
     };
   };
   R.zonaLargar && R.zonaLargar(R.$('#fo-f').closest('.cartao'), fs => { R._folhasLargadas = fs; R.$('#fo-ler').click(); }, 'Largue aqui os PDF ou o .zip das folhas');
@@ -120,7 +137,9 @@ R.rota('/folhas', function (el) {
       let L = [], erros = [], k = 0;
       for (const f of fs) { k++; R.$('#fo-res').innerHTML = `<div class="vazio">${R.ic('loader', 'p roda')} A ler ${k} de ${fs.length}: ${R.esc(f.name)}</div>`; try { L = L.concat(await R.lerFolhaECAF(f)); } catch (er) { erros.push(er.message || String(er)); } }
       if (!L.length && erros.length) throw new Error(erros.join(' · '));
-      st.linhas = R.corresponderFolha(L); mostrar();
+      // 2.14 – E1: vários meses de uma vez – a correspondência faz-se mês a mês (a mesma pessoa aparece em cada mês)
+      const porMes = {}; L.forEach(l => (porMes[l.mes] = porMes[l.mes] || []).push(l));
+      st.linhas = Object.keys(porMes).sort().flatMap(m => R.corresponderFolha(porMes[m])); mostrar();
       if (erros.length) R.aviso(erros.length + ' ficheiro(s) não foram lidos: ' + erros.slice(0, 3).join(' · '), 'erro');
     }
     catch (e) { R.$('#fo-res').innerHTML = `<div class="caixa-info aviso">${R.esc(e.message || e)}</div>`; }
