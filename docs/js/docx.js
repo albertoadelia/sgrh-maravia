@@ -49,7 +49,8 @@
     if (s['text-transform'] === 'uppercase') c.caps = true;
     if (s.color) { const h = corHex(s.color); if (h) c.cor = h; }
     if (s['font-size']) { const p = tamPt(s['font-size']); if (p) c.pt = p; }
-    if (s['font-family']) c.fonte = s['font-family'].split(',')[0].replace(/["']/g, '').trim();
+    // 2.13 – um só tipo de letra em todo o documento (o das Configurações); só o monoespaçado se mantém
+    if (s['font-family'] && /mono|consolas|courier/i.test(s['font-family'])) c.fonte = s['font-family'].split(',')[0].replace(/["']/g, '').trim();
     if (s['text-align']) c.al = s['text-align'];
     return { c, s };
   };

@@ -28,10 +28,19 @@ R.markdown = function (t) {
   const inl = s => s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
     .replace(/\[([^\]]+)\]\((#\/[^)\s]*|https:\/\/[^)\s]+)\)/g, (m, x, u) => u.startsWith('#/') ? `<a href="${u}" class="ass-ir">${x} ›</a>` : `<a href="${u}" target="_blank" rel="noopener">${x}</a>`);
-  let h = '', lista = null;
-  const fechar = () => { if (lista) { h += `</${lista}>`; lista = null; } };
+  let h = '', lista = null, tab = null;
+  const fecharTab = () => { if (!tab) return; const [cab, ...corpo] = tab; h += `<table class="tab-md"><thead><tr>${cab.map(c => `<th>${inl(c)}</th>`).join('')}</tr></thead><tbody>${corpo.map(r => `<tr>${cab.map((_, i) => `<td>${inl(r[i] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`; tab = null; };
+  const fechar = () => { if (lista) { h += `</${lista}>`; lista = null; } fecharTab(); };
+  const celulas = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
   for (const l of linhas) {
     let m;
+    // 2.13 – tabelas escritas com barras (| a | b |) passam a tabelas verdadeiras (também no Word)
+    if (/^\s*\|.*\|\s*$/.test(l) || (tab && /\|/.test(l) && l.trim())) {
+      if (lista) { h += `</${lista}>`; lista = null; }
+      if (/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l)) continue; // linha separadora |---|---|
+      (tab = tab || []).push(celulas(l)); continue;
+    }
+    fecharTab();
     if ((m = l.match(/^\s*#{1,4}\s+(.*)$/))) { fechar(); h += `<h4>${inl(m[1])}</h4>`; }
     else if ((m = l.match(/^\s*[-*•]\s+(.*)$/))) { if (lista !== 'ul') { fechar(); h += '<ul>'; lista = 'ul'; } h += `<li>${inl(m[1])}</li>`; }
     else if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) { if (lista !== 'ol') { fechar(); h += '<ol>'; lista = 'ol'; } h += `<li>${inl(m[1])}</li>`; }
@@ -55,7 +64,7 @@ R.montarAssistente = function () {
     <div id="ass-fio" class="ass-fio"></div>
     <div id="ass-sugestoes" class="ass-sug"></div>
     <form id="ass-form"><div id="ass-anexo" class="ass-anexo oculto"></div>
-      <div class="ass-entrada"><label class="btn-icone" title="Anexar uma captura de ecrã ou um documento (Word, Excel, texto) – também pode colar com Ctrl+V ou arrastar">${R.ic('paperclip', 'p')}<input type="file" id="ass-img" accept="image/*,.docx,.txt,.md,.csv,.xlsx,.xls" hidden></label>
+      <div class="ass-entrada"><label class="btn-icone" title="Anexar uma captura de ecrã ou um documento (Word, Excel, texto) – também pode colar com Ctrl+V ou arrastar">${R.ic('paperclip', 'p')}<input type="file" id="ass-img" data-sem-previa="1" accept="image/*,.pdf,.docx,.txt,.md,.csv,.xlsx,.xls" hidden></label>
       <textarea id="ass-q" rows="1" placeholder="Escreva a sua pergunta…"></textarea><button class="btn prim" id="ass-env" title="Enviar (Enter)">${R.ic('send', 'p')}</button></div>
       <label class="ass-ctx oculto" id="ass-ctx-l"><input type="checkbox" id="ass-ctx" checked> Usar o documento aberto no editor</label><small class="mudo">As respostas podem conter erros – confirme as normas no Boletim da República.</small></form>`;
   document.body.append(fab, pain);

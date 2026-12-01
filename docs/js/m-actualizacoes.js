@@ -6,6 +6,36 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.13.0', d: '2026-12-04', novidades: [
+      'Remunerações (acesso reservado): carregar os recibos de salário do Portal FAE (PDF ou .zip), com abonos, descontos, líquido, NIB e orgânico por mês; o recibo passa a ser a folha de salário de cada funcionário; Declaração de Rendimento, Declaração para Crédito Bancário (com a margem de um terço), Detalhes de Abonos e Descontos e Evolução Salarial em Word; conferência do vencimento com a TSU.',
+      'Folhas de Salários: indicadores de gastos com pessoal (massa salarial, vencimentos base, descontos legais e bancários, líquido, médias, sobreendividamento) por sector, carreira, sexo, vínculo e por tipo de abono ou desconto.',
+      'Originais em alta qualidade: as digitalizações comprimidas guardam o original também na nuvem, à parte e cifrado; «Original» abre-o em qualquer computador ou na versão Web (com o SHA-256 conferido). BI, NUIT, habilitações, despachos, vistos e recibos são comprimidos com menos perda (300 ppp).',
+      'Versão Web: anexar documentos ao processo digital (também do telemóvel) e abrir os originais; pré-visualizar qualquer ficheiro antes de o enviar.',
+      'Extrair para a Ficha: lê no próprio computador o Comprovativo de Contagem de Tempo, o recibo, o BI ou a nomeação (PDF ou Word com texto) e propõe os dados para a ficha, campo a campo; também pelo assistente («preenche a ficha com este documento»), sem enviar dados pessoais.',
+      'Relatórios Periódicos com Índice, Índice de Tabelas, Índice de Figuras e Lista de Siglas e Acrónimos, gerados automaticamente.',
+      'Formação e Capacitação: quem nunca teve formação desde o ingresso, licenciados só com formações curtas e cobertura por sector.',
+      'Formação em Gestão de RH: quatro módulos novos – Carreiras Antigas, Quadro de Pessoal, Mudança de Carreira por Habilitação e Impacto Orçamental.',
+      'Progressão e Promoção: separador Mudança de Carreira (N4 → N3 → N2 → N1 e Instrutor e Técnico Pedagógico, com previsão pelo curso em andamento) e impacto orçamental também das mudanças de carreira.',
+      'Painel e Escolas e Sectores: os cartões filtram a lista (mulheres, docentes, quadro definitivo, mudança de carreira, escolas sem director…).',
+      'Perfil Técnico Sénior (gere tudo menos contas e ligação); Reciclagem de 30 dias e versões anteriores de relatórios e documentos; eliminar relatórios e documentos (quem os criou ou um gestor, com auditoria).',
+      'Livro de Documentos com data e hora, última alteração, «Corrigir» um documento emitido e histórico de versões.',
+      'Feriados com nome e significado, tolerâncias de ponto de um só ano, e feriados na Agenda; intervalo da sincronização à escolha (5 a 60 minutos); Configuração organizada por separadores.',
+      'Sons de notificação à escolha; pull-to-refresh no telemóvel; entrada e formulários empilhados no telemóvel.',
+      'Assistente: tabelas das respostas mostradas como tabelas; aceita PDF com texto.'
+    ], correccoes: [
+      'Tema: deixa de voltar a «Automático» – a fusão da sincronização passa a ser campo a campo (no programa e na versão Web).',
+      'Versão Web: «não ligado à nuvem» nos Pedidos de Acesso – agora aprova e recusa como no programa; mensagens e anexos de mensagens visíveis também na Web.',
+      'Imagens nas mensagens pré-visualizadas logo ao abrir a conversa, também no telemóvel.',
+      'Contraste do tema escuro (balões de mensagens, cartões, etiquetas).',
+      'Word e Excel no visualizador: alinhamentos, avanços, cores, listas numeradas, células unidas e imagens; o conteúdo dos ficheiros passa por um filtro de segurança e o visualizador só abre endereços do próprio programa.',
+      'Imagens: dimensões e proporções verificadas antes de descodificar (protecção contra imagens «bomba»); sem cópia do original não se comprime; guarda-se o nome enviado e o tipo (MIME) original e o derivado.',
+      'Auditoria: o endereço IP é o da própria sessão; depois de 90 dias mostra-se só a rede (ex.: 192.168.1.x) e só o Administrador máximo vê o endereço completo.',
+      'Actualização: a versão anterior fica guardada como «.anterior» para voltar atrás; o ajudante de troca já não usa «-ExecutionPolicy Bypass»; o progresso indica «cerca de» MB.',
+      'Tarefas em segundo plano (envios, caixa de correio, envelopes) terminam antes de fechar o programa; testes sem corridas (go test -race).',
+      'Impacto da promoção calculado a partir do escalão actual.'
+    ]
+  },
+  {
     v: '2.12.0', d: '2026-12-03', novidades: [
       'Visualizador próprio do programa: os PDF desenham-se dentro do programa (também no telemóvel, onde antes não abriam), imagens com zoom, Word, Excel e texto, com «Guardar uma Cópia», «Imprimir» e «Fechar» sempre à vista. Os anexos (por exemplo as fichas de classificação) abrem aqui primeiro, em vez de irem logo para o leitor de PDF do Windows.',
       'Menu do utilizador novo (clique na fotografia ou no nome): tema, preferências, palavra-passe, leitura e acessibilidade, novidades, visita guiada, Guião, bloquear e sair – também no telemóvel.',
@@ -324,7 +354,7 @@ R.instalarActualizacao = async function (e) {
         vista = Math.max(vista, real);
         R.$('#act-b').style.width = vista + '%'; R.$('#act-p').textContent = Math.floor(vista) + '%';
         R.$('#act-msg').textContent = p.fase.charAt(0).toUpperCase() + p.fase.slice(1) + '…';
-        R.$('#act-mb').textContent = `${R.num(p.feito / 1048576, 1)} de ${R.num(p.total / 1048576, 1)} MB`;
+        R.$('#act-mb').textContent = `cerca de ${R.num(p.feito / 1048576, 1)} de ${R.num(p.total / 1048576, 1)} MB`; // 2.13 – a contagem durante a transferência é estimada
         R.$('#act-v').textContent = vel ? R.num(vel * 8 / 1048576, 1) + ' Mbit/s' : '';
         R.$('#act-t').textContent = vel && vista < 100 ? 'faltam cerca de ' + R.fmtTempo((p.total - p.feito) / vel) : '';
       }

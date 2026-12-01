@@ -15,7 +15,7 @@ R.mostrarEntrada = function (msg) {
   e.innerHTML = `${R.arteEntrada()}<div class="entrada-form"><form class="cartao-entrada" id="f-entrar"><h2>Entrar</h2><p class="mudo" style="margin-top:0">Use as suas credenciais do SGRH.</p>
    ${msg ? `<div class="caixa-info aviso">${R.esc(msg)}</div>` : ''}
    ${R.estadoServidor && R.estadoServidor.https === false && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost' ? '<div class="caixa-info perigo">Ligação sem cifra. Use o endereço https:// indicado pelo Administrador.</div>' : ''}
-   <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" required></div></div>
+   <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" enterkeyhint="go" required></div></div>
    <button class="btn prim" style="width:100%;justify-content:center;margin-top:18px;padding:11px">${R.ic('log-out')} Entrar</button>
    <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div></form></div>`;
   R.$('#e-u').focus();

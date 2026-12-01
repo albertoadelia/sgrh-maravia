@@ -24,7 +24,7 @@ R.cssDocumentos = function (paisagem) {
  table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #8a8a8a;padding:3px 6px;text-align:left;vertical-align:top;font-size:${d.tamTabela}pt;line-height:1.2}
  th{background:${fundoCab};color:${tintaCab};font-weight:bold}tr:nth-child(even) td{background:none}
  h1,h2,h3,h4{color:#111;margin:12pt 0 6pt;line-height:1.2}h1{font-size:${d.tamanho + 4}pt}h2{font-size:${d.tamanho + 1}pt;text-transform:uppercase}h3{font-size:${d.tamanho}pt}
- .doc{font-family:${fam};font-size:${d.tamanho}pt;line-height:${d.entrelinha}}.doc table th{background:${fundoCab};color:${tintaCab}}
+ .doc{font-family:${fam};font-size:${d.tamanho}pt;line-height:${d.entrelinha}}.doc *:not(code):not(pre){font-family:inherit!important}.doc table th{background:${fundoCab};color:${tintaCab}}
  table.tab-rel th{background:${fundoCab};color:${tintaCab}}.rel-doc h2{color:#111}.rel-doc h3{color:#111}
  .fonte{font-size:${Math.max(8, d.tamanho - 3)}pt;font-style:italic;text-align:left!important;margin-top:2px}.leg-tab{text-align:left!important;margin:10px 0 2px;font-weight:bold}
  tr.total td{background:#f0f0f0!important;font-weight:bold}.assin{margin-top:40px;text-align:center}.peq{font-size:${Math.max(8, d.tamanho - 3)}pt;color:#555}.num{text-align:right}.centro{text-align:center}

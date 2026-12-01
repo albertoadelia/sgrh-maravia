@@ -85,6 +85,7 @@ R.rota('/folhas', function (el) {
       { nome: 'Abaixo de 1 terço', linhas: [['Nome', 'NUIT', 'Orgânico', 'Total abonos', 'Descontos bancários', 'Líquido', '% do bruto']].concat(lst.filter(x => { const fs = x.folhaSalario || x; return fs.liquido < fs.totalAbonos / 3; }).map(x => { const fs = x.folhaSalario || x; return [x.nome, fs.nuit || x.nuit, fs.unidadeFolha, fs.totalAbonos, fs.descontosBancarios, fs.liquido, Math.round(1000 * fs.liquido / fs.totalAbonos) / 10]; })) }],
       { titulo: 'Folha de salários – abonos e descontos por funcionário' });
   };
+  if (comFolha.length) R.$('#fo-res').insertAdjacentHTML('beforebegin', R.indicadoresFolha(comFolha)); // 2.13
   const bx = R.$('#fo-xls'); if (bx) bx.onclick = () => xlsFolha(comFolha.map(f => Object.assign({ nuit: f.nuit }, f)), 'Folha de salarios ' + (comFolha[0] || {}).folhaSalario.mes);
   const mostrar = () => {
     const L = st.linhas; if (!L) return;
@@ -126,3 +127,23 @@ R.rota('/folhas', function (el) {
   };
   mostrar();
 });
+
+/* 2.13 – indicadores de gastos com pessoal a partir da última folha registada */
+R.indicadoresFolha = function (lst) {
+  const fs = f => f.folhaSalario, soma = (a, g) => Math.round(100 * a.reduce((s, x) => s + (+g(x) || 0), 0)) / 100;
+  const bruto = soma(lst, f => fs(f).totalAbonos), desc = soma(lst, f => fs(f).totalDescontos), banc = soma(lst, f => fs(f).descontosBancarios), liq = soma(lst, f => fs(f).liquido);
+  const venc = soma(lst, f => fs(f).vencimentoBase), legais = Math.round(100 * (desc - banc)) / 100;
+  const grupo = (chave) => { const m = {}; lst.forEach(f => { const k = chave(f) || '(sem indicação)'; const g = m[k] = m[k] || { k, n: 0, b: 0, l: 0, bc: 0 }; g.n++; g.b += +fs(f).totalAbonos || 0; g.l += +fs(f).liquido || 0; g.bc += +fs(f).descontosBancarios || 0; }); return Object.values(m).sort((a, b) => b.b - a.b); };
+  const tab = (tit, rows) => `<h4 style="margin:14px 0 6px">${tit}</h4><div class="tabela-env"><table class="tab"><thead><tr><th>Grupo</th><th class="num">Pessoas</th><th class="num">Bruto (MT)</th><th class="num">% do bruto</th><th class="num">Média por pessoa</th><th class="num">Descontos bancários</th><th class="num">Líquido</th></tr></thead><tbody>${rows.map(g => `<tr><td>${R.esc(g.k)}</td><td class="num">${g.n}</td><td class="num">${R.num(Math.round(g.b))}</td><td class="num">${R.pct(g.b, bruto)}</td><td class="num">${R.num(Math.round(g.b / g.n))}</td><td class="num">${R.num(Math.round(g.bc))}</td><td class="num">${R.num(Math.round(g.l))}</td></tr>`).join('')}</tbody></table></div>`;
+  const abonos = {}; lst.forEach(f => (fs(f).abonos || []).forEach(a => { const x = abonos[a.codigo] = abonos[a.codigo] || { k: a.codigo + ' – ' + a.descricao, n: 0, v: 0 }; x.n++; x.v += a.valor; }));
+  const descs = {}; lst.forEach(f => (fs(f).descontos || []).forEach(a => { const x = descs[a.codigo] = descs[a.codigo] || { k: a.codigo + ' – ' + a.descricao, n: 0, v: 0, b: R.BANCOS_FOLHA.includes(a.codigo) }; x.n++; x.v += a.valor; }));
+  const topo = (o, t) => `<h4 style="margin:14px 0 6px">${t}</h4><div class="tabela-env"><table class="tab"><thead><tr><th>Código</th><th class="num">Pessoas</th><th class="num">Total (MT)</th><th class="num">% do bruto</th></tr></thead><tbody>${Object.values(o).sort((a, b) => b.v - a.v).slice(0, 12).map(x => `<tr><td>${R.esc(x.k)}${x.b ? ' <span class="etiqueta azul">bancário</span>' : ''}</td><td class="num">${x.n}</td><td class="num">${R.num(Math.round(x.v))}</td><td class="num">${R.pct(x.v, bruto)}</td></tr>`).join('')}</tbody></table></div>`;
+  const endiv = lst.filter(f => fs(f).liquido < fs(f).totalAbonos / 3).length, comBanc = lst.filter(f => fs(f).descontosBancarios > 0).length;
+  const un = f => (R.porId('unidades', f.unidadeId) || {}).nome || fs(f).unidadeFolha;
+  return `<div class="cartao" style="margin-top:16px"><h3>${R.ic('chart-column')} Indicadores de Gastos com Pessoal – ${R.esc(R.uniq(lst.map(f => fs(f).mes)).sort().slice(-1)[0] || '')}</h3>
+    <div class="grelha g4"><div class="kpi"><span class="rot">Massa salarial bruta (mês)</span><span class="val">${R.num(Math.round(bruto))}</span><span class="sub">≈ ${R.num(Math.round(bruto * 12))} MT por ano</span></div><div class="kpi"><span class="rot">Vencimentos base</span><span class="val">${R.num(Math.round(venc))}</span><span class="sub">${R.pct(venc, bruto)} do bruto; o resto são subsídios e bónus</span></div><div class="kpi"><span class="rot">Descontos legais e sociais</span><span class="val">${R.num(Math.round(legais))}</span><span class="sub">${R.pct(legais, bruto)} do bruto</span></div><div class="kpi"><span class="rot">Descontos bancários</span><span class="val">${R.num(Math.round(banc))}</span><span class="sub">${comBanc} pessoas (${R.pct(comBanc, lst.length)}) com créditos</span></div>
+    <div class="kpi"><span class="rot">Total líquido pago</span><span class="val">${R.num(Math.round(liq))}</span><span class="sub">${R.pct(liq, bruto)} do bruto</span></div><div class="kpi"><span class="rot">Bruto médio por pessoa</span><span class="val">${R.num(Math.round(bruto / lst.length))}</span></div><div class="kpi"><span class="rot">Líquido médio por pessoa</span><span class="val">${R.num(Math.round(liq / lst.length))}</span></div><div class="kpi"><span class="rot">Líquido abaixo de 1 terço do bruto</span><span class="val">${endiv}</span><span class="sub">${R.pct(endiv, lst.length)} – risco de sobreendividamento</span></div></div>
+    <details style="margin-top:10px"><summary><b>Ver os gastos por sector, carreira, sexo e tipo de abono ou desconto</b></summary>
+    ${tab('Por sector / escola', grupo(un))}${tab('Por carreira', grupo(f => R.familiaCarreira ? R.familiaCarreira(f.carreira) : f.carreira))}${tab('Por sexo', grupo(f => f.sexo === 'F' ? 'Mulheres' : f.sexo === 'M' ? 'Homens' : ''))}${tab('Por vínculo', grupo(f => f.provimento || f.vinculo || f.relacaoQuadro))}
+    ${topo(abonos, 'Abonos com maior peso')}${topo(descs, 'Descontos com maior peso')}</details></div>`;
+};

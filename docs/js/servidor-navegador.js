@@ -17,13 +17,13 @@
   const enc = new TextEncoder(), dec = new TextDecoder();
   const MAGIC = enc.encode('SGRHBAK2');
   const PARTE_MAX = 18 << 20;
-  const COLECOES = ['agenda', 'anexos', 'ausencias', 'avaliacoes', 'documentos', 'excepcoes', 'formacoes', 'funcionarios', 'mensagens', 'movimentos', 'planificacao', 'potencial', 'previdencia', 'processos', 'provasVida', 'quadro', 'relatorios', 'requisicoes', 'sugestoes', 'unidades', 'utilizadores'];
-  const PREFIXO = { funcionarios: 'F', unidades: 'U', movimentos: 'M', ausencias: 'A', avaliacoes: 'AV', formacoes: 'FO', requisicoes: 'RQ', quadro: 'Q', documentos: 'D', anexos: 'AX', potencial: 'P', agenda: 'AG', utilizadores: 'UT', planificacao: 'PL', processos: 'PR', excepcoes: 'EX', sugestoes: 'SG', relatorios: 'RL', previdencia: 'PV', provasVida: 'VD', mensagens: 'MS' };
+  const COLECOES = ['agenda', 'anexos', 'ausencias', 'avaliacoes', 'documentos', 'excepcoes', 'formacoes', 'funcionarios', 'mensagens', 'movimentos', 'planificacao', 'potencial', 'previdencia', 'processos', 'provasVida', 'quadro', 'relatorios', 'remuneracoes', 'requisicoes', 'sugestoes', 'unidades', 'utilizadores'];
+  const PREFIXO = { funcionarios: 'F', unidades: 'U', movimentos: 'M', ausencias: 'A', avaliacoes: 'AV', formacoes: 'FO', requisicoes: 'RQ', quadro: 'Q', documentos: 'D', anexos: 'AX', potencial: 'P', agenda: 'AG', utilizadores: 'UT', planificacao: 'PL', processos: 'PR', excepcoes: 'EX', sugestoes: 'SG', relatorios: 'RL', previdencia: 'PV', provasVida: 'VD', mensagens: 'MS', remuneracoes: 'RM' };
   const NAO_WEB = []; // 2.12 – as mensagens privadas também na Web (continuam cifradas por pessoa)
-  const OBRIG = { funcionarios: ['nome'], unidades: ['nome'], movimentos: ['funcionarioId', 'tipo', 'data'], ausencias: ['funcionarioId', 'tipo', 'inicio'], avaliacoes: ['funcionarioId', 'ano'], formacoes: ['funcionarioId', 'titulo'], requisicoes: ['funcionarioId', 'requisitante', 'dataSaida'], agenda: ['titulo', 'data'], processos: ['especie', 'dataEntrada'], sugestoes: ['titulo', 'descricao'], relatorios: ['titulo', 'de', 'ate'], previdencia: ['funcionarioId', 'tipo'], provasVida: ['funcionarioId', 'ano', 'mes'], utilizadores: ['utilizador', 'perfil'] };
+  const OBRIG = { funcionarios: ['nome'], unidades: ['nome'], movimentos: ['funcionarioId', 'tipo', 'data'], ausencias: ['funcionarioId', 'tipo', 'inicio'], avaliacoes: ['funcionarioId', 'ano'], formacoes: ['funcionarioId', 'titulo'], requisicoes: ['funcionarioId', 'requisitante', 'dataSaida'], agenda: ['titulo', 'data'], processos: ['especie', 'dataEntrada'], sugestoes: ['titulo', 'descricao'], relatorios: ['titulo', 'de', 'ate'], previdencia: ['funcionarioId', 'tipo'], provasVida: ['funcionarioId', 'ano', 'mes'], remuneracoes: ['funcionarioId', 'mes'], utilizadores: ['utilizador', 'perfil'] };
   const SENSIVEIS = ['bi', 'biEmissao', 'biValidade', 'biLocal', 'nuit', 'nib', 'banco', 'telefone', 'telefone2', 'email', 'endereco', 'contactoEmergencia', 'nomePai', 'nomeMae', 'estadoCivil', 'observacoes', 'folhaSalario'];
   const SAUDE = ['Licença por doença', 'Junta de saúde'];
-  const RESERVADAS = { 'Previdência social': 'previdencia', 'Saúde (confidencial)': 'confidencial' };
+  const RESERVADAS = { 'Previdência social': 'previdencia', 'Saúde (confidencial)': 'confidencial', 'Recibo de salário': 'remuneracoes' };
 
   /* ---------------- utilitários ---------------- */
   const agora = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
@@ -127,6 +127,24 @@
 
   /* fusão a três vias, igual à do programa */
   const quando = d => d ? (d.actualizadoEm || d.criadoEm || '') : '';
+  const VOLATEIS = new Set(['actualizadoEm', 'actualizadoPor', 'ultimoAcesso', 'visto', 'ultimaEntrada', 'lidas']);
+  const fundirCampos = (b, l, r, remMaisRecente) => {
+    const out = {}; let choque = false; const NADA = '\u0000';
+    new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(r)]).forEach(k => {
+      const cb = k in b ? goJSON(b[k]) : NADA, cl = k in l ? goJSON(l[k]) : NADA, cr = k in r ? goJSON(r[k]) : NADA;
+      let v, tem;
+      if (cl === cr) [v, tem] = [l[k], k in l];
+      else if (cl === cb) [v, tem] = [r[k], k in r];
+      else if (cr === cb) [v, tem] = [l[k], k in l];
+      else {
+        const eo = x => x && typeof x === 'object' && !Array.isArray(x);
+        if (eo(l[k]) && eo(r[k])) { const [sub, ch] = fundirCampos(eo(b[k]) ? b[k] : {}, l[k], r[k], remMaisRecente); [v, tem] = [sub, true]; choque = choque || ch; }
+        else { if (!VOLATEIS.has(k)) choque = true; [v, tem] = remMaisRecente ? [r[k], k in r] : [l[k], k in l]; }
+      }
+      if (tem) out[k] = v;
+    });
+    return [out, choque];
+  };
   const fundir = (col, base, local, remoto) => {
     const res = {}, cf = [], ids = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remoto)]);
     ids.forEach(id => {
@@ -135,6 +153,11 @@
       if (cl === cr) { if (l) res[id] = l; }
       else if (cl === cb) { if (r) res[id] = r; }
       else if (cr === cb) { if (l) res[id] = l; }
+      else if (b && l && r) { // 2.12 – mudou dos dois lados: fundir campo a campo (igual ao programa)
+        const rec = quando(r) > quando(l); const [m, choque] = fundirCampos(b, l, r, rec);
+        res[id] = m;
+        if (choque) cf.push({ id: novoID('CF'), colecao: col, registo: id, data: agora(), escolhida: (rec ? 'nuvem' : 'local') + ' (campos fundidos)', motivo: 'o mesmo campo alterado nos dois computadores', local: l, remota: r });
+      }
       else {
         let esc = l, outra = r, qual = 'local';
         if (!l || (r && quando(r) > quando(l))) { esc = r; outra = l; qual = 'nuvem'; }
@@ -160,7 +183,7 @@
     });
     return out;
   };
-  const colecoesDaSessao = () => COLECOES.filter(c => !NAO_WEB.includes(c) && (c !== 'previdencia' || temAcesso('previdencia') || temAcesso('confidencial')));
+  const colecoesDaSessao = () => COLECOES.filter(c => !NAO_WEB.includes(c) && (c !== 'previdencia' || temAcesso('previdencia') || temAcesso('confidencial')) && (c !== 'remuneracoes' || temAcesso('remuneracoes')));
   let syncEmCurso = null;
   const sincronizar = (motivo, aoProgresso) => syncEmCurso || (syncEmCurso = (async () => {
     S.sync = { activa: true, fase: 'a ligar', pct: 2, inicio: agora() };
@@ -223,6 +246,9 @@
           const k = 'auditoria/' + disp + '.jsonl', b = enc.encode(S.aud.map(x => goJSON(x)).join('\n') + '\n'), s = await sha256hex(b);
           if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp }; mudou = true; }
         }
+        // 2.13 – anexos enviados nesta versão Web: o ficheiro já está na nuvem; falta só a entrada no manifesto
+        const pendF = (await lerCifrado('pend-fich').catch(() => null)) || [];
+        pendF.forEach(pf => { const e = man.entradas[pf.k]; if (!e || e.sha !== pf.sha) { man.entradas[pf.k] = { sha: pf.sha, obj: pf.obj, partes: pf.partes, tam: pf.tam, mod: pf.mod, disp }; mudou = true; } });
         if (mudou || rev === 0) {
           prog('a confirmar', 96);
           man.esquema = 1; man.sistema = 'SGRH-Maravia';
@@ -230,6 +256,7 @@
           catch (e) { if (/revisão/.test(e.message) && tent < 2) continue; throw e; }
         } else S.est.revisao = rev;
         S.est.ultimaSync = agora(); S.est.ultimoErro = ''; await persistirEst();
+        if (pendF.length) { const resto = ((await lerCifrado('pend-fich').catch(() => null)) || []).filter(x => !pendF.some(y => y.k === x.k && y.sha === x.sha)); await guardarCifrado('pend-fich', resto); }
         registarAparelho().catch(() => { });
         resumo.fim = agora();
         S.sync = { activa: false, fase: 'concluída', pct: 100, ultimo: resumo };
@@ -279,7 +306,12 @@
   const mimeDe = n => MIME[(String(n).split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
   const casarFich = url => {
     let u; try { u = new URL(url, location.href); } catch (e) { return null; }
-    if (u.origin !== location.origin || /\/api\//.test(u.pathname)) return null;
+    if (u.origin !== location.origin) return null;
+    const mm = u.pathname.match(/\/api\/mensagens\/([A-Za-z0-9_-]+)\/anexos\/(\d+)$/);
+    if (mm) return { tipo: 'msg', rel: mm[1] + '/' + mm[2], baixar: u.searchParams.get('baixar') === '1' };
+    const mo = u.pathname.match(/\/api\/anexos\/([A-Za-z0-9_-]+)\/original$/); // 2.13 – original em alta qualidade
+    if (mo) return { tipo: 'orig', rel: mo[1], baixar: u.searchParams.get('baixar') === '1' };
+    if (/\/api\//.test(u.pathname)) return null;
     const m = u.pathname.match(RE_FICH); if (!m) return null;
     let rel; try { rel = m[2].split('/').map(decodeURIComponent).join('/'); } catch (e) { rel = m[2]; }
     return { tipo: m[1], rel, baixar: u.searchParams.get('baixar') === '1' };
@@ -290,19 +322,43 @@
     if (tipo === 'anexos') {
       if (S.sess.perfil === 'Consulta' && !Object.values(S.cols.funcionarios || {}).some(f => f.foto === rel)) return [403, 'O perfil Consulta não pode abrir documentos anexados.'];
       const a = Object.values(S.cols.anexos || {}).find(x => x.ficheiro === rel);
-      if (a && !docVisivel('anexos', a)) return [403, 'Documento reservado (Previdência Social).'];
+      if (a && !docVisivel('anexos', a)) return [403, 'Documento reservado (sem o acesso necessário).'];
     }
     return null;
   };
-  const nomeFich = (tipo, rel) => { if (tipo === 'anexos') { const a = Object.values(S.cols.anexos || {}).find(x => x.ficheiro === rel); if (a && a.nomeOriginal) return a.nomeOriginal; } return rel.split('/').pop(); };
+  const anexoMsg = rel => { const [id, n] = rel.split('/'); const d = (S.cols.mensagens || {})[id]; return [d, d && (d.anexos || [])[+n]]; };
+  const nomeFich = (tipo, rel) => { if (tipo === 'orig') { const a = (S.cols.anexos || {})[rel] || {}; return a.nomeEnviado || a.nomeOriginal || 'original'; } if (tipo === 'msg') { const a = anexoMsg(rel)[1]; return a ? a.nome : 'anexo'; } return nomeFich0(tipo, rel); };
+  const nomeFich0 = (tipo, rel) => { if (tipo === 'anexos') { const a = Object.values(S.cols.anexos || {}).find(x => x.ficheiro === rel); if (a && a.nomeOriginal) return a.nomeOriginal; } return rel.split('/').pop(); };
   const emCurso = new Map(), urlsBlob = new Map();
   const obterFicheiro = (tipo, rel) => {
     const k = tipo + '/' + rel;
     if (emCurso.has(k)) return emCurso.get(k);
     const p = (async () => {
       await pronto();
+      if (tipo === 'msg') { // 2.13 – anexo de mensagem: cifrado com a chave da própria mensagem
+        if (!S.sess) { const e = new Error('Sessão expirada.'); e.st = 401; throw e; }
+        const [d, a] = anexoMsg(rel);
+        if (!d || !destinatarioMsg(d) || !a) { const e = new Error('Anexo inexistente.'); e.st = 404; throw e; }
+        if (a.expirado === true || (a.expira && String(a.expira) < agora().slice(0, 10))) { const e = new Error('Este anexo já não está disponível (passou o prazo de guarda).'); e.st = 410; throw e; }
+        if (!a.obj) { const e = new Error('O anexo ainda não chegou à nuvem: o computador de onde foi enviado tem de sincronizar.'); e.st = 404; throw e; }
+        const cif = await obterObjecto(a.obj, a.partes);
+        return new Blob([await decifrar(await chaveDaMsg(d), cif)], { type: a.tipo || mimeDe(a.nome) });
+      }
+      if (tipo === 'orig') {
+        if (!S.sess) { const e = new Error('Sessão expirada.'); e.st = 401; throw e; }
+        const a = (S.cols.anexos || {})[rel];
+        if (!a) { const e = new Error('Anexo inexistente.'); e.st = 404; throw e; }
+        if (S.sess.perfil === 'Consulta' || !docVisivel('anexos', a)) { const e = new Error('Documento reservado.'); e.st = 403; throw e; }
+        if (!a.sha256Original || !a.originalNuvem) { const e = new Error('O original em alta qualidade ainda não está na nuvem: o computador onde o documento foi anexado tem de sincronizar.'); e.st = 404; throw e; }
+        const ck = kNS('fo:' + a.sha256Original); let claro = null;
+        const g = await idbGet(ck).catch(() => null); if (g) { try { claro = await decifrar(S.chave, new Uint8Array(g)); } catch (e) { claro = null; } }
+        if (!claro) { claro = await obterObjecto('orig-' + a.sha256Original.slice(0, 32), a.originalNuvem); if (await sha256hex(claro) !== a.sha256Original) { const e = new Error('O original recebido não confere (SHA-256 diferente).'); e.st = 502; throw e; } cifrar(S.chave, claro).then(c => idbSet(ck, c)).catch(() => { }); }
+        auditar('anexos:original', 'anexos', rel, 'Abriu o original em alta qualidade');
+        return new Blob([claro], { type: a.mimeOriginal || mimeDe(a.nomeEnviado || a.nomeOriginal || '') });
+      }
       const rec = recusaFich(tipo, rel); if (rec) { const e = new Error(rec[1]); e.st = rec[0]; throw e; }
       let ent = S.man && S.man.entradas[k];
+      if (!ent || ent.apagado) { const pf = ((await lerCifrado('pend-fich').catch(() => null)) || []).find(x => x.k === k); if (pf) ent = pf; }
       if (!ent || ent.apagado) { const [m] = await obterManifesto(); S.man = m; ent = m.entradas[k]; }
       if (!ent || ent.apagado) { const e = new Error('Este ficheiro ainda não chegou à nuvem: o computador onde foi guardado tem de sincronizar primeiro.'); e.st = 404; throw e; }
       const ck = kNS('fx:' + ent.sha);
@@ -476,6 +532,56 @@
     }
     return local;
   };
+
+  /* ---------------- 2.13: pedidos de acesso também na versão Web (o mesmo objecto cifrado da nuvem) ---------------- */
+  const chavePedidos = async () => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(S.lig.s + '|pedidos-acesso|v1')));
+  const codigoInstituicao = async () => { const h = await hmacHex(S.lig.s, 'codigo-instituicao|v1'); return String(parseInt(h.slice(0, 8), 16) % 1000000).padStart(6, '0'); };
+  const lerPedidos = async () => { const o = await pedidoNuvem({ accao: 'obter', nome: 'pedidos-acesso.bin' }); if (!o.conteudo) return []; return JSON.parse(dec.decode(await decifrar(await chavePedidos(), deB64(o.conteudo)))) || []; };
+  const gravarPedidos = async l => {
+    const lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    let k = l.filter(p => p.estado === 'pendente' || String(p.criado) >= lim); if (k.length > 200) k = k.slice(-200);
+    const c = await cifrar(await chavePedidos(), enc.encode(JSON.stringify(k)));
+    await pedidoNuvem({ accao: 'guardar', nome: 'pedidos-acesso.bin', sha: await sha256hex(c), conteudo: b64(c) });
+  };
+  const rotasAcesso = async (cam, met, corpo) => {
+    if (cam === '/api/acesso/pedidos') {
+      if (S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores vêem os pedidos de acesso.');
+      const codigo = await codigoInstituicao();
+      try {
+        const l = await lerPedidos();
+        return R200({ ligado: true, codigo, pedidos: l.slice().reverse().map(p => ({ id: p.id, nome: p.nome, utilizador: p.utilizador, email: p.email, telefone: p.telefone, cargo: p.cargo, local: p.local, perfilPedido: p.perfilPedido, motivo: p.motivo, criado: p.criado, computador: p.computador, estado: p.estado, resposta: { por: (p.resposta || {}).por, quando: (p.resposta || {}).quando, perfil: (p.resposta || {}).perfil, motivo: (p.resposta || {}).motivo } })) });
+      } catch (e) { return R200({ ligado: true, erro: e.message, codigo, pedidos: [] }); }
+    }
+    if (cam === '/api/acesso/decidir' && met === 'POST') {
+      if (S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores decidem os pedidos de acesso.');
+      const q = corpo || {}; let perfil = ['Administrador', 'Técnico de RH', 'Técnico Sénior', 'Consulta'].includes(q.perfil) ? q.perfil : 'Consulta';
+      if (q.aprovar && (perfil === 'Administrador' || q.maximo) && !S.sess.maximo) return ERR(403, 'Só o Administrador máximo pode dar o perfil de Administrador.');
+      const l = await lerPedidos(); const p = l.find(x => x.id === q.id);
+      if (!p || p.estado !== 'pendente') return ERR(404, 'Pedido não encontrado ou já decidido.');
+      const resp = { por: S.sess.login, quando: agora(), motivo: String(q.motivo || '').trim() };
+      if (q.aprovar) {
+        if (Object.values(S.cols.utilizadores).some(u => u.utilizador === p.utilizador)) return ERR(409, 'Já existe uma conta com esse utilizador.');
+        const ef = await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+        const pub = await crypto.subtle.importKey('raw', deB64(p.pub), { name: 'X25519' }, true, []);
+        const seg = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: pub }, ef.privateKey, 256));
+        const k = new Uint8Array(await crypto.subtle.digest('SHA-256', juntar(seg, enc.encode('|sgrh-acesso|v1'))));
+        const id = novoID('UT'), t = agora();
+        S.cols.utilizadores[id] = { id, utilizador: p.utilizador, nome: p.nome, email: p.email, telefone: p.telefone, cargo: p.cargo, perfil, maximo: !!(q.maximo && S.sess.maximo), activo: true, hash: p.hash, salt: p.salt, iteracoes: 210000, acessos: q.acessos || [], unidadeId: q.unidadeId || '', criadoEm: t, criadoPor: S.sess.login, origem: 'pedido de acesso', actualizadoEm: t };
+        await persistir('utilizadores'); alterou();
+        resp.perfil = perfil; resp.efemera = b64(new Uint8Array(await crypto.subtle.exportKey('raw', ef.publicKey))); resp.chave = b64(await cifrar(k, S.chave));
+        p.estado = 'aprovado'; auditar('criar', 'utilizadores', id, 'Aprovou o pedido de acesso de ' + p.nome + ' (' + perfil + ')');
+      } else { p.estado = 'recusado'; auditar('recusar acesso', 'sistema', '', 'Recusou o pedido de acesso de ' + p.nome); }
+      p.resposta = resp; p.hash = ''; p.salt = '';
+      await gravarPedidos(l);
+      if (q.aprovar) sincronizar('conta aprovada').catch(() => { });
+      const corpoEmail = q.aprovar ? `Caro(a) ${p.nome},\n\nO seu pedido de acesso ao SGRH-Marávia foi aprovado com o perfil «${perfil}».\n\nAbra o SGRH-Marávia no computador onde fez o pedido e clique em «Já fiz um pedido – ver a resposta»; depois entre com o utilizador «${p.utilizador}» e a palavra-passe que escolheu.\n\nRepartição de Recursos Humanos` : `Caro(a) ${p.nome},\n\nO seu pedido de acesso ao SGRH-Marávia não foi aprovado.${resp.motivo ? '\n\nMotivo: ' + resp.motivo : ''}\n\nRepartição de Recursos Humanos`;
+      const ass = q.aprovar ? '[SGRH-Marávia] O seu acesso foi aprovado' : '[SGRH-Marávia] Pedido de acesso não aprovado';
+      if (p.email) sha256hex(enc.encode(p.email + '\n' + ass + '\n' + corpoEmail)).then(sh => pedidoNuvem({ accao: 'aviso', nome: 'aviso', sha: sh, para: p.email, assunto: ass, corpo: corpoEmail })).catch(() => { });
+      return R200({ ok: true, estado: p.estado });
+    }
+    return null;
+  };
+
   /* ---------------- 2.12: mensagens privadas também na versão Web ----------------
      As mesmas chaves do programa (X25519): a chave privada vem da conta, trancada com a palavra-passe,
      e só é aberta em memória depois de entrar. Nem o serviço da nuvem nem o GitHub lêem as mensagens. */
@@ -539,7 +645,7 @@
     }
     if (cam === '/api/mensagens' && met === 'POST') {
       const texto = String(corpo.texto || '').trim();
-      if (Array.isArray(corpo.anexos) && corpo.anexos.length) return ERR(400, 'Por agora, os anexos nas mensagens só se enviam pelo programa do computador.');
+      if (Array.isArray(corpo.anexos) && corpo.anexos.length > 5) return ERR(400, 'No máximo 5 anexos por mensagem.');
       if (!texto || texto.length > 8000) return ERR(400, 'Escreva a mensagem (até 8000 caracteres).');
       if (corpo.todos && S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores enviam orientações a todos.');
       if (!S.msgPriv) return ERR(409, 'Para usar as mensagens, termine a sessão e volte a entrar (é preciso a sua palavra-passe para abrir a sua chave).');
@@ -552,8 +658,15 @@
       const chaves = {}, para = [];
       for (const [lg, p] of Object.entries(pubs)) { try { chaves[lg] = await trancarPara(p, chave); if (lg !== S.sess.login) para.push(lg); } catch (e) { } }
       const t = agora();
+      // 2.13 – anexos também pela versão Web: cifrados com a chave da mensagem e enviados para a nuvem
+      const anexos = []; const expira = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+      for (const [i, a] of (corpo.anexos || []).entries()) {
+        const b = deB64(a.dados || ''); if (b.length > 25 * 1048576) return ERR(400, `O anexo «${a.nome}» tem mais de 25 MB.`);
+        const obj = 'msg-' + aleat(16); const partes = await guardarObjecto(obj, await cifrar(chave, b));
+        anexos.push({ nome: String(a.nome || 'anexo-' + (i + 1)).replace(/[\\/:*?"<>|]/g, '_'), tipo: a.tipo || mimeDe(a.nome || ''), tam: b.length, expira, obj, partes });
+      }
       S.cols.mensagens = S.cols.mensagens || {};
-      S.cols.mensagens[id] = { id, de: S.sess.login, deNome: S.sess.nome, para, todos: !!corpo.todos, orientacao: !!corpo.orientacao && S.sess.perfil === 'Administrador', resposta: corpo.resposta || '', quando: t, cif: b64(cif), chaves, lidas: { [S.sess.login]: t }, criadoEm: t, actualizadoEm: t };
+      S.cols.mensagens[id] = { id, de: S.sess.login, anexos, deNome: S.sess.nome, para, todos: !!corpo.todos, orientacao: !!corpo.orientacao && S.sess.perfil === 'Administrador', resposta: corpo.resposta || '', quando: t, cif: b64(cif), chaves, lidas: { [S.sess.login]: t }, criadoEm: t, actualizadoEm: t };
       await persistir('mensagens'); alterou();
       return R200({ ok: true, id, semChave });
     }
@@ -586,10 +699,11 @@
     if (col === 'utilizadores') return S.sess.perfil === 'Administrador';
     if (col === 'mensagens') return false;
     if (col === 'previdencia') return temAcesso('previdencia') || temAcesso('confidencial');
+    if (col === 'remuneracoes') return temAcesso('remuneracoes');
     if (S.sess.perfil === 'Consulta' && ['avaliacoes', 'requisicoes', 'excepcoes', 'processos', 'relatorios'].includes(col)) return false;
     return true;
   };
-  const acessoDoc = (col, d) => col === 'previdencia' ? (d.confidencial === true ? 'confidencial' : 'previdencia') : col === 'anexos' ? (RESERVADAS[d.categoria] || '') : '';
+  const acessoDoc = (col, d) => col === 'remuneracoes' ? 'remuneracoes' : col === 'previdencia' ? (d.confidencial === true ? 'confidencial' : 'previdencia') : col === 'anexos' ? (RESERVADAS[d.categoria] || '') : '';
   const docVisivel = (col, d) => { if (col === 'sugestoes' && S.sess.perfil === 'Consulta') return d.criadoPor === S.sess.login; const a = acessoDoc(col, d); return a ? temAcesso(a) : true; };
   const redigir = (col, d, perfil) => {
     if (col === 'utilizadores') { const o = Object.assign({}, d); ['hash', 'salt', 'chavePrivCif', 'salMsg'].forEach(k => delete o[k]); return o; }
@@ -604,7 +718,7 @@
   const publicUser = u => { const o = redigir('utilizadores', u); if (o.mudarSenha === true && o.senhaDefinidaPor !== 'administrador') o.mudarSenha = false; return o; };
   const podeEscrever = col => {
     if (col === 'mensagens' || NAO_WEB.includes(col)) return false;
-    switch (S.sess.perfil) { case 'Administrador': return col !== 'utilizadores' || S.sess.maximo; case 'Técnico de RH': return col !== 'utilizadores'; case 'Consulta': return col === 'sugestoes'; }
+    switch (S.sess.perfil) { case 'Administrador': return col !== 'utilizadores' || S.sess.maximo; case 'Técnico Sénior': case 'Técnico de RH': return col !== 'utilizadores'; case 'Consulta': return col === 'sugestoes'; }
     return false;
   };
   const cfgSessao = () => {
@@ -634,6 +748,53 @@
   /* ---------------- rotas ---------------- */
   const R200 = o => [200, o];
   const ERR = (st, m) => [st, { erro: m }];
+  /* 2.13 – anexar documentos ao processo digital também na versão Web (o ficheiro vai logo cifrado para a nuvem;
+     o computador recebe-o na próxima sincronização). As imagens grandes são comprimidas aqui; o original segue à parte. */
+  const EXT_OK = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'txt', 'rtf'];
+  const PROVA = ['Bilhete de Identidade', 'NUIT', 'Certificado de habilitações', 'Despacho / título de provimento', 'Visto do TA', 'Recibo de salário', 'Certificado de formação', 'Atestado médico'];
+  const comprimirNoNavegador = async (u8, categoria) => {
+    let bmp; try { bmp = await createImageBitmap(new Blob([u8])); } catch (e) { return null; }
+    if (!bmp.width || !bmp.height || bmp.width * bmp.height > 60e6) return null;
+    const lim = categoria === 'Fotografia' ? 1200 : PROVA.includes(categoria) ? 3508 : 2339, q = PROVA.includes(categoria) ? 0.9 : 0.82;
+    let w = bmp.width, h = bmp.height; if (w > lim || h > lim) { if (w >= h) { h = Math.round(h * lim / w); w = lim; } else { w = Math.round(w * lim / h); h = lim; } }
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.imageSmoothingQuality = 'high'; cx.drawImage(bmp, 0, 0, w, h);
+    const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', q)); if (!b) return null;
+    const out = new Uint8Array(await b.arrayBuffer()); return out.length <= u8.length * 0.8 ? out : null;
+  };
+  const anexarWeb = async (fid, fd) => {
+    if (!podeEscrever('anexos')) return ERR(403, 'O seu perfil não permite anexar documentos.');
+    if (!(S.cols.funcionarios || {})[fid]) return ERR(404, 'Funcionário inexistente');
+    const f = fd && fd.get('ficheiro'); if (!f || !f.size) return ERR(400, 'Nenhum ficheiro recebido');
+    if (f.size > 40 * 1048576) return ERR(400, 'Ficheiro demasiado grande (máximo 40 MB).');
+    const ext = (String(f.name).split('.').pop() || '').toLowerCase(); if (!EXT_OK.includes(ext)) return ERR(400, 'Tipo de ficheiro não permitido (.' + ext + '). Use PDF, imagem, Word, Excel ou texto.');
+    const categoria = String(fd.get('categoria') || 'Outro');
+    if (categoria === 'Fotografia' && !['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return ERR(400, 'A fotografia deve ser JPG, PNG ou WEBP.');
+    if (RESERVADAS[categoria] && !temAcesso(RESERVADAS[categoria])) return ERR(403, 'Não tem acesso a esta categoria reservada.');
+    if (!S.lig || !S.chave) return ERR(409, 'A versão Web não está ligada à nuvem.');
+    const nomeOrig = String(f.name).replace(/[^A-Za-z0-9À-ÿ._\- ()]+/g, '_').slice(-160);
+    let claro = new Uint8Array(await f.arrayBuffer()), fisico = aleat(16) + '.' + ext;
+    const d = { id: novoID('AX'), funcionarioId: fid, nomeOriginal: nomeOrig, nomeEnviado: nomeOrig, categoria, descricao: String(fd.get('descricao') || ''), ano: String(fd.get('ano') || ''), criadoEm: agora(), criadoPor: S.sess.login, origem: 'versão Web' };
+    if (['jpg', 'jpeg', 'png'].includes(ext) && claro.length > 350 * 1024) {
+      const comp = await comprimirNoNavegador(claro, categoria);
+      if (comp) {
+        const shaO = await sha256hex(claro);
+        try { d.originalNuvem = await guardarObjecto('orig-' + shaO.slice(0, 32), claro); } catch (e) { /* fica só a versão comprimida */ }
+        Object.assign(d, { comprimido: true, tamanhoOriginal: claro.length, sha256Original: shaO, mimeOriginal: mimeDe(nomeOrig) });
+        if (PROVA.includes(categoria)) d.qualidade = 'probatória (300 ppp)';
+        if (ext === 'png') d.nomeOriginal = nomeOrig.replace(/\.png$/i, '.jpg');
+        claro = comp; fisico = fisico.replace(/\.[a-z]+$/, '.jpg');
+      }
+    }
+    const k = 'anexos/' + fid + '/' + fisico, sha = await sha256hex(claro), obj = aleat(16);
+    let partes; try { partes = await guardarObjecto(obj, claro); } catch (e) { return ERR(502, 'O ficheiro não chegou à nuvem: ' + e.message); }
+    const pend = (await lerCifrado('pend-fich').catch(() => null)) || []; pend.push({ k, sha, obj, partes, tam: claro.length, mod: agora() }); await guardarCifrado('pend-fich', pend);
+    cifrar(S.chave, claro).then(c => idbSet(kNS('fx:' + sha), c)).catch(() => { });
+    Object.assign(d, { ficheiro: fid + '/' + fisico, tamanho: claro.length, sha256: sha, mime: mimeDe(fisico) });
+    S.cols.anexos = S.cols.anexos || {}; S.cols.anexos[d.id] = d; await persistir('anexos');
+    if (categoria === 'Fotografia') { const fu = Object.assign({}, S.cols.funcionarios[fid], { foto: d.ficheiro, actualizadoEm: agora(), actualizadoPor: S.sess.login }); S.cols.funcionarios[fid] = fu; await persistir('funcionarios'); }
+    auditar('anexar', 'anexos', d.id, nomeOrig + ' → ' + fid); alterou();
+    return R200(d);
+  };
   const SO_EXE = 'Esta função ainda só existe no programa do computador (versão Web – primeira etapa).';
   const rotas = async (met, cam, q, corpo) => {
     await pronto();
@@ -670,12 +831,13 @@
       try {
         docs.forEach((d, i) => {
           let id = d.id ? String(d.id) : ''; if (id && !/^[A-Za-z0-9_\-]{1,64}$/.test(id)) throw new Error(`Registo ${i + 1}: identificador inválido`);
-          const a = acessoDoc(col, d); if ((col === 'previdencia' && !(temAcesso('previdencia') || temAcesso('confidencial'))) || (a && !temAcesso(a))) { const e = new Error('Não tem acesso a esta informação reservada (Previdência Social).'); e.st = 403; throw e; }
+          const a = acessoDoc(col, d); if ((col === 'previdencia' && !(temAcesso('previdencia') || temAcesso('confidencial'))) || (a && !temAcesso(a))) { const e = new Error('Não tem acesso a esta informação reservada (Previdência Social, Saúde ou Remunerações).'); e.st = 403; throw e; }
           const old = id ? S.cols[col][id] : null;
           if (col === 'sugestoes' && S.sess.perfil === 'Consulta' && old && old.criadoPor !== S.sess.login) { const e = new Error('Só pode alterar as suas próprias sugestões.'); e.st = 403; throw e; }
           if (!id) { id = novoID(PREFIXO[col]); d.id = id; }
           if (old) { ['criadoEm', 'criadoPor'].forEach(k => { if (old[k] != null) d[k] = old[k]; }); } else { d.criadoEm = agora(); d.criadoPor = S.sess.login; }
           d.actualizadoEm = agora(); d.actualizadoPor = S.sess.login;
+          if (old && (col === 'relatorios' || col === 'documentos')) { const ant = Object.assign({}, old); delete ant.versoes; d.versoes = (old.versoes || []).concat([{ quando: old.actualizadoEm, por: old.actualizadoPor, doc: ant }]).slice(-20); }
           validar(col, d);
           if (old && !(id in anteriores)) anteriores[id] = old;
           regs.push([old ? 'actualizar' : 'criar', id, d, old ? diff(old, d) : null]);
@@ -692,16 +854,27 @@
       alterou();
       return R200(Array.isArray(corpo) ? saved : saved[0]);
     }
+    if (cam === '/api/reciclagem') { const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior'; const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; return R200(lx.filter(x => g || x.utilizador === S.sess.login).reverse().map(x => ({ data: x.data, utilizador: x.utilizador, colecao: x.colecao, id: x.registo.id, resumo: resumoDoc(x.colecao, x.registo) }))); }
+    if (cam === '/api/reciclagem/repor' && met === 'POST') {
+      const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; const e = lx.find(x => x.colecao === corpo.colecao && x.registo.id === corpo.id && (!corpo.data || x.data === corpo.data));
+      if (!e) return ERR(404, 'Registo não encontrado na reciclagem deste navegador.'); if (!podeEscrever(e.colecao)) return ERR(403, 'Não pode repor este registo.');
+      if ((S.cols[e.colecao] || {})[e.registo.id]) return ERR(409, 'Já existe um registo com este identificador.');
+      const d = Object.assign({}, e.registo, { actualizadoEm: agora(), actualizadoPor: S.sess.login }); S.cols[e.colecao][d.id] = d; await persistir(e.colecao); auditar('repor', e.colecao, d.id, 'Reposto da reciclagem: ' + resumoDoc(e.colecao, d)); alterou();
+      return R200({ ok: true });
+    }
     if ((m = cam.match(/^\/api\/col\/([A-Za-z]+)\/([A-Za-z0-9_\-]+)$/)) && met === 'DELETE') {
       const [, col, id] = m;
       if (!PREFIXO[col]) return ERR(404, 'Colecção desconhecida');
       if (!podeEscrever(col)) return ERR(403, 'O seu perfil não permite eliminar dados.');
-      if (['funcionarios', 'unidades', 'utilizadores'].includes(col) && S.sess.perfil !== 'Administrador') return ERR(403, 'Só o Administrador pode eliminar este tipo de registo.');
+      const gestor = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior';
+      if ((col === 'utilizadores' && S.sess.perfil !== 'Administrador') || (['funcionarios', 'unidades'].includes(col) && !gestor)) return ERR(403, 'Só o Administrador pode eliminar este tipo de registo.');
       if (col === 'utilizadores') return ERR(400, 'As contas de utilizador gerem-se no programa do computador.');
       const old = (S.cols[col] || {})[id]; if (!old) return ERR(404, 'Registo não encontrado');
       if (col === 'sugestoes' && S.sess.perfil === 'Consulta' && old.criadoPor !== S.sess.login) return ERR(403, 'Só pode eliminar as suas próprias sugestões.');
+      if ((col === 'relatorios' || col === 'documentos') && !gestor && old.criadoPor !== S.sess.login) return ERR(403, 'Só quem criou este documento, o Administrador ou o Técnico Sénior o podem eliminar.');
       if (col === 'funcionarios') for (const c of ['movimentos', 'avaliacoes', 'ausencias', 'formacoes']) if (Object.values(S.cols[c] || {}).some(d => d.funcionarioId === id)) return ERR(409, `Este funcionário tem registos associados (${c}). Registe a saída como movimento em vez de eliminar a ficha.`);
       delete S.cols[col][id]; await persistir(col);
+      try { const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; lx.push({ data: agora(), utilizador: S.sess.login, colecao: col, registo: old }); const lim = new Date(Date.now() - 30 * 864e5).toISOString(); await guardarCifrado('reciclagem', lx.filter(x => x.data >= lim)); } catch (e) { }
       auditar('eliminar', col, id, resumoDoc(col, old)); alterou();
       return R200({ ok: true });
     }
@@ -715,7 +888,7 @@
     if (cam === '/api/eu/preferencias' || cam === '/api/eu') {
       const u0 = S.cols.utilizadores[S.sess.uid]; if (!u0) return ERR(400, 'Utilizador inexistente.');
       const u = structuredClone(u0); S.cols.utilizadores[S.sess.uid] = u;
-      if (cam === '/api/eu/preferencias') { const perm = ['visita', 'tema', 'letra', 'densidade', 'animacoes', 'inicio', 'som', 'destaque', 'formatoData', 'formacao', 'formacaoRH', 'novidadesVistas', 'notifLidas']; u.prefs = Object.assign({}, u.prefs || {}); Object.entries(corpo || {}).forEach(([k, v]) => { if (perm.includes(k)) u.prefs[k] = v; }); }
+      if (cam === '/api/eu/preferencias') { const perm = ['visita', 'tema', 'letra', 'densidade', 'animacoes', 'inicio', 'som', 'destaque', 'formatoData', 'formacao', 'formacaoRH', 'novidadesVistas', 'notifLidas', 'somTipo', 'somVolume']; u.prefs = Object.assign({}, u.prefs || {}); Object.entries(corpo || {}).forEach(([k, v]) => { if (perm.includes(k)) u.prefs[k] = v; }); }
       else ['nome', 'email', 'telefone', 'cargo', 'tema'].forEach(k => { if (corpo && corpo[k] !== undefined) u[k] = corpo[k]; });
       u.actualizadoEm = agora(); await persistir('utilizadores'); alterou();
       return R200(cam === '/api/eu' ? publicUser(u) : { ok: true, prefs: u.prefs || {} });
@@ -787,8 +960,9 @@
       return R200(out);
     }
     if (cam === '/api/presenca' || cam.startsWith('/api/mensagens')) { const rm = await rotasMensagens(cam, met, corpo || {}); if (rm) return rm; }
-    if (cam === '/api/acesso/pedidos') return R200([]);
+    if (cam === '/api/acesso/pedidos' || cam === '/api/acesso/decidir') { const ra = await rotasAcesso(cam, met, corpo || {}); if (ra) return ra; }
     if (cam === '/api/copias' && met === 'GET') return R200([]);
+    { const ma = cam.match(/^\/api\/anexos\/([A-Za-z0-9_-]{1,64})$/); if (ma && met === 'POST') return anexarWeb(ma[1], corpo._fd); }
     if (cam.startsWith('/api/mensagens')) return ERR(501, 'As mensagens privadas chegam na próxima etapa da versão Web; por agora use o programa do computador.');
     return ERR(501, SO_EXE);
   };
@@ -807,7 +981,7 @@
     const met = ((opcoes && opcoes.method) || 'GET').toUpperCase();
     let corpo = {};
     if (opcoes && typeof opcoes.body === 'string') { try { corpo = JSON.parse(opcoes.body); } catch (e) { corpo = {}; } }
-    else if (opcoes && opcoes.body instanceof FormData) corpo = { _formulario: true };
+    else if (opcoes && opcoes.body instanceof FormData) corpo = { _formulario: true, _fd: opcoes.body };
     let st, o;
     try { [st, o] = await rotas(met, cam, u.searchParams, corpo || {}); }
     catch (e) { console.error(e); st = 500; o = { erro: 'Erro na versão Web: ' + e.message }; }
@@ -820,6 +994,8 @@
   /* aplicação instalável */
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   /* sincronização periódica e ao fechar */
-  setInterval(() => { if (S.sess && !S.sess.bloqueada && navigator.onLine) sincronizar('periódica').catch(() => { }); }, 5 * 60 * 1000);
+  // 2.13 – intervalo da configuração (5 a 60 minutos; 15 por omissão); verifica a cada minuto
+  let ultimaPeriodica = Date.now();
+  setInterval(() => { const min = Math.min(60, Math.max(5, +((S.cfg || {}).minutosSync) || 15)); if (S.sess && !S.sess.bloqueada && navigator.onLine && Date.now() - ultimaPeriodica >= min * 60000) { ultimaPeriodica = Date.now(); sincronizar('periódica').catch(() => { }); } }, 60 * 1000);
   window.SGRH_WEB_INTERNO = { S, sincronizar, goJSON, serializar };
 })();

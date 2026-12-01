@@ -187,6 +187,7 @@ R.rota('/documentos', function (el) {
   const extra = Object.assign({ data: R.hoje(), numero: num.numero }, st.extra || {});
   mod.campos.forEach(c => { if (extra[c.k] == null || extra[c.k] === '') extra[c.k] = c.deF && f ? c.deF(f) : (c.def || ''); });
   el.innerHTML = R.cabPagina('Documentos e Modelos', 'Gere declarações, despachos e guias a partir da ficha, com referências legais actualizadas (EGFAE 2022, SCR 2025). O texto pode ser editado antes de imprimir ou guardar em Word.') +
+    (st.corrigir ? `<div class="caixa-info aviso">${R.ic('pencil', 'p')} A corrigir o documento n.º <b>${R.esc((R.porId('documentos', st.corrigir) || {}).numero || '')}</b>. Ao imprimir ou guardar, o registo é actualizado e a versão anterior fica no histórico. <a href="#" id="d-cancelar-corr">Cancelar a correcção</a></div>` : '') +
     `<div class="grelha" style="grid-template-columns:270px minmax(0,1fr)"><div class="cartao" style="padding:8px">${R.MODELOS.map(m => `<a class="alerta-item" style="margin-bottom:4px;${m.id === mod.id ? 'background:var(--verde-claro);font-weight:600' : ''}" data-m="${m.id}"><span class="ic">${m.ic}</span><span>${m.t}</span></a>`).join('')}
      <h4 style="margin:14px 8px 6px">Documentos emitidos</h4><a class="alerta-item" data-reg><span class="ic">📚</span><span>Livro de registo (${R.dados.documentos.length})</span></a></div>
      <div><div class="cartao"><div class="form"><div class="campo w4"><label>Funcionário</label><div style="display:flex;gap:6px"><input readonly value="${R.esc(f ? f.nome : '')}" placeholder="Escolha o funcionário…" id="d-func" style="cursor:pointer"><button class="btn" id="d-esc">Escolher</button></div></div>
@@ -198,9 +199,16 @@ R.rota('/documentos', function (el) {
   R.$('[data-reg]').onclick = R.livroDocumentos;
   const escolher = async () => { const id = await R.escolherFuncionario(); if (id) { st.func = id; R.irPara('#/documentos'); } };
   R.$('#d-esc').onclick = escolher; R.$('#d-func').onclick = escolher;
+  const cc = R.$('#d-cancelar-corr'); if (cc) cc.onclick = e => { e.preventDefault(); st.corrigir = null; st.extra = {}; R.encaminhar(); };
   const lerExtra = () => { const o = {}; R.$$('[data-x]').forEach(i => o[i.dataset.x] = i.value); st.extra = o; return o; };
   R.$('#d-ger').onclick = () => { const x = lerExtra(); R.$('#d-doc').innerHTML = mod.html(f || {}, x, R.cfg.instituicao || {}); };
-  const registar = async () => { const x = lerExtra(); const m = /^(\d+)\//.exec(x.numero); await R.gravar('documentos', { modelo: mod.id, titulo: mod.t, numero: x.numero, seq: m ? +m[1] : num.seq, ano: (x.data || '').slice(0, 4) || num.ano, data: x.data, funcionarioId: f ? f.id : '', funcionarioNome: f ? f.nome : '', campos: x }, true); st.extra = {}; };
+  const registar = async () => {
+    const x = lerExtra(); const m = /^(\d+)\//.exec(x.numero);
+    const reg = { modelo: mod.id, titulo: mod.t, numero: x.numero, seq: m ? +m[1] : num.seq, ano: (x.data || '').slice(0, 4) || num.ano, data: x.data, hora: new Date().toTimeString().slice(0, 5), funcionarioId: f ? f.id : '', funcionarioNome: f ? f.nome : '', campos: x, html: (R.$('#d-doc') || {}).innerHTML || '' };
+    // 2.13 – corrigir um documento já emitido: o registo é actualizado e a versão anterior fica guardada
+    if (st.corrigir) { const ant = R.porId('documentos', st.corrigir); if (ant) { Object.assign(reg, { id: ant.id, seq: ant.seq, ano: ant.ano, numero: x.numero || ant.numero, corrigido: true }); } st.corrigir = null; }
+    await R.gravar('documentos', reg, true); st.extra = {};
+  };
   R.$('#d-imp').onclick = async () => { if (!f && mod.id !== 'livre') return R.aviso('Escolha um funcionário.', 'erro'); R.imprimir(R.$('#d-doc').innerHTML, mod.t + (f ? ' – ' + f.nome : '')); await registar(); R.aviso('Documento registado no livro.', 'ok'); setTimeout(() => R.encaminhar(), 800); };
   R.$('#d-varios').onclick = async () => {
     const ids = await R.escolherVarios('Gerar «' + mod.t + '» para vários funcionários'); if (!ids || !ids.length) return;
@@ -213,8 +221,27 @@ R.rota('/documentos', function (el) {
 });
 
 R.livroDocumentos = function () {
+  // 2.13 – data e hora, quem emitiu e quem alterou; reabrir para corrigir, ver versões e eliminar
+  const podeEl = d => R.pode('gestor') || d.criadoPor === (R.eu || {}).utilizador;
   R.modal({
-    titulo: 'Livro de registo de documentos emitidos', largura: 'largo', corpo: '<div id="t-livro"></div>', aoAbrir: m => R.tabela(m.querySelector('#t-livro'), { linhas: R.dados.documentos, nomeExport: 'Livro de documentos emitidos', ord: 0, dir: -1, cols: [{ l: 'N.º', k: 'numero', v: d => d.ano + '-' + String(d.seq).padStart(4, '0'), f: d => R.esc(d.numero) }, { l: 'Data', v: d => d.data, f: d => R.fd(d.data) }, { l: 'Documento', k: 'titulo' }, { l: 'Funcionário', k: 'funcionarioNome' }, { l: 'Emitido por', k: 'criadoPor' }] })
+    titulo: 'Livro de Registo de Documentos Emitidos', largura: 'largo', corpo: '<div id="t-livro"></div>', botoes: [{ l: 'Fechar', v: null }],
+    aoAbrir: m => {
+      const desenhar = () => R.tabela(m.querySelector('#t-livro'), { linhas: R.dados.documentos, nomeExport: 'Livro de documentos emitidos', ord: 1, dir: -1, cols: [
+        { l: 'N.º', k: 'numero', v: d => d.ano + '-' + String(d.seq).padStart(4, '0'), f: d => R.esc(d.numero) + (d.corrigido ? ' <span class="etiqueta">corrigido</span>' : '') },
+        { l: 'Data e hora', v: d => d.criadoEm || d.data, f: d => R.fd(d.data) + ' · ' + (d.hora || (d.criadoEm || '').slice(11, 16) || '–') },
+        { l: 'Documento', k: 'titulo' }, { l: 'Funcionário', k: 'funcionarioNome' }, { l: 'Emitido por', k: 'criadoPor' },
+        { l: 'Última alteração', v: d => d.actualizadoEm, f: d => d.actualizadoEm && d.actualizadoEm !== d.criadoEm ? R.fdh(d.actualizadoEm) + ' · ' + R.esc(d.actualizadoPor || '') : '–' },
+        { l: '', exportar: false, f: d => `<span style="white-space:nowrap">${d.html ? `<button class="btn peq" data-lv-ver="${d.id}" title="Ver">${R.ic('eye', 'p')}</button>` : ''}${R.pode('editar') && d.modelo ? `<button class="btn peq" data-lv-cor="${d.id}" title="Corrigir e emitir de novo">${R.ic('pencil', 'p')}</button>` : ''}${(d.versoes || []).length ? `<button class="btn peq" data-lv-hist="${d.id}" title="Versões anteriores">${R.ic('history', 'p')} ${d.versoes.length}</button>` : ''}${podeEl(d) ? `<button class="btn peq perigo" data-lv-el="${d.id}" title="Eliminar">${R.ic('trash-2', 'p')}</button>` : ''}</span>` }] });
+      desenhar();
+      m.addEventListener('click', async ev => {
+        const b = ev.target.closest('button'); if (!b) return;
+        const d = R.porId('documentos', b.dataset.lvVer || b.dataset.lvCor || b.dataset.lvHist || b.dataset.lvEl); if (!d) return;
+        if (b.dataset.lvVer) return R.preVisualizar ? R.preVisualizar(d.html, d.titulo + ' – ' + (d.funcionarioNome || '')) : R.imprimir(d.html, d.titulo);
+        if (b.dataset.lvCor) { R.fecharModais && R.fecharModais(); const st = R.estado.docs = R.estado.docs || {}; st.modelo = d.modelo; st.func = d.funcionarioId; st.extra = Object.assign({}, d.campos || {}); st.corrigir = d.id; document.querySelectorAll('.fundo-modal').forEach(x => x.remove()); if (location.hash === '#/documentos') R.encaminhar(); else R.irPara('#/documentos'); return; }
+        if (b.dataset.lvHist) return R.modal({ titulo: 'Versões de ' + d.numero, largura: 'largo', botoes: [{ l: 'Fechar', v: null }], corpo: `<table class="tab"><thead><tr><th>Versão de</th><th>Por</th><th>N.º</th><th>Data</th><th></th></tr></thead><tbody>${d.versoes.slice().reverse().map((v, i) => `<tr><td>${R.fdh(v.quando)}</td><td>${R.esc(v.por || '')}</td><td>${R.esc((v.doc || {}).numero || '')}</td><td>${R.fd((v.doc || {}).data)}</td><td>${(v.doc || {}).html ? `<button class="btn peq" data-vh="${d.versoes.length - 1 - i}">${R.ic('eye', 'p')} Ver</button>` : ''}</td></tr>`).join('')}</tbody></table>`, aoAbrir: mm => mm.querySelectorAll('[data-vh]').forEach(x => x.onclick = () => { const v = d.versoes[+x.dataset.vh]; R.preVisualizar ? R.preVisualizar(v.doc.html, d.titulo + ' (versão anterior)') : R.imprimir(v.doc.html, d.titulo); }) });
+        if (b.dataset.lvEl) { if (!await R.confirmar(`Eliminar o registo do documento n.º ${d.numero} (${d.titulo})? Fica na reciclagem durante 30 dias e na auditoria.`, 'Eliminar documento', 'perigo', 'Eliminar')) return; try { await R.eliminar('documentos', d.id); R.aviso('Documento eliminado (pode repô-lo na Reciclagem durante 30 dias).', 'ok'); desenhar(); } catch (e) { R.erro ? R.erro(e) : R.aviso(e.message, 'erro'); } }
+      });
+    }
   });
 };
 

@@ -1,9 +1,9 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.12.0',
+  versao: '2.13.0',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
-  COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida'],
+  COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
 
 /* ---------------- API ---------------- */
@@ -81,8 +81,10 @@ R.pode = function (accao) {
   const p = R.eu && R.eu.perfil;
   if (accao === 'maximo') return R.ehMaximo();
   if (accao === 'previdencia') return R.temAcesso('previdencia') || R.temAcesso('confidencial');
+  if (accao === 'remuneracoes') return R.temAcesso('remuneracoes'); // 2.13 – recibos de salário
   if (p === 'Administrador') return true;
-  if (p === 'Técnico de RH') return accao !== 'admin';
+  if (p === 'Técnico Sénior') return accao !== 'admin'; // 2.13 – gere tudo menos contas, ligação e publicação
+  if (p === 'Técnico de RH') return accao !== 'admin' && accao !== 'gestor';
   return accao === 'ver';
 };
 
@@ -129,9 +131,10 @@ R.tempoTexto = anos => { if (anos == null) return '–'; const a = Math.floor(an
 R.FERIADOS_FIXOS = ['01-01', '02-03', '04-07', '05-01', '06-25', '09-07', '09-25', '10-04', '12-25'];
 R.diasUteis = (ini, fim) => {
   const a = R.data(ini), b = R.data(fim); if (!a || !b || b < a) return 0;
-  const fer = new Set((R.cfg.feriados || R.FERIADOS_FIXOS));
+  // 2.13 – feriados anuais (MM-DD) e tolerâncias de ponto de um só ano (AAAA-MM-DD)
+  const fer = new Set((R.cfg.feriadosLista && R.cfg.feriadosLista.length ? R.cfg.feriadosLista.map(x => x.data) : (R.cfg.feriados || R.FERIADOS_FIXOS)));
   let n = 0; const d = new Date(a);
-  while (d <= b) { const w = d.getDay(); const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if (w !== 0 && w !== 6 && !fer.has(md)) n++; d.setDate(d.getDate() + 1); }
+  while (d <= b) { const w = d.getDay(); const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if (w !== 0 && w !== 6 && !fer.has(md) && !fer.has(d.getFullYear() + '-' + md)) n++; d.setDate(d.getDate() + 1); }
   return n;
 };
 R.diasCorridos = (ini, fim) => { const a = R.data(ini), b = R.data(fim); if (!a || !b || b < a) return 0; return Math.round((b - a) / 864e5) + 1; };

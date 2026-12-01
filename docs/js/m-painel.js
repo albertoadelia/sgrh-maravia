@@ -22,11 +22,12 @@ R.rota('/painel', function (el) {
     (todos.length ? '' : `<div id="pn-vazio" class="caixa-info">${R.ic('loader', 'p roda')} A verificar os dados…</div>`) +
     `<div class="grelha g4">
       ${kpi('users', 'Efectivo activo', R.num(fs.length), R.num(todos.length - fs.length) + ' fora de actividade no registo', '#/funcionarios')}
-      ${kpi('user', 'Mulheres', R.pct(mulheres, fs.length), R.num(mulheres) + ' mulheres · ' + R.num(fs.length - mulheres) + ' homens', '')}
-      ${kpi('school', 'Pessoal docente', R.num(doc), R.num(fs.length - doc) + ' não docentes', '')}
-      ${kpi('id-card', 'Quadro definitivo / provisório', R.num(def) + ' <small style="font-size:16px;color:var(--tinta-3)">/ ' + R.num(prov) + '</small>', R.num(fs.length - def - prov) + ' contratados ou outros', '')}
+      ${kpi('user', 'Mulheres', R.pct(mulheres, fs.length), R.num(mulheres) + ' mulheres · ' + R.num(fs.length - mulheres) + ' homens', '#/funcionarios?sexo=F')}
+      ${kpi('school', 'Pessoal docente', R.num(doc), R.num(fs.length - doc) + ' não docentes', '#/funcionarios?tipo=d')}
+      ${kpi('id-card', 'Quadro definitivo / provisório', R.num(def) + ' <small style="font-size:16px;color:var(--tinta-3)">/ ' + R.num(prov) + '</small>', R.num(fs.length - def - prov) + ' contratados ou outros', '#/funcionarios?prov=Quadro Definitivo')}
       ${kpi('hourglass', 'Aposentações em 12 meses', apos12, 'Limite de idade: ' + R.cfg.idadeAposentacao + ' anos (Lei n.º 10/2026)', '#/aposentacoes', apos12 ? 'alerta' : '')}
       ${kpi('trending-up', 'Elegíveis por tempo', elegProg + ' <small style="font-size:16px;color:var(--tinta-3)">/ ' + elegProm + '</small>', 'progressão / promoção (SCR 2025)', '#/carreira')}
+      ${(() => { const mc = R.mudancasCarreira ? R.mudancasCarreira(fs) : []; const el2 = mc.filter(x => x.situacao === 'elegível').length; return kpi('graduation-cap', 'Mudança de carreira', el2 + ' <small style="font-size:16px;color:var(--tinta-3)">/ ' + (mc.length - el2) + '</small>', 'elegíveis agora / previstos pela formação', '#/carreira?sep=mudanca'); })()}
       ${kpi('clipboard-list', 'Expediente pendente', R.dados.processos.filter(p => !['Concluído', 'Arquivado'].includes(p.estagio)).length, R.dados.movimentos.filter(m => !['Concluído', 'Visado', 'Anulado', 'Indeferido'].includes(m.estado)).length + ' actos em tramitação', '#/tramitacao')}
       ${kpi('badge-check', 'Qualidade dos dados', R.num(incompletos), 'fichas com dados essenciais em falta · ' + ausHoje + ' ausente(s) hoje', '#/qualidade', incompletos ? 'alerta' : '')}
     </div>
@@ -71,7 +72,8 @@ R.rota('/agenda', function (el) {
   const eventos = R.dados.agenda.slice();
   const prazos = R.prazosAnuais(ano).concat(R.prazosAnuais(ano + 1)).map(p => ({ id: '', data: p.d, titulo: p.t, tipo: 'Prazo legal (SAD)', fixo: true }));
   const aniversarios = R.dados.funcionarios.filter(R.activo).filter(f => f.dataNasc).map(f => { const m = f.dataNasc.slice(5); const d = ano + '-' + m; return { data: d < R.hoje() ? (ano + 1) + '-' + m : d, titulo: 'Aniversário de ' + f.nome, tipo: 'Aniversário', f: f.id, fixo: true }; }).filter(x => R.diasAte(x.data) <= 30);
-  const lista = eventos.concat(prazos, aniversarios).filter(e => e.data >= R.somarDias(R.hoje(), -30)).sort((a, b) => a.data.localeCompare(b.data));
+  const feriados = R.feriadosLista ? [ano, ano + 1].flatMap(a => R.feriadosLista().map(x => ({ data: x.data.length === 5 ? a + '-' + x.data : x.data, titulo: x.nome || 'Feriado', tipo: x.tipo || 'Feriado nacional', fixo: true }))).filter(x => x.data.length === 10) : []; // 2.13
+  const lista = eventos.concat(prazos, aniversarios, feriados).filter(e => e.data >= R.somarDias(R.hoje(), -30)).sort((a, b) => a.data.localeCompare(b.data));
   el.innerHTML = R.cabPagina('Agenda e Alertas', 'Prazos legais do SAD, tarefas da repartição, aniversários e alertas automáticos.', R.pode('editar') ? '<button class="btn prim" id="novo-ev">＋ Nova Tarefa / Evento</button>' : '') +
     `<div class="grelha g2"><div class="cartao"><h3>Alertas Automáticos</h3>${R.htmlAlertas(R.calcAlertas(), 200)}</div>
      <div class="cartao"><h3>Calendário</h3><div id="t-agenda"></div></div></div>`;
