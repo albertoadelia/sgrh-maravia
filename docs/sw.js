@@ -1,6 +1,6 @@
 /* SGRH-Marávia – versão Web: guarda as páginas do programa para abrir mesmo sem Internet.
    Os dados não passam por aqui (ficam cifrados no IndexedDB). Autor: Alberto Adélia Manhice */
-const CACHE = 'sgrh-web-v2.14.0';
+const CACHE = 'sgrh-web-v2.14.1';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
