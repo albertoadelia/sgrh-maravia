@@ -64,24 +64,18 @@ R.rota('/sincronizacao', async function (el) {
   const adm = R.pode('admin'), max = R.pode('maximo');
   const integ = Object.assign({}, R.cfg.integracao || {});
   el.innerHTML = R.cabPagina('Sincronização', 'Mantém iguais os dados de todos os computadores da Repartição: funcionários e restantes registos, fotografias, anexos, Biblioteca, mapas e documentos gerados. Trabalhe sem Internet; quando houver ligação, as alterações são enviadas e recebidas automaticamente.', '<button class="btn prim" id="sy-agora">' + R.ic('refresh-ccw-dot', 'p') + ' Sincronizar Agora</button>') +
-    `<div class="cartao"><h3>${R.ic('cloud', 'p')} Estado</h3><div id="sy-est"><div class="vazio">A ler…</div></div></div>
-     <div class="cartao"><h3>${R.ic('monitor-smartphone', 'p')} Aparelhos Ligados</h3><div id="sy-disp"><div class="vazio">A ler…</div></div></div>
-     <div class="grelha g2">
-      <div class="cartao"><h3>${R.ic('git-merge', 'p')} Como Funciona</h3><ul class="lista-simples">
-        <li>Cada computador guarda todos os dados localmente – o programa funciona sem Internet.</li>
-        <li>Com ligação, a cada 15 minutos (e, no mínimo, uma vez por dia) o programa envia o que mudou e recebe o que os outros computadores mudaram.</li>
-        <li>As alterações são fundidas registo a registo: se duas pessoas alterarem fichas diferentes, ficam as duas alterações. Se alterarem a mesma ficha, fica a versão mais recente e a outra é guardada em «Conflitos» para revisão.</li>
-        <li>Tudo é cifrado (AES-256) com a chave de recuperação antes de sair do computador; o serviço remoto só guarda ficheiros com nomes aleatórios.</li>
-        <li>Num computador novo, use o <b>pacote de instalação</b> (gerado pelo Administrador máximo) e entre com o seu utilizador e a sua palavra-passe: o programa recupera a chave e transfere tudo. Cada pessoa tem de ter entrado pelo menos uma vez num computador já ligado.</li></ul></div>
+    // 2.14.1 (pedido 47): separadores Estado, Ligação, Actualizações e Ajuda
+    `<div class="pill-sel sy-seps" style="margin-bottom:12px"><button class="btn peq prim" data-sy="estado">Estado</button><button class="btn peq" data-sy="ligacao">Ligação</button><button class="btn peq" data-sy="actualizacoes">Actualizações</button><button class="btn peq" data-sy="ajuda">Ajuda</button></div>
+     <div id="sy-tab-estado">
+      <div class="cartao"><h3>${R.ic('cloud', 'p')} Estado</h3><div id="sy-est"><div class="vazio">A ler…</div></div></div>
+      <div class="cartao"><h3>${R.ic('monitor-smartphone', 'p')} Aparelhos Ligados</h3><div id="sy-disp"><div class="vazio">A ler…</div></div></div>
       <div class="cartao"><h3>${R.ic('triangle-alert', 'p')} Conflitos para Rever</h3><div id="sy-conf"><div class="vazio">A ler…</div></div></div>
+      ${adm ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
+        { k: 'modoSync', l: 'Como o programa sincroniza', t: 'select', op: [['sempre', 'Sempre ligado (recomendado): cada gravação sobe em cerca de 1 segundo e a consulta leve corre a cada 10 segundos com a página aberta'], ['perguntar', 'Só quando eu mandar: sincroniza com o botão «Sincronizar Agora»']], w: 6 }
+      ], Object.assign({ modoSync: 'sempre' }, integ.modoSync === 'automatico' ? { modoSync: 'sempre' } : {}, integ))}</div><button class="btn" id="sy-func-grv" style="margin-top:8px">${R.ic('check', 'p')} Gravar</button>${integ.embutida ? '<p class="mudo">Este programa traz a ligação embutida (pacote de instalação).</p>' : ''}</div>` : ''}
      </div>
-     ${adm ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
-        { k: 'activo', l: 'Sincronização ligada', t: 'check', w: 2 },
-        { k: 'sincronizar', l: 'Sincronizar de 15 em 15 minutos', t: 'check', w: 2 },
-        { k: 'modoSync', l: 'Como sincronizar', t: 'select', op: [['sempre', 'Sempre (quase imediata – recomendado)'], ['automatico', 'Sozinho, de tempos a tempos (intervalo)'], ['perguntar', 'Perguntar antes de sincronizar']], w: 2 }
-      ], Object.assign({ modoSync: 'sempre' }, integ))}</div><button class="btn" id="sy-func-grv" style="margin-top:8px">${R.ic('check', 'p')} Gravar</button>${integ.embutida ? '<p class="mudo">Este programa traz a ligação embutida (pacote de instalação).</p>' : ''}</div>` : ''}
-     <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><div id="sy-act"><div class="vazio">A ler…</div></div></div>
-     ${max ? `<div class="cartao"><h3>${R.ic('settings', 'p')} Ligação</h3><p class="mudo" style="margin-top:0">Peça os dados ao Administrador que instalou o serviço (as instruções estão no ficheiro LEIA-ME). Os campos ficam ocultos – use o ícone do olho para os ver.</p>
+     <div id="sy-tab-ligacao" class="oculto">
+      ${max ? `<div class="cartao"><h3>${R.ic('settings', 'p')} Ligação</h3><p class="mudo" style="margin-top:0">Peça os dados ao Administrador que instalou o serviço (as instruções estão no ficheiro LEIA-ME). Os campos ficam ocultos – use o ícone do olho para os ver.</p>
       <div id="sy-form">${R.form([
         { k: 'implId', l: 'ID de implementação', t: 'password', w: 6, ajuda: 'Código longo fornecido na implementação do script (pode também colar o endereço completo).' },
         { k: 'pastaId', l: 'ID da pasta', t: 'password', w: 3 },
@@ -91,11 +85,23 @@ R.rota('/sincronizacao', async function (el) {
         { k: 'sincronizar', l: 'Sincronizar automaticamente (15 em 15 minutos)', t: 'check', w: 3 },
         { k: 'copiaAutomatica', l: 'Enviar também a cópia de segurança diária cifrada', t: 'check', w: 3 }
       ], Object.assign({ implId: integ.implId || integ.url || '' }, integ, { token: '' }))}</div>
-      <div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" id="sy-grv">${R.ic('check', 'p')} Gravar e Testar</button><button class="btn" id="sy-env">Enviar Sugestões Pendentes</button><button class="btn" id="sy-copia">Cópia de Segurança Remota</button><button class="btn" id="sy-cod">Código do Script</button><a class="btn prim" id="sy-pacote" href="/api/pacote-instalacao">${R.ic('package', 'p')} Pacote de Instalação (.exe com a Ligação)</a>${R.pode('maximo') ? `<button class="btn" id="sy-emerg">${R.ic('key-square', 'p')} Chave de Emergência</button><button class="btn" id="sy-emerg-usar">Usar uma Chave de Emergência</button>` : ''}</div>
-      <p class="mudo">O <b>pacote de instalação</b> é uma cópia do programa com os três códigos escondidos dentro. Num computador novo, a pessoa só abre o programa e entra com o seu utilizador e a sua palavra-passe – não vê nem escreve os códigos.</p>
+      <div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" id="sy-grv">${R.ic('check', 'p')} Gravar e Testar</button><button class="btn" id="sy-env">Enviar Sugestões Pendentes</button><button class="btn" id="sy-copia">Cópia de Segurança Remota</button><button class="btn" id="sy-cod">Código do Script</button><a class="btn" id="sy-pacote" href="/api/pacote-instalacao">${R.ic('package', 'p')} Pacote de Instalação (.exe com a Ligação)</a>${R.pode('maximo') ? `<button class="btn" id="sy-emerg">${R.ic('key-square', 'p')} Chave de Emergência</button><button class="btn" id="sy-emerg-usar">Usar uma Chave de Emergência</button>` : ''}</div>
       <div id="sy-res" style="margin-top:10px"></div></div>
-     <div class="cartao"><h3>${R.ic('key-round', 'p')} Chave de Recuperação</h3><p class="mudo" style="margin-top:0">A chave cifra as cópias e a sincronização. Exporte-a deste computador e importe-a nos outros (ou use «Recuperar dados de outro computador» na primeira abertura de um computador novo). Guarde-a também numa pen, num local seguro.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" href="/api/chave-copias">${R.ic('download', 'p')} Exportar a Chave</a><button class="btn" id="sy-chave">${R.ic('upload', 'p')} Importar a Chave de Outro Computador</button></div></div>` : ''}`;
+      <div class="cartao"><h3>${R.ic('key-round', 'p')} Chave de Recuperação</h3><p class="mudo" style="margin-top:0">A chave cifra as cópias e a sincronização. Exporte-a deste computador e importe-a nos outros (ou use «Recuperar dados de outro computador» na primeira abertura de um computador novo). Guarde-a também numa pen, num local seguro.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" href="/api/chave-copias">${R.ic('download', 'p')} Exportar a Chave</a><button class="btn" id="sy-chave">${R.ic('upload', 'p')} Importar a Chave de Outro Computador</button></div></div>` : '<div class="caixa-info aviso">A ligação à nuvem configura-se no programa do Administrador máximo.</div>'}
+     </div>
+     <div id="sy-tab-actualizacoes" class="oculto">
+      <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><div id="sy-act"><div class="vazio">A ler…</div></div></div>
+     </div>
+     <div id="sy-tab-ajuda" class="oculto">
+      <div class="cartao"><h3>${R.ic('git-merge', 'p')} Como Funciona</h3><ul class="lista-simples">
+        <li>Cada computador guarda todos os dados localmente – o programa funciona sem Internet.</li>
+        <li>No modo «Sempre ligado» (recomendado), cada gravação sobe em cerca de 1 segundo e, com a página aberta, os outros aparelhos recebem as novidades a cada 10 segundos; no modo «Só quando eu mandar», a sincronização corre uma vez por dia e quando pedir.</li>
+        <li>As alterações são fundidas registo a registo: se duas pessoas alterarem fichas diferentes, ficam as duas alterações. Se alterarem a mesma ficha, fica a versão mais recente e a outra é guardada em «Conflitos» para revisão.</li>
+        <li>Tudo é cifrado (AES-256) com a chave de recuperação antes de sair do computador; o serviço remoto só guarda ficheiros com nomes aleatórios.</li>
+        <li>Num computador novo, use o <b>pacote de instalação</b> (gerado pelo Administrador máximo, no separador Ligação) e entre com o seu utilizador e a sua palavra-passe: o programa recupera a chave e transfere tudo. Cada pessoa tem de ter entrado pelo menos uma vez num computador já ligado.</li></ul></div>
+      <div class="cartao"><h3>${R.ic('package', 'p')} Pacote de Instalação</h3><p class="mudo" style="margin-top:0">O <b>pacote de instalação</b> é uma cópia do programa com os três códigos escondidos dentro (discreto, só do Administrador máximo, no separador Ligação). Num computador novo, a pessoa só abre o programa e entra com o seu utilizador e a sua palavra-passe – não vê nem escreve os códigos.</p></div>
+     </div>`;
 
   const desenharEstado = async () => {
     const e = await R.lerEstadoSync(); const c = R.$('#sy-est'); if (!c) return;
@@ -126,14 +132,26 @@ R.rota('/sincronizacao', async function (el) {
   };
   const desenharAparelhos = async () => {
     const c = R.$('#sy-disp'); if (!c) return;
-    let l = []; try { l = await R.api('/api/sync/dispositivos') || []; } catch (e) { }
+    let d = null; try { d = await R.api('/api/sync/dispositivos'); } catch (e) { }
+    const l = d && d.aparelhos ? d.aparelhos : (Array.isArray(d) ? d : []);
     if (!l.length) { c.innerHTML = '<p class="mudo">Ainda nenhum aparelho se registou. Cada computador e cada navegador da versão Web aparece aqui depois da primeira sincronização (com a versão 2.11 ou posterior).</p>'; return; }
     const ic = t => /Telem/.test(t) ? 'smartphone' : /Navegador/.test(t) ? 'globe' : 'monitor';
-    const estado = d => { const h = (Date.now() - new Date(d.ultimaSync).getTime()) / 36e5; return h < 1 ? '<span class="etiqueta verde">activo agora</span>' : h < 24 ? '<span class="etiqueta azul">hoje</span>' : h < 24 * 7 ? '<span class="etiqueta">esta semana</span>' : '<span class="etiqueta cinza">sem ligação há mais de uma semana</span>'; };
+    const estado = x => { const h = (Date.now() - new Date(x.ultimaSync).getTime()) / 36e5; return h < 1 ? '<span class="etiqueta verde">activo agora</span>' : h < 24 ? '<span class="etiqueta azul">hoje</span>' : h < 24 * 7 ? '<span class="etiqueta">esta semana</span>' : '<span class="etiqueta cinza">sem ligação há mais de uma semana</span>'; };
+    // 2.14.1 (pedido 20): que aparelhos já usam o segredo novo
+    const sv = d.segVerActual || '';
+    const noSegredo = x => !sv ? '' : (x.segVer === sv ? ' <span class="etiqueta verde" title="Este aparelho já usa o segredo novo">✓ segredo novo</span>' : ' <span class="etiqueta cinza" title="Este aparelho ainda usa o segredo anterior">segredo anterior</span>');
+    const mud = d.segredoMudadoEm ? `<p class="mudo">O segredo foi mudado em <b>${R.fdh(d.segredoMudadoEm)}</b>. Depois de TODOS os aparelhos mostrarem «✓ segredo novo», retire o segredo antigo de «SEGREDOS_ANTERIORES» no código do script (Implementar › Nova versão) — só então fica revogado. Não retire antes: os aparelhos em falta deixariam de sincronizar.</p>` : '';
+    const faltam = sv ? l.filter(x => x.segVer !== sv).length : 0;
     c.innerHTML = `<p class="mudo" style="margin-top:0">${l.length} aparelho(s) sincronizam com a nuvem da Repartição. A lista actualiza-se a cada sincronização.</p>
-      <div class="aparelhos">${l.map(d => `<div class="aparelho${d.este ? ' este' : ''}">${R.ic(ic(d.tipo || ''), 'g')}<div><b>${R.esc(d.nome || d.id)}</b>${d.este ? ' <span class="etiqueta verde">este aparelho</span>' : ''}<br><small class="mudo">${R.esc(d.tipo || '')} · versão ${R.esc(d.versao || '?')}</small><br><small>Última sincronização: ${R.fdh(d.ultimaSync)}${d.utilizador ? ' · ' + R.esc(d.utilizador) : ''}</small></div>${estado(d)}</div>`).join('')}</div>`;
+      ${mud}${sv && faltam ? `<div class="caixa-info aviso">${faltam} aparelho(s) ainda não passaram ao segredo novo; não revogue o antigo.</div>` : ''}
+      <div class="aparelhos">${l.map(x => `<div class="aparelho${x.este ? ' este' : ''}">${R.ic(ic(x.tipo || ''), 'g')}<div><b>${R.esc(x.nome || x.id)}</b>${x.este ? ' <span class="etiqueta verde">este aparelho</span>' : ''}${noSegredo(x)}<br><small class="mudo">${R.esc(x.tipo || '')} · versão ${R.esc(x.versao || '?')}</small><br><small>Última sincronização: ${R.fdh(x.ultimaSync)}${x.utilizador ? ' · ' + R.esc(x.utilizador) : ''}</small></div>${estado(x)}</div>`).join('')}</div>`;
   };
   desenharEstado(); desenharConflitos(); desenharAparelhos();
+  // 2.14.1 (pedido 47): alternância dos separadores
+  el.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => {
+    el.querySelectorAll('[data-sy]').forEach(x => x.classList.toggle('prim', x === b));
+    ['estado', 'ligacao', 'actualizacoes', 'ajuda'].forEach(t => { const d = R.$('#sy-tab-' + t); if (d) d.classList.toggle('oculto', t !== b.dataset.sy); });
+  });
   R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
   R.desenharActualizacoes(R.$('#sy-act'), max);
   if (!adm) return;

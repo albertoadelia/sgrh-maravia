@@ -19,7 +19,7 @@ R.novoLivro = function (nome, op = {}) {
   wb.creator = autor; wb.lastModifiedBy = autor; wb.created = new Date(); wb.modified = new Date();
   wb.title = op.titulo || nome; wb.subject = op.assunto || 'Recursos Humanos – SDEJT de Marávia';
   wb.keywords = 'RH; SDEJT; Marávia; ' + (op.palavras || nome); wb.category = op.categoria || 'Relatório de Recursos Humanos';
-  wb.description = op.descricao || ('Gerado pelo SGRH-Marávia ' + R.versao + ' em ' + R.fdh(new Date().toISOString().slice(0, 19)));
+  wb.description = op.descricao || ('Gerado pelo SGRH-Marávia ' + R.versao + ' em ' + R.fdh(R.agoraISO().slice(0, 19)));
   wb.company = 'SDEJT de Marávia'; wb.manager = (R.cfg.instituicao || {}).director || '';
   return wb;
 };

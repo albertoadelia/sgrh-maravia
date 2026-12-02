@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.14.0',
+  versao: '2.14.1',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -113,6 +113,18 @@ R.MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 
 R.hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 R.data = s => { if (!s) return null; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 R.iso = d => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+R.agoraISO = () => { const d = new Date(), p = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }; // 2.14.1 (pedido 37): uma única forma de guardar horas, na hora do aparelho
+R.dataISODeslocada = dias => { const d = new Date(Date.now() + dias * 864e5); return R.iso(d); };
+/* 2.14.1 (pedido 60, R-05) – construtor único de HTML com escape obrigatório:
+   R.html`<b>${x}</b>` escapa TODAS as interpolações; para HTML já confiável (ícones, marcações
+   construídas pelo próprio programa) usa-se R.bruto(...). Novas páginas devem preferir R.html. */
+R.bruto = s => ({ __htmlBruto: String(s == null ? '' : s) });
+R.html = function (partes, ...vals) {
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  let out = '';
+  partes.forEach((p, i) => { out += p; if (i < vals.length) { const v = vals[i]; out += (v && v.__htmlBruto) ? v.__htmlBruto : esc(v); } });
+  return out;
+};
 R.fd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s || ''); };
 R.fdh = s => { if (!s) return ''; const [d, h] = String(s).split('T'); return R.fd(d) + (h ? ' ' + h.slice(0, 5) : ''); };
 R.extenso = s => { const d = R.data(s); return d ? d.getDate() + ' de ' + R.MESES[d.getMonth()] + ' de ' + d.getFullYear() : ''; };

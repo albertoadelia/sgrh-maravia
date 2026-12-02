@@ -80,7 +80,7 @@ R.notificar = function (tipo, titulo, texto, link) {
   if (!R.eu) return;
   const l = R.notificacoes();
   if (l.length && l[0].titulo === titulo && l[0].texto === texto && Date.now() - new Date(l[0].quando).getTime() < 60000) return;
-  l.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo, titulo, texto, link: link || '', quando: new Date().toISOString(), lida: false });
+  l.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo, titulo, texto, link: link || '', quando: R.agoraISO(), lida: false });
   try { localStorage.setItem(R._chaveNotif(), JSON.stringify(l.slice(0, 120))); } catch (e) { }
   R.pintarSinoNotif();
 };

@@ -105,7 +105,7 @@ R.rota('/mensagens', async function (el) {
     pintarPend();
     f.querySelector('#ms-clip').onclick = () => f.querySelector('#ms-fic').click();
     f.querySelector('#ms-fic').onchange = e => { juntar(e.target.files); e.target.value = ''; };
-    f.querySelector('#ms-cam').onclick = () => f.querySelector('#ms-camf').click();
+    f.querySelector('#ms-cam').onclick = ev => { ev.preventDefault(); R.menuCamaraMsg(ev.currentTarget, juntar); }; // 2.14.1 (pedido 49): fotografar ou digitalizar
     f.querySelector('#ms-camf').onchange = e => { juntar(e.target.files); e.target.value = ''; };
     const crescer = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }; t.addEventListener('input', crescer);
     f.querySelector('#ms-emo').onclick = ev => R.painelEmojis(ev.currentTarget, em => { const p = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, p) + em + t.value.slice(t.selectionEnd ?? p); t.selectionStart = t.selectionEnd = p + em.length; });
@@ -133,6 +133,21 @@ R.rota('/mensagens', async function (el) {
   };
   pintarLista(); desenhar();
 });
+/* 2.14.1 (pedido 49) – menu da câmara nas mensagens: fotografar ou digitalizar (várias páginas, PDF) */
+R.menuCamaraMsg = function (alvo, juntar) {
+  const antigo = document.getElementById('msg-menu-cam');
+  if (antigo) { antigo.remove(); return; }
+  const m = document.createElement('div'); m.id = 'msg-menu-cam'; m.className = 'menu-pequeno'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<button type="button" data-a="foto">${R.ic('camera', 'p')} Fotografar e enviar</button><button type="button" data-a="digitalizar">${R.ic('scan-line', 'p')} Digitalizar documento (PDF)</button>`;
+  document.body.appendChild(m);
+  const r = alvo.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
+  const fechar = e => { if (!m.contains(e.target) && !(alvo.contains(e.target))) { m.remove(); document.removeEventListener('pointerdown', fechar, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', fechar, true), 0);
+  m.querySelector('[data-a="foto"]').onclick = () => { m.remove(); alvo.parentElement.querySelector('#ms-camf').click(); };
+  m.querySelector('[data-a="digitalizar"]').onclick = async () => { m.remove(); const f = await R.digitalizar({ nome: 'Digitalizacao' }); if (f) juntar([f]); };
+};
 
 
 /* 2.6 – Nova mensagem: destinatários em cartões (iniciais, cargo, ligado), pesquisa e selecção visual */

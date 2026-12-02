@@ -101,7 +101,7 @@ R.editarMovimento = async function (mov) {
           const mud = Object.keys(novoF).filter(k => String(novoF[k] ?? '') !== String(f[k] ?? ''));
           d.resumoAlteracao = mud.map(k => `${k}: ${f[k] ?? '–'} → ${novoF[k]}`).join('; ');
           await R.gravar('funcionarios', novoF, true);
-          d.aplicado = new Date().toISOString().slice(0, 19);
+          d.aplicado = R.agoraISO().slice(0, 19);
         }
         await R.gravar('movimentos', d);
         return d;

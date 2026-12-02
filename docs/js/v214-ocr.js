@@ -252,7 +252,7 @@
         const out = [];
         for (const p of pags) { const cv = reduzir(transformar(p.orig, p), 2339); const b = await jpeg(cv, 0.85); out.push({ jpeg: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height }); }
         const pdf = await R.pdfDeJpegs(out);
-        const nome = (opc.nome || 'Digitalizacao') + '-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.pdf';
+        const nome = (opc.nome || 'Digitalizacao') + '-' + R.agoraISO().slice(0, 16).replace(/[-:T]/g, '') + '.pdf';
         return new File([pdf], nome, { type: 'application/pdf', lastModified: Date.now() });
       } }]
     }).then(r => (r instanceof File ? r : null));
@@ -266,11 +266,15 @@
   const aceita = (inp, f) => { const a = (inp.accept || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean); if (!a.length) return true; const n = (f.name || '').toLowerCase(), t = (f.type || '').toLowerCase(); return a.some(x => x.startsWith('.') ? n.endsWith(x) : x.endsWith('/*') ? t.startsWith(x.slice(0, -1)) : t === x); };
   const podeDigitalizar = inp => { const a = (inp.accept || '').toLowerCase(); return !a || /pdf|image/.test(a); };
   const melhorar = inp => {
-    if (inp.dataset.zona || inp.dataset.semZona != null || inp.closest('.dig-lista,.modal .dig-ed') || inp.id === 'dg-cam' || inp.id === 'dg-img') return;
+    // 2.14.1 (pedido 5): os campos escondidos (guardados no formulário para a escolha) não têm moldura de arrasto
+    if (inp.dataset.zona || inp.dataset.semZona != null || !inp.offsetParent || inp.hidden || inp.closest('.dig-lista,.modal .dig-ed') || inp.id === 'dg-cam' || inp.id === 'dg-img') return;
     inp.dataset.zona = '1';
     const alvo = inp.closest('label') || inp;
-    const dica = document.createElement('span'); dica.className = 'zona-larg';
-    dica.innerHTML = `${R.ic('paperclip', 'p')} arraste o ficheiro para aqui${podeDigitalizar(inp) ? ` · <button type="button" class="ligacao-btn">${R.ic('scan-line', 'p')} Digitalizar</button>` : ''}`;
+    // 2.14.1 (pedido 33): um só controlo em português, no lugar do nativo «Choose File / No file chosen»
+    inp.classList.add('fich-oculto');
+    const dica = document.createElement('span'); dica.className = 'zona-larg campo-ficheiro';
+    const podeCam = podeDigitalizar(inp);
+    dica.innerHTML = `${R.ic('paperclip', 'p')} <span class="zona-txt">Arraste o ficheiro para aqui, escolha-o ou digitalize-o</span> <button type="button" class="ligacao-btn" data-a="escolher">${R.ic('folder-open', 'p')} Escolher</button>${podeCam ? ` <button type="button" class="ligacao-btn" data-a="digitalizar">${R.ic('scan-line', 'p')} Câmara / Digitalizar</button>` : ''} <button type="button" class="ligacao-btn" data-a="colar">${R.ic('clipboard', 'p')} Colar</button>`;
     alvo.insertAdjacentElement('afterend', dica);
     const zonas = [alvo, dica];
     zonas.forEach(z => {
@@ -278,7 +282,33 @@
       z.addEventListener('dragleave', () => dica.classList.remove('activa'));
       z.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); dica.classList.remove('activa'); const fs = [...e.dataTransfer.files].filter(f => aceita(inp, f)); if (!fs.length) return R.aviso('Este campo não aceita esse tipo de ficheiro.', 'erro'); porFicheiros(inp, fs); });
     });
-    const b = dica.querySelector('button'); if (b) b.onclick = async e => { e.preventDefault(); e.stopPropagation(); const f = await R.digitalizar({ nome: 'Digitalizacao' }); if (f) porFicheiros(inp, [f]); };
+    dica.querySelectorAll('button').forEach(b => b.onclick = async e => {
+      e.preventDefault(); e.stopPropagation();
+      const a = b.dataset.a;
+      if (a === 'escolher') return inp.click();
+      if (a === 'digitalizar') { const f = await R.digitalizar({ nome: 'Digitalizacao' }); if (f) porFicheiros(inp, [f]); return; }
+      if (a === 'colar') {
+        try {
+          const itens = await navigator.clipboard.read();
+          const fs = [];
+          for (const it of itens) { const tp = it.types.find(x => /^image\/|^application\/pdf/.test(x)); if (tp) { const bl = await it.getType(tp); fs.push(new File([bl], tp.startsWith('image/') ? 'colado.png' : 'colado.pdf', { type: tp })); } }
+          if (!fs.length) return R.aviso('Não há ficheiro na área de transferência; copie a imagem ou o PDF primeiro.', 'aviso');
+          porFicheiros(inp, fs.filter(f => aceita(inp, f)));
+        } catch (err) { R.aviso('O navegador não deu acesso à área de transferência; use Escolher ou arraste.', 'aviso'); }
+      }
+    });
+    // 2.14.1 (pedido 33): depois de escolher, mostra o nome, o tamanho, uma miniatura e ✕ para trocar
+    const pintarEscolhido = () => {
+      const antigo = dica.querySelector('.fich-escolhido'); if (antigo) antigo.remove();
+      const f = inp.files && inp.files[0]; if (!f) { dica.classList.remove('com-escolhido'); return; }
+      dica.classList.add('com-escolhido');
+      const chip = document.createElement('span'); chip.className = 'fich-escolhido';
+      const mini = /^image\//.test(f.type) ? `<img src="${URL.createObjectURL(f)}" alt="">` : R.ic('file-text', 'p');
+      chip.innerHTML = `${mini}<span><b>${R.esc(f.name)}</b> <small>${R.tamFicheiro ? R.tamFicheiro(f.size) : f.size + ' bytes'}</small></span><button type="button" class="ligacao-btn" title="Trocar o ficheiro">✕</button>`;
+      chip.querySelector('button').onclick = ev => { ev.preventDefault(); inp.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); };
+      dica.appendChild(chip);
+    };
+    inp.addEventListener('change', pintarEscolhido); pintarEscolhido();
   };
   const varrer = raiz => (raiz.querySelectorAll ? raiz.querySelectorAll('input[type=file]') : []).forEach(melhorar);
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches && n.matches('input[type=file]')) melhorar(n); else varrer(n); } }))).observe(document.documentElement, { childList: true, subtree: true });

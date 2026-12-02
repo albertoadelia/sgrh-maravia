@@ -54,6 +54,36 @@
   const serializar = m => '[' + Object.keys(m).sort().map(k => goJSON(m[k])).join(',') + ']';
   const paraMapa = arr => { const m = {}; (arr || []).forEach(d => { if (d && d.id != null) m[String(d.id)] = d; }); return m; };
 
+  /* 2.14.1 (pedido 1) – catálogo da Biblioteca igual ao do programa (handlers.go › catalogoBiblioteca).
+     Passou para o nível do módulo: estava dentro do bloco de sincronização e o pedido /api/biblioteca
+     não o alcançava («catalogoBibWeb is not defined»). */
+  const catalogoBibWeb = (cat, arr, ent) => {
+    const presente = rel => { const e = rel && ent['biblioteca/' + rel]; return !!(e && !e.apagado); };
+    const extra = {}, sub = {}, apagados = new Set();
+    arr.forEach(d => {
+      if (d.apagado) apagados.add(String(d.apagado).toLowerCase()); if (d.reposto) apagados.delete(String(d.reposto).toLowerCase());
+      if (d.substitui) { const m = Object.assign({}, sub[d.substitui] || {}); Object.entries(d).forEach(([k, v]) => { if (!(typeof v === 'string' && v === '')) m[k] = v; }); sub[d.substitui] = m; if (d.ficheiro) extra[d.ficheiro] = m; return; }
+      if (d.ficheiro) extra[d.ficheiro] = d;
+    });
+    const aplicar = (d, o) => ['titulo', 'categoria', 'estado', 'nota', 'actualizadoPor', 'actualizadoEm'].forEach(k => { if (typeof o[k] === 'string' && o[k]) d[k] = o[k]; });
+    const conhecidos = new Set(); const out = [];
+    cat.forEach(d0 => {
+      const f = String(d0.ficheiro || ''); if (f && apagados.has(f.toLowerCase())) { conhecidos.add(f.toLowerCase()); return; }
+      const d = Object.assign({}, d0); conhecidos.add(f.toLowerCase()); const chave = f || 'ref:' + d.titulo;
+      d.original = chave; d.existe = presente(f);
+      const o = sub[chave]; if (o) { aplicar(d, o); if (o.ficheiro) { conhecidos.add(String(o.ficheiro).toLowerCase()); d.ficheiro = o.ficheiro; d.existe = presente(o.ficheiro); d.substituido = true; } }
+      out.push(d);
+    });
+    Object.keys(ent).filter(k => k.startsWith('biblioteca/') && !ent[k].apagado).map(k => k.slice(11)).forEach(rel => {
+      const nome = rel.split('/').pop();
+      if (conhecidos.has(rel.toLowerCase()) || /\.json$/i.test(rel) || apagados.has(rel.toLowerCase()) || /^(\.|~\$)|\.tmp$/i.test(nome) || nome === 'Thumbs.db' || nome === 'desktop.ini') return;
+      const o = sub[rel]; if (o && o.ficheiro && o.ficheiro !== rel) return;
+      const c = Object.assign({}, extra[rel] || { titulo: nome.replace(/\.[^.]+$/, ''), categoria: 'Outros documentos', estado: 'Sem classificação', nota: '' });
+      c.ficheiro = rel; if (o) aplicar(c, o); c.existe = true; c.adicionado = true; c.original = rel; out.push(c);
+    });
+    return out;
+  };
+
   /* ---------------- armazenamento local (IndexedDB, sempre cifrado) ---------------- */
   let dbP = null;
   const db = () => dbP || (dbP = new Promise((ok, mal) => { const r = indexedDB.open('sgrh-web', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }));
@@ -190,7 +220,11 @@
     const prog = (fase, pct) => { S.sync.fase = fase; S.sync.pct = pct; aoProgresso && aoProgresso(fase, pct); };
     const resumo = { enviados: 0, recebidos: 0, colecoes: 0, conflitos: 0, motivo };
     try {
-      for (let tent = 0; tent < 3; tent++) {
+      // 2.14.1 (pedido 2): até 5 tentativas com espera crescente e aleatória. Os erros passageiros
+      // (revisão desactualizada, rede, 5xx, execuções simultâneas) repetem-se sozinhos e nunca
+      // chegam ao utilizador; o detalhe técnico fica na página Sincronização.
+      for (let tent = 0; tent < 5; tent++) {
+        if (tent) await new Promise(r => setTimeout(r, tent * 3000 + Math.round(Math.random() * 2000)));
         prog('a ler o estado remoto', 4);
         const [man, rev] = await obterManifesto();
         S.man = man;
@@ -246,33 +280,8 @@
           const k = 'auditoria/' + disp + '.jsonl', b = enc.encode(S.aud.map(x => goJSON(x)).join('\n') + '\n'), s = await sha256hex(b);
           if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp }; mudou = true; }
         }
-        // 2.14 – H2: catálogo da Biblioteca igual ao do programa (handlers.go › catalogoBiblioteca)
-  const catalogoBibWeb = (cat, arr, ent) => {
-    const presente = rel => { const e = rel && ent['biblioteca/' + rel]; return !!(e && !e.apagado); };
-    const extra = {}, sub = {}, apagados = new Set();
-    arr.forEach(d => {
-      if (d.apagado) apagados.add(String(d.apagado).toLowerCase()); if (d.reposto) apagados.delete(String(d.reposto).toLowerCase());
-      if (d.substitui) { const m = Object.assign({}, sub[d.substitui] || {}); Object.entries(d).forEach(([k, v]) => { if (!(typeof v === 'string' && v === '')) m[k] = v; }); sub[d.substitui] = m; if (d.ficheiro) extra[d.ficheiro] = m; return; }
-      if (d.ficheiro) extra[d.ficheiro] = d;
-    });
-    const aplicar = (d, o) => ['titulo', 'categoria', 'estado', 'nota', 'actualizadoPor', 'actualizadoEm'].forEach(k => { if (typeof o[k] === 'string' && o[k]) d[k] = o[k]; });
-    const conhecidos = new Set(); const out = [];
-    cat.forEach(d0 => {
-      const f = String(d0.ficheiro || ''); if (f && apagados.has(f.toLowerCase())) { conhecidos.add(f.toLowerCase()); return; }
-      const d = Object.assign({}, d0); conhecidos.add(f.toLowerCase()); const chave = f || 'ref:' + d.titulo;
-      d.original = chave; d.existe = presente(f);
-      const o = sub[chave]; if (o) { aplicar(d, o); if (o.ficheiro) { conhecidos.add(String(o.ficheiro).toLowerCase()); d.ficheiro = o.ficheiro; d.existe = presente(o.ficheiro); d.substituido = true; } }
-      out.push(d);
-    });
-    Object.keys(ent).filter(k => k.startsWith('biblioteca/') && !ent[k].apagado).map(k => k.slice(11)).forEach(rel => {
-      const nome = rel.split('/').pop();
-      if (conhecidos.has(rel.toLowerCase()) || /\.json$/i.test(rel) || apagados.has(rel.toLowerCase()) || /^(\.|~\$)|\.tmp$/i.test(nome) || nome === 'Thumbs.db' || nome === 'desktop.ini') return;
-      const o = sub[rel]; if (o && o.ficheiro && o.ficheiro !== rel) return;
-      const c = Object.assign({}, extra[rel] || { titulo: nome.replace(/\.[^.]+$/, ''), categoria: 'Outros documentos', estado: 'Sem classificação', nota: '' });
-      c.ficheiro = rel; if (o) aplicar(c, o); c.existe = true; c.adicionado = true; c.original = rel; out.push(c);
-    });
-    return out;
-  };
+        // 2.14 – H2: o catálogo da Biblioteca (catalogoBibWeb) passou para o nível do módulo
+        // (pedido 1 – «catalogoBibWeb is not defined» no /api/biblioteca).
   // 2.14 – C2: texto reconhecido (OCR) guardado junto do anexo
   const textoAnexoWeb = async (id, corpo) => {
     if (!podeEscrever('anexos')) return ERR(403, 'O seu perfil não permite alterar anexos.');
@@ -282,7 +291,7 @@
   };
   // 2.14 – B8: reciclagem comum (envia a deste navegador; recebe a dos outros aparelhos)
         try {
-          const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+          const lim = R.dataISODeslocada(-30);
           const meus = ((await lerCifrado('reciclagem').catch(() => null)) || []).filter(x => String(x.data) >= lim && x.colecao !== 'utilizadores');
           if (meus.length) {
             const k = 'reciclagem/' + disp + '.jsonl', b = enc.encode(meus.map(x => goJSON(x)).join('\n') + '\n'), sh = await sha256hex(b);
@@ -302,7 +311,7 @@
           prog('a confirmar', 96);
           man.esquema = 1; man.sistema = 'SGRH-Maravia';
           try { S.est.revisao = await guardarManifesto(man, rev); }
-          catch (e) { if (/revisão/.test(e.message) && tent < 2) continue; throw e; }
+          catch (e) { if (/revisão/.test(e.message) && tent < 4) continue; throw e; }
         } else S.est.revisao = rev;
         S.est.ultimaSync = agora(); S.est.ultimoErro = ''; await persistirEst();
         if (pendF.length) { const resto = ((await lerCifrado('pend-fich').catch(() => null)) || []).filter(x => !pendF.some(y => y.k === x.k && y.sha === x.sha)); await guardarCifrado('pend-fich', resto); }
@@ -313,7 +322,16 @@
       }
       throw new Error('a nuvem foi alterada por outro computador durante a sincronização; tente novamente');
     } catch (e) {
-      S.est.ultimoErro = e.message; S.est.ultimaTentativa = agora(); await persistirEst();
+      // 2.14.1 (pedido 2): erros passageiros não chegam ao utilizador como falha – mensagem simples
+      // com o que fazer; o detalhe técnico fica em est.ultimoErro (página Sincronização).
+      const transitorio = /revisão|outro computador|Internet|rede|ocupado|limite|esgotado|fetch/i.test(e.message);
+      // primeiro o detalhe técnico (registo de Sincronização para o Administrador), depois a mensagem simples
+      S.est.ultimoErro = e.message; S.est.ultimaTentativa = agora();
+      if (transitorio) {
+        e.message = 'A sincronização não concluiu por uma falha passageira (rede instável ou nuvem ocupada). Tudo o que escreveu continua guardado neste aparelho; o programa volta a tentar sozinho. O detalhe técnico está na página Sincronização.';
+        e.transitorio = true;
+      }
+      await persistirEst();
       S.sync = { activa: false, fase: 'erro', pct: 0, erro: e.message };
       throw e;
     } finally { syncEmCurso = null; }
@@ -466,7 +484,21 @@
   };
   const abrirEnvelope = async (e, senha) => {
     if (!e || e.x) return null;
-    try { const k = await pbkdf2(senha, deB64(e.s), 310000); return JSON.parse(dec.decode(await aesAbrir(k, deB64(e.n), deB64(e.c), enc.encode('SGRH-WEB-1')))); } catch (x) { return null; }
+    try {
+      // 2.14.1 (pedido 3): envelope derivado da credencial guardada (marcado por «cred»+«su») —
+      // confirma primeiro a palavra-passe contra o verificador (sal+hash+iterações no envelope)
+      // e só depois deriva a chave do hash e abre.
+      if (e.cred && e.su) {
+        const salH = new Uint8Array(String(e.su).match(/../g).map(x => parseInt(x, 16)));
+        const iter = +(String(e.cred).split('|')[1]) || 210000;
+        const hCalc = hex(await pbkdf2(senha, salH, iter));
+        if (hCalc !== String(e.cred).split('|')[0]) return null;
+        const k = await pbkdf2(hCalc, deB64(e.s), 310000);
+        return JSON.parse(dec.decode(await aesAbrir(k, deB64(e.n), deB64(e.c), enc.encode('SGRH-WEB-1'))));
+      }
+      const k = await pbkdf2(senha, deB64(e.s), 310000);
+      return JSON.parse(dec.decode(await aesAbrir(k, deB64(e.n), deB64(e.c), enc.encode('SGRH-WEB-1'))));
+    } catch (x) { return null; }
   };
   const verificaSenha = async (u, senha) => {
     if (!u || !u.salt || !u.hash) return false;
@@ -589,7 +621,7 @@
   // 2.14 – controlo de versão: guarda-se o resumo do que se leu; ao gravar, o script recusa se outro aparelho gravou entretanto
   const lerPedidos = async () => { const o = await pedidoNuvem({ accao: 'obter', nome: 'pedidos-acesso.bin' }); if (!o.conteudo) { S._shaPed = ''; return []; } const b = deB64(o.conteudo); S._shaPed = await sha256hex(b); return JSON.parse(dec.decode(await decifrar(await chavePedidos(), b))) || []; };
   const gravarPedidos = async l => {
-    const lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    const lim = R.dataISODeslocada(-90);
     let k = l.filter(p => p.estado === 'pendente' || String(p.criado) >= lim); if (k.length > 200) k = k.slice(-200);
     const c = await cifrar(await chavePedidos(), enc.encode(JSON.stringify(k)));
     const r = await pedidoNuvem({ accao: 'guardar', nome: 'pedidos-acesso.bin', sha: await sha256hex(c), conteudo: b64(c), shaBase: S._shaPed == null ? undefined : S._shaPed });
@@ -619,7 +651,7 @@
         const seg = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: pub }, ef.privateKey, 256));
         const k = new Uint8Array(await crypto.subtle.digest('SHA-256', juntar(seg, enc.encode('|sgrh-acesso|v1'))));
         const id = novoID('UT'), t = agora();
-        S.cols.utilizadores[id] = { id, utilizador: p.utilizador, nome: p.nome, email: p.email, telefone: p.telefone, cargo: p.cargo, perfil, maximo: !!(q.maximo && S.sess.maximo), activo: true, hash: p.hash, salt: p.salt, iteracoes: 210000, acessos: q.acessos || [], unidadeId: q.unidadeId || '', criadoEm: t, criadoPor: S.sess.login, origem: 'pedido de acesso', actualizadoEm: t };
+        S.cols.utilizadores[id] = { id, utilizador: p.utilizador, nome: p.nome, email: p.email, telefone: p.telefone, cargo: p.cargo, perfil, maximo: !!(q.maximo && S.sess.maximo), activo: true, hash: p.hash, salt: p.salt, iteracoes: p.iteracoes > 0 ? p.iteracoes : 210000, acessos: q.acessos || [], unidadeId: q.unidadeId || '', criadoEm: t, criadoPor: S.sess.login, origem: 'pedido de acesso', actualizadoEm: t }; // 2.14.1 (pedido 57): iterações de quem gerou o hash
         await persistir('utilizadores'); alterou();
         resp.perfil = perfil; resp.efemera = b64(new Uint8Array(await crypto.subtle.exportKey('raw', ef.publicKey))); resp.chave = b64(await cifrar(k, S.chave));
         p.estado = 'aprovado'; auditar('criar', 'utilizadores', id, 'Aprovou o pedido de acesso de ' + p.nome + ' (' + perfil + ')');
@@ -719,7 +751,7 @@
       for (const [lg, p] of Object.entries(pubs)) { try { chaves[lg] = await trancarPara(p, chave); if (lg !== S.sess.login) para.push(lg); } catch (e) { } }
       const t = agora();
       // 2.13 – anexos também pela versão Web: cifrados com a chave da mensagem e enviados para a nuvem
-      const anexos = []; const expira = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+      const anexos = []; const expira = R.dataISODeslocada(30);
       for (const [i, a] of (corpo.anexos || []).entries()) {
         const b = deB64(a.dados || ''); if (b.length > 25 * 1048576) return ERR(400, `O anexo «${a.nome}» tem mais de 25 MB.`);
         const obj = 'msg-' + aleat(16); const partes = await guardarObjecto(obj, await cifrar(chave, b));
@@ -811,11 +843,12 @@
     }
   };
   let temporizadorSync = null;
-  // 2.14 – B1: cada alteração segue 3 s depois (ou 20 s no máximo, se continuarem a chegar)
+  // 2.14 – B1: cada alteração segue logo (2.14.1, pedido 51: cerca de 1 segundo, juntando gravações
+  // seguidas; no máximo 20 s se continuarem a chegar)
   let primeiraPendente = 0;
   const alterou = () => {
     clearTimeout(temporizadorSync); if (!primeiraPendente) primeiraPendente = Date.now();
-    const espera = Math.max(0, Math.min(3000, 20000 - (Date.now() - primeiraPendente)));
+    const espera = Math.max(0, Math.min(1000, 20000 - (Date.now() - primeiraPendente)));
     temporizadorSync = setTimeout(() => { temporizadorSync = null; primeiraPendente = 0; if (!navigator.onLine) { S.semInternet = true; return; } sincronizar('alterações').then(() => { S.semInternet = false; }).catch(e => { if (/Internet|rede|fetch/i.test(e.message)) S.semInternet = true; }); }, espera);
   };
 
@@ -848,6 +881,8 @@
     const nomeOrig = String(f.name).replace(/[^A-Za-z0-9À-ÿ._\- ()]+/g, '_').slice(-160);
     let claro = new Uint8Array(await f.arrayBuffer()), fisico = aleat(16) + '.' + ext;
     const d = { id: novoID('AX'), funcionarioId: fid, nomeOriginal: nomeOrig, nomeEnviado: nomeOrig, categoria, descricao: String(fd.get('descricao') || ''), ano: String(fd.get('ano') || ''), criadoEm: agora(), criadoPor: S.sess.login, origem: 'versão Web' };
+    // 2.14.1 (pedido 31): nome de apresentação do documento («Guardar como»)
+    if (String(fd.get('nome') || '').trim()) d.nome = String(fd.get('nome')).trim();
     if (['jpg', 'jpeg', 'png'].includes(ext) && claro.length > 350 * 1024) {
       const comp = await comprimirNoNavegador(claro, categoria);
       if (comp) {
@@ -871,7 +906,7 @@
   };
   // 2.14 – B8: reciclagem comum (este navegador + o que os outros aparelhos enviaram), sem os que já voltaram a existir
   const reciclagemComum = async () => {
-    const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const lim = R.dataISODeslocada(-30);
     const proprios = (await lerCifrado('reciclagem').catch(() => null)) || [];
     const remotos = (await lerCifrado('recic-remota').catch(() => null)) || {};
     const todos = proprios.concat(...Object.values(remotos).map(x => x.linhas || [])), vistos = new Set();
@@ -956,7 +991,7 @@
       if ((col === 'relatorios' || col === 'documentos') && !gestor && old.criadoPor !== S.sess.login) return ERR(403, 'Só quem criou este documento, o Administrador ou o Técnico Sénior o podem eliminar.');
       if (col === 'funcionarios') for (const c of ['movimentos', 'avaliacoes', 'ausencias', 'formacoes']) if (Object.values(S.cols[c] || {}).some(d => d.funcionarioId === id)) return ERR(409, `Este funcionário tem registos associados (${c}). Registe a saída como movimento em vez de eliminar a ficha.`);
       delete S.cols[col][id]; await persistir(col);
-      try { const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; lx.push({ data: agora(), utilizador: S.sess.login, colecao: col, registo: old }); const lim = new Date(Date.now() - 30 * 864e5).toISOString(); await guardarCifrado('reciclagem', lx.filter(x => x.data >= lim)); } catch (e) { }
+      try { const lx = (await lerCifrado('reciclagem').catch(() => null)) || []; lx.push({ data: agora(), utilizador: S.sess.login, colecao: col, registo: old }); const lim = R.dataISODeslocada(-30) + 'T00:00:00'; await guardarCifrado('reciclagem', lx.filter(x => x.data >= lim)); } catch (e) { }
       auditar('eliminar', col, id, resumoDoc(col, old)); alterou();
       return R200({ ok: true });
     }
@@ -984,7 +1019,7 @@
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
     if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false });
     if (cam === '/api/sync/agora') { clearTimeout(temporizadorSync); temporizadorSync = null; try { return R200(await sincronizar('manual')); } catch (e) { return ERR(502, e.message); } }
-    if (cam === '/api/sync/dispositivos') return R200(await listarAparelhos());
+    if (cam === '/api/sync/dispositivos') { const l = await listarAparelhos(); return R200({ aparelhos: l, segVerActual: (await sha256hex(enc.encode((S.lig || {}).s || ''))).slice(0, 8), segredoMudadoEm: (S.cfg || {}).segredoMudadoEm || '' }); } // 2.14.1 (pedido 20): mesma forma do programa
     if (cam === '/api/sync/conflitos') return R200(S.sess.perfil === 'Administrador' ? S.conflitos.slice().reverse() : []);
     if (cam === '/api/auditoria') {
       if (met === 'POST') { auditar(corpo.accao || 'registo', corpo.colecao || '', corpo.id || '', corpo.resumo || ''); return R200({ ok: true }); }
@@ -1097,7 +1132,7 @@
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { ultimaActividade = Date.now(); }, { passive: true, capture: true }));
   const LIM = { pedidos: 60000, propriedades: 50000, urlfetch: 20000 };
   const fraccao = () => Math.max(0, ...Object.keys(LIM).map(k => (+((S.quota || {})[k]) || 0) / LIM[k]));
-  const intervaloWeb = () => { let d = Date.now() - ultimaActividade > 5 * 60000 ? 60000 : 15000; const f = fraccao(); if (f >= 0.9) d = 600000; else if (f >= 0.7) d *= 4; return d; };
+  const intervaloWeb = () => { let d = Date.now() - ultimaActividade > 5 * 60000 ? 60000 : 10000; const f = fraccao(); if (f >= 0.9) d = 600000; else if (f >= 0.7) d *= 4; return d; }; // 2.14.1 (pedido 51): consulta leve a cada 10 s com a página aberta
   const consultar = async () => {
     if (!S.sess || S.sess.bloqueada || syncEmCurso || document.hidden) return;
     if (!navigator.onLine) { S.semInternet = true; return; }

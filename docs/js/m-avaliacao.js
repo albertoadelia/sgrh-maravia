@@ -141,7 +141,7 @@ R.rota('/avaliacao/:id', function (el, id) {
         if (r.categoria !== a.categoria) { a.categoria = r.categoria; a.pontos = { s1: {}, s2: {} }; }
         ['s1', 's2'].forEach(p => { if (r.notas[p]) Object.assign(a.pontos[p], r.notas[p]); });
         Object.entries(r.campos).forEach(([k, v]) => { if (v) a[k] = v; });
-        a.anexoOrigem = x.id; a.lidoDaFichaEm = r.lidoEm || new Date().toISOString();
+        a.anexoOrigem = x.id; a.lidoDaFichaEm = r.lidoEm || R.agoraISO();
         desenhar(); R.aviso('Valores lidos da ficha. Reveja-os e carregue em «Gravar».', 'ok');
       } catch (e) { R.erro(e); }
     });

@@ -75,11 +75,13 @@ R.montarAssistente = function () {
   q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = Math.min(140, q.scrollHeight) + 'px'; });
   q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
   q.addEventListener('paste', e => { const it = Array.from(e.clipboardData.items || []).find(i => i.type.startsWith('image/')); if (it) { e.preventDefault(); R.anexarImagemAssistente(it.getAsFile()); } });
+  // 2.14.1 (pedido 5): um único ícone com o menu «Anexar ficheiro» / «Digitalizar documento»
+  const clipe = pain.querySelector('label.btn-icone');
+  clipe.addEventListener('click', ev => { ev.preventDefault(); R.menuAnexoAssistente(clipe); });
   pain.querySelector('#ass-img').onchange = e => { const fi = e.target.files[0]; e.target.value = ''; if (fi) R.anexarAssistente(fi); };
   if (R.zonaLargar) R.zonaLargar(pain, fs => R.anexarAssistente(fs[0]), 'Largue aqui a imagem ou o documento');
   pain.addEventListener('click', e => { const a = e.target.closest('a.ass-ir'); if (a && window.innerWidth < 900) { pain.classList.remove('aberto'); fab.classList.remove('oculto'); } const ed0 = e.target.closest('[data-editar]'); if (ed0) { const t = (R.assist.hist[+ed0.dataset.editar] || {}).texto || ''; q.value = t; q.focus(); q.dispatchEvent(new Event('input')); return; } const ins = e.target.closest('[data-inserir]'); if (ins) { const ed = R.editorAberto(); const t = (R.assist.hist[+ins.dataset.inserir] || {}).texto || ''; if (ed) { ed.focus(); document.execCommand('insertHTML', false, R.markdown(t)); R.aviso('Texto inserido no documento.', 'ok'); } return; } const c = e.target.closest('[data-copiar]'); if (c) { const t = (R.assist.hist[+c.dataset.copiar] || {}).texto || ''; navigator.clipboard.writeText(t).then(() => R.aviso('Resposta copiada.', 'ok')).catch(() => { }); } const s = e.target.closest('[data-sug]'); if (s) { q.value = s.dataset.sug; f.requestSubmit(); } });
-  f.onsubmit = async e => {
-    e.preventDefault();
+  f.onsubmit = async e => {    e.preventDefault();
     let p = q.value.trim(); const img = R.assist.imagem; const doc = R.assist.doc;
     if (!p && !img && !doc) return;
     if (!p && doc) p = 'Resume este documento e diz o que é preciso fazer.';
@@ -90,14 +92,14 @@ R.montarAssistente = function () {
     let contexto = doc ? doc.texto : usarEd ? ed.innerText : ''; const nomeDoc = doc ? 'ficheiro «' + doc.nome + '»' : usarEd ? 'documento aberto no editor' : '';
     (R.dados.funcionarios || []).forEach(x => { if (contexto && x.nome && x.nome.length > 5 && contexto.includes(x.nome)) contexto = contexto.split(x.nome).join('[funcionário]'); });
     contexto = contexto.replace(/\b\d{9,}\b/g, '[número]');
-    R.assist.hist.push({ papel: 'eu', texto: p || '(imagem)', imagem: !!img, doc: nomeDoc, quando: new Date().toISOString() });
+    R.assist.hist.push({ papel: 'eu', texto: p || '(imagem)', imagem: !!img, doc: nomeDoc, quando: R.agoraISO() });
     R.assist.doc = null;
     R.assist.hist.push({ papel: 'assistente', texto: '', aEscrever: true });
     q.value = ''; q.style.height = 'auto'; R.assist.imagem = null; R.mostrarAnexo(); R.pintarAssistente();
     const pagina = ((document.querySelector('#conteudo .cab-pagina h1') || {}).textContent || '') + ' (' + (location.hash || '#/painel').split('?')[0] + ')';
     try {
       const r = await R.api('/api/assistente', { method: 'POST', corpo: { pergunta: p, pagina, mapa: R.mapaPrograma(), imagem: img ? img.dados : '', mime: img ? img.mime : '', contexto, nomeDoc } });
-      R.assist.hist[R.assist.hist.length - 1] = { papel: 'assistente', texto: r.resposta || 'Sem resposta.', quando: new Date().toISOString() };
+      R.assist.hist[R.assist.hist.length - 1] = { papel: 'assistente', texto: r.resposta || 'Sem resposta.', quando: R.agoraISO() };
     } catch (er) { R.assist.hist[R.assist.hist.length - 1] = { papel: 'assistente', erro: true, texto: 'Não foi possível obter resposta: ' + er.message }; }
     R.pintarAssistente();
   };
@@ -179,3 +181,18 @@ R.abrirAssistente = async function () {
   const aj = R.ajudaContextual;
   if (aj) R.ajudaContextual = function () { const p = aj(); setTimeout(() => { const rod = document.querySelector('#modais .fundo-modal:last-child .m-rodape'); if (rod && !rod.querySelector('[data-assist]')) { const b = document.createElement('button'); b.className = 'btn'; b.dataset.assist = '1'; b.innerHTML = R.ic('bot', 'p') + ' Perguntar ao assistente'; b.onclick = () => { const x = rod.closest('.fundo-modal'); if (x) x.querySelector('.m-fechar, [data-fechar]') ? x.querySelector('.m-fechar, [data-fechar]').click() : x.remove(); R.abrirAssistente(); }; rod.insertBefore(b, rod.firstChild); } }, 30); return p; };
 })();
+/* 2.14.1 (pedido 5) – menu único do clipe do assistente: Anexar ficheiro ou Digitalizar documento */
+R.menuAnexoAssistente = function (alvo) {
+  const antigo = document.getElementById('ass-menu-anexo');
+  if (antigo) { antigo.remove(); return; }
+  const m = document.createElement('div'); m.id = 'ass-menu-anexo'; m.className = 'menu-pequeno'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<button type="button" data-a="ficheiro">${R.ic('paperclip', 'p')} Anexar ficheiro</button><button type="button" data-a="digitalizar">${R.ic('scan-line', 'p')} Digitalizar documento</button>`;
+  document.body.appendChild(m);
+  const r = alvo.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
+  const fechar = e => { if (!m.contains(e.target) && !(alvo.contains(e.target))) { m.remove(); document.removeEventListener('pointerdown', fechar, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', fechar, true), 0);
+  m.querySelector('[data-a="ficheiro"]').onclick = () => { m.remove(); alvo.querySelector('#ass-img').click(); };
+  m.querySelector('[data-a="digitalizar"]').onclick = async () => { m.remove(); const f = await R.digitalizar({ nome: 'Digitalizacao' }); if (f) R.anexarAssistente(f); };
+};

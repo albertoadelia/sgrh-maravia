@@ -133,7 +133,7 @@ R.tabela = function (el, op) {
     const imp = el.querySelector('[data-imp]');
     if (imp) imp.onclick = () => {
       const ecols = cols.filter(c => c.exp !== false);
-      R.imprimir(R.cabecalhoDoc(op.tituloImpressao || op.nomeExport || 'Lista') + `<table><thead><tr><th>N.º</th>${ecols.map(c => `<th>${R.esc(c.l)}</th>`).join('')}</tr></thead><tbody>${linhas.map((r, i) => `<tr><td>${i + 1}</td>${ecols.map(c => `<td>${R.esc(valor(c, r) == null ? '' : valor(c, r))}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="peq">Emitido pelo SGRH-Marávia em ${R.fdh(new Date().toISOString())} · ${linhas.length} registo(s)</p>`, op.nomeExport, ecols.length > 7);
+      R.imprimir(R.cabecalhoDoc(op.tituloImpressao || op.nomeExport || 'Lista') + `<table><thead><tr><th>N.º</th>${ecols.map(c => `<th>${R.esc(c.l)}</th>`).join('')}</tr></thead><tbody>${linhas.map((r, i) => `<tr><td>${i + 1}</td>${ecols.map(c => `<td>${R.esc(valor(c, r) == null ? '' : valor(c, r))}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="peq">Emitido pelo SGRH-Marávia em ${R.fdh(R.agoraISO())} · ${linhas.length} registo(s)</p>`, op.nomeExport, ecols.length > 7);
     };
     if (op.aoDesenhar) op.aoDesenhar(el);
   }
@@ -269,6 +269,18 @@ R.desenharMenu = function () {
   }).join('');
   R.$$('#menu .grupo').forEach(g => g.onclick = () => { g.classList.toggle('fechado'); g.nextElementSibling.classList.toggle('fechado'); fechados[g.dataset.g] = g.classList.contains('fechado'); try { localStorage.setItem('sgrh-menu', JSON.stringify(fechados)); } catch (e) { } });
   R.$('#lateral-rodape').innerHTML = `${R.esc((R.cfg.instituicao || {}).sigla || 'SDEJT-Marávia')} · v${R.versao}${window.SGRH_WEB ? ' · versão Web' : ''}<br>Desenvolvido por Alberto Adélia Manhice`;
+  // 2.14.1 (pedido 44): o rodapé abre «Sobre o SGRH-Marávia»
+  const rod = R.$('#lateral-rodape');
+  rod.style.cursor = 'pointer'; rod.title = 'Sobre o SGRH-Marávia'; rod.onclick = () => R.sobreMaravia();
+};
+// 2.14.1 (pedido 44) – «Sobre o SGRH-Marávia» para todos os utilizadores
+R.sobreMaravia = function () {
+  const corpo = `<p style="margin-top:0"><b>SGRH-Marávia</b> — Sistema de Gestão de Recursos Humanos do Serviço Distrital de Educação, Juventude e Tecnologia (SDEJT) de Marávia, província de Tete, Moçambique.</p>
+  <p><b>Finalidade.</b> Manter o cadastro do pessoal docente e não docente, a carreira, a assiduidade, as remunerações, o processo individual e os documentos oficiais de cada funcionário, com os dados no computador da própria repartição e sincronização entre computadores — mesmo sem Internet.</p>
+  <p><b>Missão.</b> Dar à direcção e às escolas informação do pessoal rigorosa, actual e segura, no computador de quem trabalha. <b>Visão.</b> Ser a referência de gestão de pessoal ao nível distrital, simples de usar e sem serviços pagos. <b>Valores.</b> Rigor legal, privacidade e reserva, trabalho sem Internet, segurança, simplicidade.</p>
+  <p class="mudo">Pilares: os dados ficam nesta repartição; cifra local dos ficheiros; auditoria das operações; cópias diárias cifradas e verificadas; actualizações assinadas (Ed25519) com retorno à versão anterior se a nova não arrancar; acessos reservados (Previdência Social, Saúde e Remunerações) com contagens para quem não tem o acesso.</p>
+  <p>Autor e programação: <b>Alberto Adélia Manhice</b>. Versão ${R.versao} — «O Que Há de Novo» no menu do utilizador. Bibliotecas gratuitas embutidas (Chart.js, ExcelJS, JSZip, Leaflet, PDF.js, SheetJS, Tesseract.js): nomes, versões e licenças no SBOM.txt que acompanha o código-fonte; janela própria com Wails (MIT).</p>`;
+  return R.modal({ titulo: 'Sobre o SGRH-Marávia', largura: 'estreito', corpo, botoes: [{ l: 'Fechar', v: null }, { l: 'O Que Há de Novo', acc: () => setTimeout(() => R.mostrarNovidades(), 60) }] });
 };
 R.rota = function (padrao, fn) { R.rotas.push({ re: new RegExp('^' + padrao.replace(/:(\w+)/g, '([^/]+)') + '$'), fn }); };
 R.irPara = h => { if (location.hash === h) R.encaminhar(); else location.hash = h; };
@@ -353,7 +365,7 @@ R.titularizar = function (raiz) {
 };
 (function () { let t = null; const obs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { R.titularizar(document.body); }, 30); }); document.addEventListener('DOMContentLoaded', () => obs.observe(document.body, { childList: true, subtree: true })); })();
 R.cabPagina = (titulo, sub, accoes = '', migalhas) => `<div class="cab-pagina"><div class="tit">${migalhas ? `<div class="migalhas">${migalhas.map(([h, l]) => `<a href="${h}">${R.esc(l)}</a>${R.ic('chevron-right', 'p')}`).join('')}</div>` : ''}<h1>${R.tituloPag(titulo)}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="accoes">${accoes}</div></div>`;
-R.fonte = (texto) => `<div class="fonte">${R.ic('info', 'p')}<span>${texto || 'Fonte: base de dados do SGRH-Marávia'} · actualizado em ${R.fdh(new Date().toISOString().slice(0, 16))}</span></div>`;
+R.fonte = (texto) => `<div class="fonte">${R.ic('info', 'p')}<span>${texto || 'Fonte: base de dados do SGRH-Marávia'} · actualizado em ${R.fdh(R.agoraISO().slice(0, 16))}</span></div>`;
 
 /* Paleta de comandos (Ctrl+K) */
 R.paletaComandos = function () {

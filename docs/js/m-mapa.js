@@ -115,13 +115,13 @@ R.rota('/mapa', async function (el) {
   const semCoord = R.dados.unidades.filter(u => u.activa !== false && (u.lat === '' || u.lat == null));
   const semPosto = R.dados.unidades.filter(u => u.activa !== false && !u.postoAdministrativo && (u.lat === '' || u.lat == null));
   el.innerHTML = R.cabPagina('Mapa do Distrito', 'Distribuição do pessoal por distrito, posto administrativo e localidade, com base na localização das escolas. Os limites podem ser substituídos por camadas próprias (Shapefile em ZIP ou GeoJSON).',
-    R.pode('editar') ? '<button class="btn" id="mp-camada">⬆ Carregar Camada (SHP/GeoJSON)</button><button class="btn" id="mp-postos">🧭 Atribuir Postos pelos Nomes</button><button class="btn prim" id="mp-local">📍 Localizar Escolas (' + semCoord.length + ')</button>' : '') +
+    R.pode('editar') ? '<button class="btn" id="mp-postos">🧭 Atribuir Postos pelos Nomes</button><button class="btn prim" id="mp-local">📍 Localizar Escolas (' + semCoord.length + ')</button>' : '') +
     `<div class="cartao"><div class="barra-filtros">
       <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:var(--tinta-2)">Nível</span><div class="pill-sel" id="mp-nivel">${[['distrito', 'Distrito'], ['postos', 'Posto Administrativo'], ['localidades', 'Localidade']].map(([k, l]) => `<button class="btn peq ${st.nivel === k ? 'prim' : ''}" data-n="${k}" ${k === 'localidades' && !temLoc ? 'title="Carregue a camada de localidades"' : ''}>${l}</button>`).join(' ')}</div></div>
       <label>Indicador<select id="mp-ind">${R.INDICADORES_MAPA.map(i => `<option value="${i[0]}" ${i[0] === st.ind ? 'selected' : ''}>${i[1]}</option>`).join('')}</select></label>
-      <label>Mapa de fundo<select id="mp-fundo"><option value="nenhum">Sem fundo (funciona sem Internet)</option><option value="osm">OpenStreetMap (Internet)</option><option value="satelite">Satélite (Internet)</option></select></label>
+      <label>Mapa de fundo<select id="mp-fundo"><option value="nenhum">Sem fundo (funciona sem Internet)</option><option value="osm">OpenStreetMap (Internet)</option><option value="satelite">Satélite (Internet)</option></select><small class="mudo" style="font-size:11px;display:block;margin-top:2px">Os fundos online usam a Internet e revelam o seu endereço IP ao serviço de mapas; «Sem fundo» funciona só com os dados guardados.</small></label>
       <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:9px"><input type="checkbox" id="mp-esc" ${st.escolas ? 'checked' : ''}> Mostrar escolas</label></div>
-      ${st.nivel === 'localidades' && !temLoc ? '<div class="caixa-info aviso">Ainda não há limites de localidades. Carregue um Shapefile (ZIP) ou GeoJSON das localidades de Marávia em «Carregar camada».</div>' : ''}
+      ${st.nivel === 'localidades' && !temLoc ? '<div class="caixa-info aviso">Ainda não há limites de localidades. Carregue um Shapefile (ZIP) ou GeoJSON das localidades de Marávia em Configuração › Mapas.</div>' : ''}
       ${semPosto.length ? `<div class="caixa-info">${semPosto.length} escola(s) sem posto administrativo nem coordenadas não aparecem nas áreas. Use «Atribuir postos pelos nomes» ou «Localizar escolas».</div>` : ''}
       <div class="grelha" style="grid-template-columns:minmax(0,1fr) 320px"><div id="mp" class="mapa alto"></div><div id="mp-tab" style="max-height:calc(100vh - 230px);overflow:auto"></div></div>
       ${R.fonte('Limites: ' + Object.entries(cam._origem ? (typeof cam._origem === 'string' ? JSON.parse(cam._origem) : cam._origem) : {}).map(([k, v]) => k + ' – ' + v).join('; '))}</div>`;
@@ -138,7 +138,7 @@ R.rota('/mapa', async function (el) {
   }
   const bp = R.$('#mp-postos'); if (bp) bp.onclick = R.atribuirPostosPorNome;
   const bl = R.$('#mp-local'); if (bl) bl.onclick = R.localizarEscolas;
-  const bc = R.$('#mp-camada'); if (bc) bc.onclick = R.carregarCamadaMapa;
+  // 2.14.1 (pedido 46): «Carregar Camada» passou para Configuração › Mapas; aqui ficam só os actos de uso
 });
 
 /* Atribuição automática do posto administrativo a partir do nome da escola (ex.: «ES Fíngoe» → Fíngoe). */

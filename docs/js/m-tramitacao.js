@@ -23,6 +23,8 @@ R.rota('/tramitacao', function (el) {
   R.$('#tr-c').onchange = e => { st.mostrarConcl = e.target.checked; R.encaminhar(); };
   R.$$('[data-v]').forEach(b => b.onclick = () => { st.vista = b.dataset.v; R.encaminhar(); });
   const c = R.$('#tr-corpo');
+  // 2.14.1 (pedido 53): a página vazia explica como começar
+  const explicacaoVazia = ps.length ? '' : `<div class="caixa-info">Esta página é o «mapa» de circulação dos processos físicos (expediente). Para começar: clique em «Registar Entrada», escolha a espécie (nomeação, progressão, aposentação, licença…) e quem deu entrada; o processo passa de estágio em estágio (Recepção → Análise → Despacho → Concluído) à medida que circula e os parados mais de ${lim} dias ficam assinalados. As espécies e os estágios configuram-se em Configuração › Processos.</div>`;
   if (st.vista === 'quadro') {
     const est = R.ESTAGIOS.filter(e => st.mostrarConcl || !['Concluído', 'Arquivado'].includes(e));
     c.innerHTML = `<div class="quadro-kanban">${est.map(e => { const l = ps.filter(p => (p.estagio || 'Recepção') === e); return `<div class="coluna-kanban"><h4>${e}<span class="etiqueta">${l.length}</span></h4>${l.map(p => { const d = diasNoEstagio(p); const f = R.porId('funcionarios', p.funcionarioId); return `<div class="cartao-kanban ${d > lim ? 'parado' : ''}" data-id="${p.id}"><b>N.º ${R.esc(p.nOrdem || '')} · ${R.esc(p.especie)}</b><br>${R.esc(f ? f.nome : p.assunto || '')}<br><small class="mudo">${R.esc(p.responsavel || 'sem responsável')} · ${d} dia(s) neste estágio</small></div>`; }).join('')}</div>`; }).join('')}</div>`;
@@ -30,6 +32,7 @@ R.rota('/tramitacao', function (el) {
   } else {
     R.tabela(c, { linhas: ps, nomeExport: 'Expediente', ord: 0, dir: -1, cols: [{ l: 'N.º ordem', k: 'nOrdem', v: p => +p.nOrdem || 0 }, { l: 'N.º processo', k: 'nProcesso' }, { l: 'Espécie', k: 'especie' }, { l: 'Funcionário / assunto', v: p => (R.porId('funcionarios', p.funcionarioId) || {}).nome || p.assunto || '' }, { l: 'Entrada', v: p => p.dataEntrada, f: p => R.fd(p.dataEntrada) }, { l: 'Estágio', k: 'estagio' }, { l: 'Responsável', k: 'responsavel' }, { l: 'Dias no estágio', num: true, v: diasNoEstagio, f: p => { const d = diasNoEstagio(p); return d > lim && !['Concluído', 'Arquivado'].includes(p.estagio) ? `<span class="etiqueta lar">${d}</span>` : d; } }, { l: 'Pendências', k: 'pendencias' }], aoClicar: id => R.editarProcesso(R.porId('processos', id)) });
   }
+  if (explicacaoVazia) c.insertAdjacentHTML('afterbegin', explicacaoVazia);
   const n = R.$('#tr-novo'); if (n) n.onclick = () => R.editarProcesso({});
 });
 

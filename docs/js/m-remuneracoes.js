@@ -157,12 +157,18 @@ R.extrairDadosFicha = function (t) {
   return d;
 };
 R.ROT_CAMPOS = { nome: 'Nome', nuit: 'NUIT', nib: 'NIB', banco: 'Banco', dataNasc: 'Data de nascimento', carreira: 'Carreira', classe: 'Classe (antiga)', escalao: 'Escalão (antigo)', dataIngresso: 'Ingresso no Aparelho do Estado', bi: 'N.º do BI', biEmissao: 'BI – emissão', biValidade: 'BI – validade', nomePai: 'Nome do pai', nomeMae: 'Nome da mãe', naturalidade: 'Naturalidade', estadoCivil: 'Estado civil', sexo: 'Sexo', vta: 'Visto do TA', dataNomeacaoProvisoria: 'Nomeação provisória', dataNomeacaoDefinitiva: 'Nomeação definitiva', nivelTSU: 'Nível salarial (TSU)' };
-R.proporPreenchimento = async function (f, dados, origem) {
+R.proporPreenchimento = async function (f, dados, origem, texto, textoDe) {
   const ks = Object.keys(dados).filter(k => R.ROT_CAMPOS[k] && String(f[k] || '') !== String(dados[k]));
-  if (!ks.length) { R.aviso(Object.keys(dados).length ? 'O documento confirma os dados que já estão na ficha.' : 'Não encontrei no documento dados que se possam passar para a ficha.', Object.keys(dados).length ? 'ok' : 'erro'); return false; }
+  const iguais = Object.keys(dados).filter(k => R.ROT_CAMPOS[k] && String(f[k] || '') === String(dados[k]));
+  // 2.14.1 (pedido 34d): a janela mostra sempre o texto lido, os campos encontrados, os iguais e os que faltam
+  const det = texto ? `<details style="margin-top:10px"><summary class="ligacao-btn">${R.ic('scan-text', 'p')} Ver o texto lido (${R.esc(textoDe || 'documento')})</summary><pre style="max-height:220px;overflow:auto;white-space:pre-wrap;font-size:12px">${R.esc(texto.slice(0, 8000))}</pre></details>` : '';
+  if (!ks.length) {
+    await R.modal({ titulo: 'Completar a Ficha – ' + f.nome, largura: 'largo', corpo: `<p>${Object.keys(dados).length ? 'Encontrei <b>' + Object.keys(dados).length + ' dado(s)</b> no documento' + (iguais.length ? ', mas todos já estão iguais aos da ficha' : '') + '.' : 'Não encontrei campos de ficha no texto deste documento.'}</p>${Object.keys(dados).length && iguais.length ? `<p class="mudo">Campos iguais: ${iguais.map(k => R.esc(R.ROT_CAMPOS[k])).join(', ')}.</p>` : ''}${det}`, botoes: [{ l: 'Fechar', v: null }] });
+    return false;
+  }
   const aviso = dados.nome && R.tokensNome && R.semelhanca(R.tokensNome(dados.nome).join(' '), R.tokensNome(f.nome).join(' ')) < 0.6 ? `<div class="caixa-info aviso">${R.ic('triangle-alert', 'p')} O nome no documento («${R.esc(dados.nome)}») é bastante diferente do da ficha. Confirme que o documento é desta pessoa.</div>` : '';
-  const r = await R.modal({ titulo: 'Completar a Ficha – ' + f.nome, largura: 'largo', corpo: `<p>Dados encontrados em <b>${R.esc(origem || 'documento')}</b>. Marque os que quer passar para a ficha:</p>${aviso}
-    <table class="tab"><thead><tr><th></th><th>Campo</th><th>Na ficha</th><th>No documento</th></tr></thead><tbody>${ks.map(k => `<tr><td><input type="checkbox" data-pc="${k}" ${f[k] && k === 'nome' ? '' : 'checked'}></td><td>${R.esc(R.ROT_CAMPOS[k])}</td><td>${R.esc(String(f[k] || '—'))}</td><td><b>${R.esc(String(dados[k]))}</b></td></tr>`).join('')}</tbody></table><p class="mudo">A leitura foi feita neste computador; nada foi enviado para fora. A alteração fica na auditoria.</p>`,
+  const r = await R.modal({ titulo: 'Completar a Ficha – ' + f.nome, largura: 'largo', corpo: `<p>Dados encontrados em <b>${R.esc(origem || 'documento')}</b>${textoDe ? ' (' + R.esc(textoDe) + ')' : ''}. Marque os que quer passar para a ficha:</p>${aviso}
+    <table class="tab"><thead><tr><th></th><th>Campo</th><th>Na ficha</th><th>No documento</th></tr></thead><tbody>${ks.map(k => `<tr><td><input type="checkbox" data-pc="${k}" ${f[k] && k === 'nome' ? '' : 'checked'}></td><td>${R.esc(R.ROT_CAMPOS[k])}</td><td>${R.esc(String(f[k] || '—'))}</td><td><b>${R.esc(String(dados[k]))}</b></td></tr>`).join('')}</tbody></table>${iguais.length ? `<p class="mudo">Também encontrados (iguais aos da ficha): ${iguais.map(k => R.esc(R.ROT_CAMPOS[k])).join(', ')}.</p>` : ''}<p class="mudo">A leitura foi feita neste computador; nada foi enviado para fora. A alteração fica na auditoria.</p>${det}`,
     botoes: [{ l: 'Cancelar', v: null }, { l: 'Passar para a Ficha', cls: 'prim', acc: m => Array.from(m.querySelectorAll('[data-pc]:checked')).map(x => x.dataset.pc) }] });
   if (!r || !r.length) return false;
   const novo = Object.assign({}, f); r.forEach(k => novo[k] = dados[k]);
@@ -174,9 +180,20 @@ R.extrairDeAnexo = async function (a) {
   try {
     let blob; const url = '/anexos/' + a.ficheiro;
     if (window.SGRH_FICHEIRO) { const x = await window.SGRH_FICHEIRO(url); blob = await (await fetch(x.url)).blob(); } else { const r = await fetch(url); if (!r.ok) throw new Error('Não foi possível abrir o anexo.'); blob = await r.blob(); }
-    const t = await R.textoDeFicheiro(blob, a.nomeOriginal || a.ficheiro);
-    if (/Recibo\s+De\s+Pagamento/i.test(t) && R.pode('remuneracoes')) R.aviso('É um recibo de salário: também pode carregá-lo em Remunerações.', 'info');
-    await R.proporPreenchimento(f, R.extrairDadosFicha(t), '«' + (a.nomeOriginal || 'anexo') + '»'); R.encaminhar();
+    // 2.14.1 (pedido 34): camada de texto; sem texto usa o textoOCR guardado; sem os dois, reconhece
+    // no aparelho (Tesseract, português) e guarda o texto no anexo
+    let t = '', textoDe = '';
+    try { t = await R.textoDeFicheiro(blob, a.nomeOriginal || a.ficheiro); textoDe = 'camada de texto do ficheiro'; } catch (e) { }
+    if (!t && a.textoOCR) { t = a.textoOCR; textoDe = 'texto já reconhecido neste aparelho'; }
+    if (!t && R.ocrAnexoEmFundo) {
+      R.aviso('O documento não tem camada de texto; a reconhecer no aparelho (Tesseract, português)…', 'info');
+      const fi = new File([blob], a.nomeOriginal || a.ficheiro, { type: blob.type || a.mime || '' });
+      await R.ocrAnexoEmFundo(a, fi);
+      const a2 = (R.dados.anexos || []).find(y => y.id === a.id);
+      if (a2 && a2.textoOCR) { t = a2.textoOCR; textoDe = 'texto reconhecido agora (Tesseract, no aparelho)'; }
+    }
+    if (!t) throw new Error('Não consegui obter texto deste documento: não tem camada de texto e o reconhecimento não devolveu nada.');
+    await R.proporPreenchimento(f, R.extrairDadosFicha(t), '«' + (a.nome || a.nomeOriginal || 'anexo') + '»', t, textoDe); R.encaminhar();
   } catch (e) { R.erro(e); }
 };
 /* o assistente: «preenche a ficha com este documento» numa ficha aberta → leitura local e proposta */
@@ -191,8 +208,8 @@ R.extrairDeAnexo = async function (a) {
     const f = R.porId('funcionarios', m[1]); const fi = R.assist.ficheiroOriginal;
     try {
       const t = await R.textoDeFicheiro(fi, fi.name); const d = R.extrairDadosFicha(t);
-      R.assist.hist = R.assist.hist || []; R.assist.hist.push({ papel: 'eu', texto: p, doc: 'ficheiro «' + fi.name + '»', quando: new Date().toISOString() });
-      R.assist.hist.push({ papel: 'assistente', texto: Object.keys(d).length ? `Li o documento **neste computador** (sem o enviar) e encontrei ${Object.keys(d).length} dado(s) para a ficha de **${f.nome}**: ${Object.keys(d).map(k => R.ROT_CAMPOS[k] || k).join(', ')}. Abri a proposta para confirmar campo a campo.` : 'Não encontrei dados de ficha no texto deste documento. Se for uma imagem digitalizada, passe-a a PDF com texto ou preencha à mão.', quando: new Date().toISOString() });
+      R.assist.hist = R.assist.hist || []; R.assist.hist.push({ papel: 'eu', texto: p, doc: 'ficheiro «' + fi.name + '»', quando: R.agoraISO() });
+      R.assist.hist.push({ papel: 'assistente', texto: Object.keys(d).length ? `Li o documento **neste computador** (sem o enviar) e encontrei ${Object.keys(d).length} dado(s) para a ficha de **${f.nome}**: ${Object.keys(d).map(k => R.ROT_CAMPOS[k] || k).join(', ')}. Abri a proposta para confirmar campo a campo.` : 'Não encontrei dados de ficha no texto deste documento. Se for uma imagem digitalizada, passe-a a PDF com texto ou preencha à mão.', quando: R.agoraISO() });
       q.value = ''; R.assist.doc = null; R.assist.ficheiroOriginal = null; const a = R.$('#ass-anexo'); if (a) { a.classList.add('oculto'); a.innerHTML = ''; }
       R.pintarAssistente(); if (Object.keys(d).length) { await R.proporPreenchimento(f, d, '«' + fi.name + '»'); R.encaminhar(); }
     } catch (er) { R.erro(er); }

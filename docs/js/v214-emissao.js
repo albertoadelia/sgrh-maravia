@@ -131,14 +131,18 @@
   /* ---------------- Verificar Documento ---------------- */
   R.rota('/verificar', function (el) {
     const q = new URLSearchParams((location.hash.split('?')[1] || ''));
-    el.innerHTML = R.cabPagina('Verificar Documento', 'Confirme se um documento com código QR foi emitido pelo SGRH-Marávia: leia o código QR com o telemóvel ou escreva o número e o código impressos no documento.') +
+    el.innerHTML = R.cabPagina('Verificar Documento', 'Confirme se um documento com código QR foi emitido pelo SGRH-Marávia: leia o código QR com a câmara, carregue uma fotografia ou PDF com o código, ou escreva o número e o código impressos no documento.') +
       `<div class="grelha g2"><div class="cartao"><div class="form">
         <div class="campo w3"><label>N.º do documento</label><input id="vf-n" value="${R.esc(q.get('n') || '')}" placeholder="ex.: 012/RRH/SDEJT-M/2026"></div>
         <div class="campo w3"><label>Código de verificação</label><input id="vf-c" value="${R.esc(q.get('c') || '')}" placeholder="8 letras e algarismos" style="text-transform:uppercase"></div>
         <div class="campo w6"><label>Valor líquido impresso (opcional – só para recibos e declarações de rendimento)</label><input id="vf-v" inputmode="decimal" placeholder="ex.: 15 553,84"></div></div>
-        <div class="accoes" style="justify-content:flex-start;margin-top:8px"><button class="btn prim" id="vf-ok">${R.ic('badge-check')} Verificar</button>${'BarcodeDetector' in window ? `<button class="btn" id="vf-cam">${R.ic('qr-code')} Ler o Código QR</button>` : ''}</div>
-        <video id="vf-vid" playsinline muted style="display:none;width:100%;max-height:300px;margin-top:10px;border-radius:10px"></video></div>
+        <div class="accoes" style="justify-content:flex-start;margin-top:8px"><button class="btn prim" id="vf-ok">${R.ic('badge-check')} Verificar</button><button class="btn" id="vf-cam">${R.ic('qr-code')} Ler com a Câmara</button><button class="btn" id="vf-ficb">${R.ic('file-up')} Ler de um Ficheiro (imagem ou PDF)</button><input type="file" id="vf-fic" accept="image/*,.pdf" hidden data-sem-zona></div>
+        <video id="vf-vid" playsinline muted style="display:none;width:100%;max-height:300px;margin-top:10px;border-radius:10px"></video><canvas id="vf-cv" style="display:none"></canvas></div>
         <div class="cartao" id="vf-res"><p class="mudo">O resultado aparece aqui.</p></div></div>`;
+    // 2.14.1 (pedido 77): leitor de QR embutido (jsQR, Apache-2.0) – funciona no computador e no telemóvel
+    R.carregarJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'vendor/jsqr.min.js'; s.onload = () => ok(); s.onerror = () => mal(new Error('Não foi possível carregar o leitor de código QR.')); document.head.appendChild(s); });
+    const lerQRDeCanvas = async cv => { await R.carregarJsQR(); const ctx = cv.getContext('2d', { willReadFrequently: true }); const d = ctx.getImageData(0, 0, cv.width, cv.height); const r = window.jsQR(d.data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); return r ? r.data : ''; };
+    const aplicarQR = async txt => { try { const u = new URL(txt, location.href); const p = new URLSearchParams(u.hash.split('?')[1] || u.search || ''); if (!p.get('n') && !p.get('c')) return false; R.$('#vf-n').value = p.get('n') || ''; R.$('#vf-c').value = p.get('c') || ''; verificar(); return true; } catch (e) { return false; } };
     const verificar = async () => {
       const n = R.$('#vf-n').value.trim(), c = R.$('#vf-c').value.trim().toUpperCase(), v = R.$('#vf-v').value.trim();
       const res = R.$('#vf-res'); if (!n || !c) { res.innerHTML = '<div class="caixa-info aviso">Indique o número e o código.</div>'; return; }
@@ -156,17 +160,52 @@
       R.iconizar(res);
     };
     R.$('#vf-ok').onclick = verificar;
-    const cam = R.$('#vf-cam'); if (cam) cam.onclick = async () => {
+    const cam = R.$('#vf-cam');
+    cam.onclick = async () => {
       const vid = R.$('#vf-vid');
       try {
         const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); vid.srcObject = st; vid.style.display = 'block'; await vid.play();
-        const det = new BarcodeDetector({ formats: ['qr_code'] }); const fim = Date.now() + 60000;
+        const fim = Date.now() + 60000;
+        let det = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
         const ciclo = async () => {
           if (!document.body.contains(vid) || Date.now() > fim) { st.getTracks().forEach(t => t.stop()); vid.style.display = 'none'; return; }
-          try { const cs = await det.detect(vid); if (cs.length) { const u = new URL(cs[0].rawValue); const p = new URLSearchParams(u.hash.split('?')[1] || ''); R.$('#vf-n').value = p.get('n') || ''; R.$('#vf-c').value = p.get('c') || ''; st.getTracks().forEach(t => t.stop()); vid.style.display = 'none'; return verificar(); } } catch (e) { }
+          try {
+            if (det) { const cs = await det.detect(vid); if (cs.length) { st.getTracks().forEach(t => t.stop()); vid.style.display = 'none'; if (await aplicarQR(cs[0].rawValue)) return; } }
+            else { const cv = R.$('#vf-cv'); cv.width = vid.videoWidth || 320; cv.height = vid.videoHeight || 240; cv.getContext('2d', { willReadFrequently: true }).drawImage(vid, 0, 0, cv.width, cv.height); const txt = await lerQRDeCanvas(cv); if (txt) { st.getTracks().forEach(t => t.stop()); vid.style.display = 'none'; if (await aplicarQR(txt)) return; } }
+          } catch (e) { }
           requestAnimationFrame(ciclo);
         }; ciclo();
       } catch (e) { R.aviso('Não foi possível usar a câmara: ' + e.message, 'erro'); }
+    };
+    // 2.14.1 (pedido 77): ler o QR de uma fotografia ou de um PDF (procura em todas as páginas)
+    const fic = R.$('#vf-fic');
+    R.$('#vf-ficb').onclick = () => fic.click();
+    fic.onchange = async () => {
+      const f = fic.files[0]; fic.value = ''; if (!f) return;
+      const res = R.$('#vf-res'); res.innerHTML = `<div class="caixa-info">${R.ic('loader', 'p roda')} A procurar o código QR em «${R.esc(f.name)}»…</div>`;
+      try {
+        await R.carregarJsQR();
+        const ext = (f.name.split('.').pop() || '').toLowerCase();
+        if (ext === 'pdf') {
+          await R.carregarPdfJs();
+          const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+          const cv = R.$('#vf-cv');
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const pg = await pdf.getPage(i); const esc = pg.getViewport({ scale: 2 });
+            cv.width = esc.width; cv.height = esc.height;
+            await pg.render({ canvasContext: cv.getContext('2d', { willReadFrequently: true }), viewport: esc }).promise;
+            const txt = await lerQRDeCanvas(cv);
+            if (txt && await aplicarQR(txt)) return;
+          }
+          res.innerHTML = '<div class="caixa-info aviso">Nenhum código QR encontrado nas ' + pdf.numPages + ' página(s). Escreva o número e o código.</div>';
+          return;
+        }
+        const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+        const cv = R.$('#vf-cv'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+        cv.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0);
+        const txt = await lerQRDeCanvas(cv);
+        if (!txt || !(await aplicarQR(txt))) res.innerHTML = '<div class="caixa-info aviso">Nenhum código QR legível na imagem. Escreva o número e o código.</div>';
+      } catch (e) { res.innerHTML = `<div class="caixa-info perigo">${R.esc(e.message || e)}</div>`; }
     };
     if (q.get('n') && q.get('c')) verificar();
   });
@@ -199,7 +238,7 @@
     const cfg = R.docsCfg ? R.docsCfg() : {};
     if (op.semPrevia || cfg.previa === false || !(folhas || []).length) return exp0.apply(this, arguments);
     const args = arguments;
-    const fmt = v => v == null ? '' : typeof v === 'number' ? R.num(v, Number.isInteger(v) ? 0 : 2) : v instanceof Date ? R.fd(v.toISOString().slice(0, 10)) : (typeof v === 'object' && v.formula) ? '=' + v.formula : String(v);
+    const fmt = v => v == null ? '' : typeof v === 'number' ? R.num(v, Number.isInteger(v) ? 0 : 2) : v instanceof Date ? R.iso(v) : (typeof v === 'object' && v.formula) ? '=' + v.formula : String(v);
     const tabela = f => { const L = f.linhas || []; const max = 200; return `<p class="mudo" style="margin:4px 0">${R.esc(f.titulo || op.titulo || nome)} · ${Math.max(0, L.length - 1)} linhas${L.length > max ? ' (mostram-se as primeiras ' + (max - 1) + ')' : ''}</p><div class="tabela-env" style="max-height:52vh"><table class="tab"><thead><tr>${(L[0] || []).map(c => `<th>${R.esc(fmt(c))}</th>`).join('')}</tr></thead><tbody>${L.slice(1, max).map(l => `<tr>${l.map(c => `<td class="${typeof c === 'number' ? 'num' : ''}">${R.esc(fmt(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; };
     const ok = await R.modal({ titulo: 'Pré-visualizar o Excel – ' + nome, largura: 'enorme', corpo: `${folhas.length > 1 ? `<div class="separadores" id="px-sep">${folhas.map((f, i) => `<a data-f="${i}" class="${i ? '' : 'activo'}">${R.esc(f.nome || 'Folha ' + (i + 1))}</a>`).join('')}</div>` : ''}<div id="px-t">${tabela(folhas[0])}</div><p class="mudo">O ficheiro leva o cabeçalho da instituição, o emblema, os filtros e a formatação. Autor e «Guardado por»: ${R.esc(R.autorDocs ? R.autorDocs() : 'Alberto Adélia Manhice')}.</p>`,
       aoAbrir: m => m.querySelectorAll('[data-f]').forEach(a => a.onclick = () => { m.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('activo', x === a)); m.querySelector('#px-t').innerHTML = tabela(folhas[+a.dataset.f]); }),

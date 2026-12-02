@@ -6,7 +6,33 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
-    v: '2.14.0', d: '2026-12-05', novidades: [
+    v: '2.14.1', d: '2026-12-02', novidades: [
+      'Segurança: a biblioteca de folhas de cálculo (SheetJS) passa à versão 0.20.3, que corrige duas vulnerabilidades públicas conhecidas (CVE-2023-30533 e CVE-2024-22363); o SBOM foi actualizado com o novo SHA-256.',
+      'Segurança: a protecção das palavras-passe sobe de 210 000 para 600 000 iterações (referência da OWASP para PBKDF2-SHA256); as palavras-passe antigas continuam a entrar normalmente e são protegidas com o novo número na primeira entrada.',
+      'Segurança: a política de segurança do programa (CSP) passa a permitir só «wasm-unsafe-eval», em vez de «unsafe-eval», apertando o que o JavaScript embutido pode executar (o reconhecimento de texto continua a funcionar).',
+      'Privacidade: os dados de demonstração (exemplos/seed-demo.json) passam a usar um registo claramente fictício.',
+      'Sincronização mais resistente: falhas passageiras (rede, nuvem ocupada, outro computador sincronizou ao mesmo tempo) repetem-se sozinhas, até 5 vezes com espera crescente, sem mostrar erros; se persistir, aparece uma mensagem simples e o detalhe técnico fica na página Sincronização.',
+      'Sincronização mais rápida na Web: cada alteração segue em cerca de 1 segundo (juntando gravações seguidas) e, com a página aberta, os outros aparelhos recebem as novidades a cada 10 segundos.',
+      'A Biblioteca volta a funcionar na versão Web (corrigido «catalogoBibWeb is not defined»).',
+      'A entrada bloqueada por tentativas falhadas diz a causa real e o tempo que falta, fica na Auditoria e o Administrador pode desbloquear em Utilizadores.',
+      'Primeiro acesso com dados importantes: a movimentação para «dados-anteriores-…» nunca colide (era a causa do erro 502) e uma movimentação interrompida é reconhecida no arranque, sem perder nada.',
+      'Cada consulta ao resumo das folhas de salários fica na Auditoria.',
+      'Acesso Web de todas as contas activas: uma conta nova ou que nunca entrou no programa já pode entrar na versão Web (a chave chega em cada sincronização).',
+      'Campo de ficheiro único em português, com Escolher, Câmara/Digitalizar, Colar, miniatura e ✕; «Editar Anexo» na linha e «Nome do documento (Guardar como)» ao anexar.',
+      '«Extrair para a Ficha» usa o texto já reconhecido ou reconhece no aparelho, e mostra o texto lido com os campos iguais e os que faltam.',
+      'Imagens das mensagens verificadas no programa e na Web, com entrega pela nuvem quando o ficheiro local não chegou.',
+      'Todas as horas passam à hora do aparelho (19 sítios guardavam UTC).',
+      'Mapas: «Carregar camada» em Configuração › Mapas; Sincronização com separadores Estado, Ligação, Actualizações e Ajuda e só duas opções.',
+      'Rotação do segredo: a lista de aparelhos mostra quais já usam o segredo novo e quando foi mudado.',
+      '«Verificar Documento» lê o código QR no computador (câmara, ficheiro imagem/PDF ou manual) com o leitor gratuito jsQR embutido.',
+      'Plano de carreiras também em Word, com impacto orçamental por ano.',
+      'Segurança: chaves locais protegidas em todas as plataformas; teste de intrusão do modo de rede; construtor de HTML seguro; CI com govulncheck e gosec.'
+    ], correccoes: [
+      'Datas das versões nas Novidades: a 2.14.0 aparecia com data no futuro.'
+    ]
+  },
+  {
+    v: '2.14.0', d: '2026-12-01', novidades: [
       'Sincronização quase em tempo real: cada alteração é enviada logo (em 3 segundos) e os outros aparelhos sabem que há novidades em cerca de 15 segundos, com uma consulta leve que respeita as quotas gratuitas do Google; sem Internet continua tudo a funcionar e guarda-se no aparelho.',
       'Quota da nuvem à vista em Sincronização (pedidos, propriedades, chamadas externas) e ritmo automático: abranda quando o aparelho está parado ou a quota passa dos 70%.',
       'Digitalizar: junto de cada campo de ficheiro, «Digitalizar» com a câmara do telemóvel (várias páginas, rodar, endireitar, cortar e realçar) e um PDF no fim; também se pode arrastar o ficheiro para o campo.',
