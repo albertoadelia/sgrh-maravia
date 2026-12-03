@@ -53,7 +53,17 @@ R.envolverRota && R.envolverRota('/sincronizacao', function (el) {
       R.modal({ titulo: 'Código do Script com o Segredo Novo', largura: 'mlargo', corpo: `<p class="mudo" style="margin-top:0">Cole este código no script e publique uma nova versão. Depois volte aqui e carregue em «Testar e Aplicar».</p><pre class="codigo" style="max-height:55vh;overflow:auto">${R.esc(cod)}</pre>`, botoes: [{ l: 'Copiar', acc: async () => { await navigator.clipboard.writeText(cod); R.aviso('Código copiado.', 'ok'); return false; } }, { l: 'Fechar', v: null }] });
     } catch (e) { R.erro(e); }
   };
-  c.querySelector('#sg-aplicar').onclick = async () => { try { await R.api('/api/sync/segredo', { method: 'POST', corpo: { fase: 'aplicar' } }); R.aviso('Segredo novo em uso. Os outros aparelhos mudam na próxima sincronização.', 'ok'); } catch (e) { R.erro(e); } };
+  c.querySelector('#sg-aplicar').onclick = async () => {
+    // 2.14.3 (99c): com aparelhos ainda na 2.10, o servidor devolve 409 e o Administrador confirma
+    try {
+      await R.api('/api/sync/segredo', { method: 'POST', corpo: { fase: 'aplicar' } });
+      R.aviso('Segredo novo em uso. Os outros aparelhos mudam na próxima sincronização.', 'ok');
+    } catch (e) {
+      if (e.status === 409 && await R.confirmar(e.message + '<br><br><b>Confirma mesmo assim a troca do segredo?</b>')) {
+        try { await R.api('/api/sync/segredo', { method: 'POST', corpo: { fase: 'aplicar', confirmo: true } }); R.aviso('Segredo novo em uso (com aparelhos antigos por actualizar). Mantenha EXIGIR_V2 = false no script até todos actualizarem.', 'ok'); } catch (e2) { R.erro(e2); }
+      } else R.erro(e);
+    }
+  };
   c.querySelector('#sg-cancelar').onclick = async () => { try { await R.api('/api/sync/segredo', { method: 'POST', corpo: { fase: 'cancelar' } }); R.aviso('Troca cancelada.', 'ok'); } catch (e) { R.erro(e); } };
 });
 

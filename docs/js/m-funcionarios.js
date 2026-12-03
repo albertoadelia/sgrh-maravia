@@ -174,7 +174,7 @@ R.fichaFuncionario = function (el, id, sep) {
   const idade = R.idade(f), ts = R.tempoServico(f), da = R.dataAposentacao(f);
   const faltaApos = da ? R.anosDec(R.hoje(), da) : null;
   const nAnexos = R.dados.anexos.filter(a => a.funcionarioId === id).length;
-  const seps = [['resumo', 'user', 'Dados da Ficha'], ['percurso', 'history', 'Percurso'], ['carreira', 'trending-up', 'Carreira e TSU'], ['movimentos', 'repeat', 'Movimentos'], ['assiduidade', 'clock', 'Assiduidade'], ['avaliacoes', 'star', 'Avaliações'], ['formacao', 'graduation-cap', 'Formação']].concat(R.pode('editar') ? [['remuneracao', 'wallet', 'Remuneração']] : []).concat([['processo', 'folder-open', 'Processo Individual'], ['anexos', 'paperclip', 'Anexos (' + nAnexos + ')'], ['historico', 'scroll-text', 'Histórico']]);
+  const seps = [['resumo', 'user', 'Dados da Ficha'], ['percurso', 'history', 'Percurso'], ['carreira', 'trending-up', 'Carreira e TSU'], ['movimentos', 'repeat', 'Movimentos'], ['assiduidade', 'clock', 'Assiduidade'], ['avaliacoes', 'star', 'Avaliações'], ['formacao', 'graduation-cap', 'Formação']].concat(R.pode('remuneracoes') ? [['remuneracao', 'wallet', 'Remunerações']] : []).concat([['processo', 'folder-open', 'Processo Individual'], ['anexos', 'paperclip', 'Anexos (' + nAnexos + ')'], ['historico', 'scroll-text', 'Histórico']]);
   const podeFoto = R.pode('editar');
   el.innerHTML = R.cabPagina('', '', `${R.pode('editar') ? `<a class="btn" href="#/funcionario/${id}/editar">✏️ Editar Ficha</a><button class="btn" id="b-mov">🔁 Registar Movimento</button><button class="btn" id="b-aus">🕒 Registar Ausência</button>` : ''}
     <button class="btn" id="b-doc">📝 Emitir Documento</button><button class="btn prim" id="b-imp">🖨 Ficha Individual</button>${R.pode('admin') ? '<button class="btn perigo" id="b-del">Eliminar</button>' : ''}`, [['#/funcionarios', 'Funcionários']]).replace('<h1></h1>', '') +
@@ -269,14 +269,43 @@ R.sepFicha.carreira = function (c, f) {
     <div class="cartao"><h3>Últimas Avaliações do Desempenho</h3>${av.length ? `<table class="simples"><tr><th>Ano</th><th class="num">Pontos</th><th>Classificação</th></tr>${av.map(a => `<tr><td>${a.ano}</td><td class="num">${R.num(a.total, 2)}</td><td><span class="etiqueta ${a.cl.cls}">${a.cl.n}</span></td></tr>`).join('')}</table>` : '<div class="vazio">Sem avaliações registadas.</div>'}</div></div>`;
 };
 R.sepFicha.remuneracao = function (c, f) {
-  const fs = f.folhaSalario;
-  if (!fs) { c.innerHTML = '<div class="vazio">Ainda não há dados da folha de salários para este funcionário. Carregue as subfolhas do e-CAF em <a href="#/folhas">Folhas de Salários</a>.</div>'; return; }
-  const pctL = fs.totalAbonos ? 100 * fs.liquido / fs.totalAbonos : 0;
-  const ban = fs.descontos.filter(d => R.BANCOS_FOLHA.includes(d.codigo));
-  c.innerHTML = `<div class="grelha g4"><div class="kpi"><span class="rot">Vencimento Base</span><span class="val">${R.num(fs.vencimentoBase, 2)}</span><span class="sub">MT · folha ${R.esc(fs.mes)}</span></div><div class="kpi"><span class="rot">Total de Abonos</span><span class="val">${R.num(fs.totalAbonos, 2)}</span></div><div class="kpi"><span class="rot">Total de Descontos</span><span class="val">${R.num(fs.totalDescontos, 2)}</span><span class="sub">bancários: ${R.num(fs.descontosBancarios, 2)}</span></div><div class="kpi ${pctL < 33.4 ? 'alerta' : ''}"><span class="rot">Líquido</span><span class="val">${R.num(fs.liquido, 2)}</span><span class="sub">${R.num(pctL, 1)}% do bruto${pctL < 33.4 ? ' – abaixo de 1/3' : ''}</span></div></div>
-   <div class="grelha g2" style="margin-top:14px"><div class="cartao"><h3>Abonos</h3><table class="simples"><tr><th>Código</th><th>Abono</th><th class="num">Valor (MT)</th></tr>${fs.abonos.map(a => `<tr><td>${a.codigo}</td><td>${R.esc(a.descricao)}</td><td class="num">${R.num(a.valor, 2)}</td></tr>`).join('')}</table></div>
-   <div class="cartao"><h3>Descontos</h3><table class="simples"><tr><th>Código</th><th>Desconto</th><th class="num">Valor (MT)</th></tr>${fs.descontos.map(d => `<tr><td>${d.codigo}</td><td>${R.esc(d.descricao)}${R.BANCOS_FOLHA.includes(d.codigo) ? ' <span class="etiqueta azul">bancário</span>' : ''}</td><td class="num">${R.num(d.valor, 2)}</td></tr>`).join('')}</table>${ban.length ? `<p class="mudo">${ban.length} desconto(s) bancário(s) ou de crédito, num total de ${R.num(fs.descontosBancarios, 2)} MT.</p>` : ''}</div></div>
-   <p class="mudo" style="margin-top:8px">Orgânico ${R.esc(fs.organico || '')} – ${R.esc(fs.unidadeFolha || '')}. Fonte: subfolha de salários do e-CAF (Ministério das Finanças).</p>`;
+  /* 2.14.3 (35): separador «Remunerações» com o HISTÓRICO mês a mês. Até aqui aparecia só a última
+     folha (f.folhaSalario) e o histórico ficava vazio mesmo havendo folhas carregadas – agora lê a
+     colecção «remuneracoes» (onde as folhas carregadas ficam guardadas por mês). */
+  if (!R.pode('remuneracoes')) {
+    c.innerHTML = '<div class="caixa-info aviso">Área reservada: o histórico das Remunerações só é visível para o Administrador máximo e para quem tem o acesso «Remunerações».</div>';
+    return;
+  }
+  const hist = R.ordenarPor((R.dados.remuneracoes || []).filter(r => r.funcionarioId === f.id), r => r.mes || '');
+  const st = R.estado.remFicha = R.estado.remFicha || {};
+  const mesSel = st.mes && hist.some(r => r.mes === st.mes) ? st.mes : (hist[hist.length - 1] || {}).mes || '';
+  const sel = hist.find(r => r.mes === mesSel) || null;
+  const meses = hist.map(r => r.mes).filter(Boolean).sort();
+  const emFalta = [];
+  if (meses.length) {
+    const [a1, m1] = meses[0].split('-').map(Number), [a2, m2] = meses[meses.length - 1].split('-').map(Number);
+    for (let a = a1; a <= a2; a++) for (let m = 1; m <= 12; m++) { if (a === a1 && m < m1) continue; if (a === a2 && m > m2) break; const mm = a + '-' + String(m).padStart(2, '0'); if (!meses.includes(mm)) emFalta.push(mm); }
+  }
+  const ant = sel ? hist.find(r => r.mes < sel.mes) : null;
+  const varTxt = (a, b) => (a == null || b == null || b === 0) ? '<span class="mudo">—</span>' : `<span class="etiqueta ${a - b >= 0 ? 'verm' : 'verde'}">${a - b >= 0 ? '+' : ''}${R.num(a - b, 2)}</span>`;
+  const lin = r => `<tr data-mes="${r.mes}" class="${r.mes === mesSel ? 'activo' : ''}" style="cursor:pointer"><td><b>${R.esc(R.mesExtenso(r.mes))}</b>${r.origem && /Migração/.test(r.origem) ? ' <span class="etiqueta azul" title="' + R.esc(r.origem) + '">migrada da ficha</span>' : ''}</td><td class="num">${R.num(r.totalAbonos, 2)}</td><td class="num">${R.num(r.totalDescontos, 2)}</td><td class="num">${R.num(r.descontosBancarios, 2)}</td><td class="num"><b>${R.num(r.liquido, 2)}</b></td></tr>`;
+  c.innerHTML = `<div class="grelha g4">
+    <div class="kpi"><span class="rot">Meses guardados</span><span class="val">${hist.length}</span><span class="sub">${meses.length ? 'de ' + R.mesExtenso(meses[0]) + ' a ' + R.mesExtenso(meses[meses.length - 1]) : 'ainda nenhum'}</span></div>
+    <div class="kpi"><span class="rot">Bruto médio por mês</span><span class="val">${hist.length ? R.num(hist.reduce((s, r) => s + (+r.totalAbonos || 0), 0) / hist.length, 2) : '—'}</span><span class="sub">MT</span></div>
+    <div class="kpi"><span class="rot">Líquido médio por mês</span><span class="val">${hist.length ? R.num(hist.reduce((s, r) => s + (+r.liquido || 0), 0) / hist.length, 2) : '—'}</span><span class="sub">MT</span></div>
+    <div class="kpi ${emFalta.length ? 'alerta' : ''}"><span class="rot">Meses em falta</span><span class="val">${emFalta.length}</span><span class="sub">${emFalta.length ? emFalta.slice(0, 4).map(R.mesExtenso).join(', ') + (emFalta.length > 4 ? '…' : '') : 'sem falhas entre o 1.º e o último mês'}</span></div></div>
+    ${!hist.length ? `<div class="caixa-info" style="margin-top:12px">Ainda não há meses guardados para este funcionário. ${f.folhaSalario ? 'A última folha da ficha (' + R.esc(f.folhaSalario.mes) + ') migra para este histórico na próxima abertura do programa (migração única do pedido 35).' : ''} Carregue as subfolhas do e-CAF em <a href="#/folhas">Folhas de Salários</a> – pode carregar vários meses de uma vez.</div>` : `
+    <div class="grelha g2" style="margin-top:12px"><div class="cartao"><h3>Histórico Mês a Mês</h3>
+    <div class="tabela-env"><table class="tab"><thead><tr><th>Mês</th><th class="num">Bruto (MT)</th><th class="num">Descontos (MT)</th><th class="num">Bancários (MT)</th><th class="num">Líquido (MT)</th></tr></thead><tbody>${hist.slice().reverse().map(lin).join('')}</tbody></table></div>
+    <p class="mudo">Carregue numa linha para ver os pormenores do mês. Pode carregar mais meses de uma vez em <a href="#/folhas">Folhas de Salários</a>.</p></div>
+    <div class="cartao" id="rm-det">${sel ? `<h3>${R.esc(R.mesExtenso(sel.mes))}</h3><p class="mudo" style="margin-top:0">Orgânico ${R.esc(sel.organico || '—')} – ${R.esc(sel.unidadeFolha || '—')}${sel.origem ? ' · fonte: ' + R.esc(sel.origem) : ''}</p>
+      <div class="grelha g4"><div class="kpi"><span class="rot">Bruto</span><span class="val">${R.num(sel.totalAbonos, 2)}</span><span class="sub">${ant ? 'mês anterior: ' + R.num(ant.totalAbonos, 2) : 'sem mês anterior'}</span></div>
+      <div class="kpi"><span class="rot">Descontos</span><span class="val">${R.num(sel.totalDescontos, 2)}</span><span class="sub">bancários: ${R.num(sel.descontosBancarios, 2)}</span></div>
+      <div class="kpi"><span class="rot">Líquido</span><span class="val">${R.num(sel.liquido, 2)}</span><span class="sub">${varTxt(sel.liquido, ant ? ant.liquido : null)} vs. mês anterior</span></div>
+      <div class="kpi"><span class="rot">Vencimento base</span><span class="val">${R.num(sel.vencimentoBase, 2)}</span></div></div>
+      <div class="grelha g2" style="margin-top:10px"><div><h4>Abonos</h4><table class="simples"><tr><th>Código</th><th>Abono</th><th class="num">Valor (MT)</th></tr>${(sel.abonos || []).map(a => `<tr><td>${R.esc(a.codigo)}</td><td>${R.esc(a.descricao)}</td><td class="num">${R.num(a.valor, 2)}</td></tr>`).join('')}</table></div>
+      <div><h4>Descontos</h4><table class="simples"><tr><th>Código</th><th>Desconto</th><th class="num">Valor (MT)</th></tr>${(sel.descontos || []).map(d => `<tr><td>${R.esc(d.codigo)}</td><td>${R.esc(d.descricao)}${R.BANCOS_FOLHA.includes(d.codigo) ? ' <span class="etiqueta azul">bancário</span>' : ''}</td><td class="num">${R.num(d.valor, 2)}</td></tr>`).join('')}</table></div></div>` : '<div class="vazio">Escolha um mês no histórico.</div>'}</div></div>`}`;
+  c.querySelectorAll('[data-mes]').forEach(tr => tr.onclick = () => { st.mes = tr.dataset.mes; R.encaminhar(); });
 };
 R.sepFicha.movimentos = function (c, f) {
   const ms = R.ordenarPor(R.dados.movimentos.filter(m => m.funcionarioId === f.id), m => m.data || '').reverse();
@@ -349,8 +378,12 @@ R.editarRequisicao = async function (rq) {
 };
 R.sepFicha.anexos = function (c, f) {
   const ax = R.dados.anexos.filter(a => a.funcionarioId === f.id).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
-  c.innerHTML = `<div class="caixa-info">Processo digital: anexe documentos digitalizados (PDF, imagem, Word ou Excel, até 40 MB) – pode arrastá-los para este cartão. Clique no nome para ver o documento sem o transferir. Escolha a categoria «Fotografia» para definir a fotografia de perfil – a imagem é recortada e reduzida automaticamente.</div><div class="cartao">${R.pode('editar') ? `<div class="form" id="f-up"><div class="campo w2"><label>Categoria</label><select id="up-cat">${['Fotografia', 'Bilhete de Identidade', 'NUIT', 'Certificado de habilitações', 'Despacho / título de provimento', 'Visto do TA', 'Ficha de avaliação', 'Certificado de formação', 'Atestado médico', 'Correspondência', 'Outro'].concat(R.pode('remuneracoes') ? ['Recibo de salário'] : [], R.pode('previdencia') ? ['Previdência social'] : []).map(x => `<option>${x}</option>`).join('')}</select></div>
-     <div class="campo w2"><label>Descrição</label><input id="up-desc"></div><div class="campo w2"><label>Ficheiro (PDF, imagem, Word…)</label><input type="file" id="up-fic"></div><div class="campo w2"><label>Nome do documento (Guardar como)</label><input id="up-nome" placeholder="igual ao nome do ficheiro"></div></div><button class="btn prim" id="up-b" style="margin-top:8px">⬆ Anexar ao Processo Digital</button>` : ''}
+  c.innerHTML = `<div class="caixa-info">Processo digital: anexe documentos digitalizados (PDF, imagem, Word ou Excel, até 40 MB) – pode arrastá-los para este cartão. Clique no nome para ver o documento sem o transferir. Escolha a categoria «Fotografia» para definir a fotografia de perfil – a imagem é recortada e reduzida automaticamente.</div><div class="cartao">${R.pode('editar') ? `<div class="form" id="f-up">
+     <div class="campo w2"><label>Categoria</label><select id="up-cat">${['Fotografia', 'Bilhete de Identidade', 'NUIT', 'Certificado de habilitações', 'Despacho / título de provimento', 'Visto do TA', 'Ficha de avaliação', 'Certificado de formação', 'Atestado médico', 'Correspondência', 'Outro'].concat(R.pode('remuneracoes') ? ['Recibo de salário'] : [], R.pode('previdencia') ? ['Previdência social'] : []).map(x => `<option>${x}</option>`).join('')}</select></div>
+     <div class="campo w2"><label>Nome do Ficheiro (Guardar como)</label><input id="up-nome" placeholder="igual ao nome do ficheiro"></div>
+     <div class="campo w2"><label>Descrição</label><input id="up-desc"></div>
+     <div class="campo w2"><label>Ficheiros (PDF, imagem, Word… – pode escolher vários)</label><input type="file" id="up-fic" multiple></div></div><button class="btn prim" id="up-b" style="margin-top:8px">⬆ Anexar ao Processo Digital</button>
+     <div id="up-fila" style="margin-top:10px"></div>` : ''}
     <div id="t-ax" style="margin-top:14px"></div></div>`;
   R.tabela(R.$('#t-ax', c), { linhas: ax, exportar: false, aoClicar: id => { const a = ax.find(y => y.id === id); if (a && R.pode('editar')) R.editarAnexo(a, ax); }, cols: [{ l: 'Documento', f: a => `<a href="#" data-verax="${R.esc(a.id)}">${R.ic('eye', 'p')} ${R.esc(a.nome || a.nomeOriginal)}</a> <a class="mudo" href="/anexos/${R.esc(a.ficheiro)}?baixar=1" title="Transferir">${R.ic('download', 'p')}</a>${a.comprimido ? ` <a href="#" data-orig="${R.esc(a.id)}" class="etiqueta azul" title="Abrir o original em alta qualidade${a.tamanhoOriginal ? ' (' + R.num(a.tamanhoOriginal / 1048576, 1) + ' MB)' : ''}${a.originalNuvem ? ' – disponível em todos os aparelhos' : ' – por agora só no computador onde foi anexado (vai para a nuvem na próxima sincronização)'}">${R.ic('zoom-in', 'p')} Original</a>` : ''}${a.nome && a.nome !== a.nomeOriginal ? ` <small class="mudo" title="Nome de apresentação; o ficheiro original continua guardado">(ficheiro: ${R.esc(a.nomeOriginal)})</small>` : ''}`, v: a => a.nome || a.nomeOriginal }, { l: 'Categoria', f: a => R.esc(a.categoria || '') + (a.tipoDetectado && a.tipoDetectado !== a.categoria ? `<br><small class="mudo" title="Reconhecido pelo texto do documento">parece: ${R.esc(a.tipoDetectado)}</small>` : ''), v: a => a.categoria }, { l: 'Descrição', k: 'descricao' }, { l: 'Tamanho', num: true, f: a => R.num((a.tamanho || 0) / 1024, 0) + ' KB' }, { l: 'Anexado em', f: a => R.fdh(a.criadoEm) + ' · ' + R.esc(a.criadoPor || '') }, { l: '', f: a => R.pode('editar') ? `${(/\.(pdf|docx|txt)$/i.test(a.nomeOriginal || a.ficheiro || '') || (R.eFichaAvaliacaoAnexo && R.eFichaAvaliacaoAnexo(a) && /\.(pdf|jpe?g|png|webp)$/i.test(a.ficheiro || ''))) ? `<button class="btn peq" data-extr="${a.id}" title="${(R.eFichaAvaliacaoAnexo && R.eFichaAvaliacaoAnexo(a)) ? 'Ler a ficha por recortes (grelha das notas e comentários) e passar à avaliação' : 'Ler o documento neste computador e propor os dados para a ficha'}">${R.ic('file-search', 'p')} Extrair para a Ficha</button> ` : ''}${a.textoOCR ? `<button class="btn peq" data-txt="${a.id}" title="Texto reconhecido em ${R.esc(String(a.ocrEm || '').replace('T', ' ').slice(0, 16))}">${R.ic('scan-text', 'p')} Texto</button> ` : /\.(pdf|jpe?g|png|webp)$/i.test(a.ficheiro || '') && a.categoria !== 'Fotografia' && !(R.eFichaAvaliacaoAnexo && R.eFichaAvaliacaoAnexo(a)) ? `<button class="btn peq" data-ocr="${a.id}" title="Reconhecer o texto neste aparelho (sem Internet)">${R.ic('scan-text', 'p')} Reconhecer Texto</button> ` : ''}<button class="btn peq perigo" data-del="${a.id}">Remover</button>` : '' }] });
   // 2.14 – C2: texto reconhecido (OCR) das digitalizações
@@ -360,14 +393,51 @@ R.sepFicha.anexos = function (c, f) {
   // 2.14.1 (pedido 31): «Nome do documento» preenchido com o nome do ficheiro ao escolher
   const inFic = R.$('#up-fic', c), inNome = R.$('#up-nome', c);
   if (inFic) inFic.onchange = () => { const fi = inFic.files[0]; if (fi && !inNome.value) inNome.value = fi.name.replace(/\.[^.]+$/, ''); };
+  // 2.14.3 (105): a fila mostra a lista do que entrou, com o progresso de cada ficheiro
+  // (barra real de progresso do envio, por XHR, um ficheiro de cada vez)
+  const fila = R.$('#up-fila', c);
+  const linhaFila = (fi, i, n) => {
+    const l = document.createElement('div');
+    l.className = 'up-linha'; l.style.cssText = 'display:flex;align-items:center;gap:10px;margin:4px 0';
+    l.innerHTML = `<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${R.esc(fi.name)} <small class="mudo">(${R.num(fi.size / 1024, 0)} KB)</small></span><div class="progresso" style="flex:1;max-width:220px"><i style="width:0%"></i></div><span class="up-est etiqueta" style="min-width:74px;text-align:center">na fila</span>`;
+    fila.appendChild(l);
+    return { barra: l.querySelector('.progresso i'), est: l.querySelector('.up-est') };
+  };
+  const enviarUm = (fi, lin) => new Promise((ok, falha) => {
+    const fd = new FormData();
+    fd.append('ficheiro', fi, fi.name);
+    fd.append('categoria', R.$('#up-cat', c).value);
+    fd.append('descricao', R.$('#up-desc', c).value);
+    fd.append('nome', inNome.value && inNome.value !== fi.name.replace(/\.[^.]+$/, '') ? inNome.value : '');
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/anexos/' + f.id);
+    x.upload.onprogress = e => { if (e.lengthComputable) lin.barra.style.width = Math.round(100 * e.loaded / e.total) + '%'; lin.est.textContent = 'a enviar…'; };
+    x.onload = () => {
+      let d = {}; try { d = JSON.parse(x.responseText); } catch (e) { }
+      if (x.status >= 200 && x.status < 300) { lin.barra.style.width = '100%'; lin.est.textContent = 'concluído'; lin.est.className = 'up-est etiqueta verde'; ok(d); }
+      else { lin.est.textContent = 'falhou'; lin.est.className = 'up-est etiqueta verm'; falha(new Error(d.erro || 'Erro ' + x.status)); }
+    };
+    x.onerror = () => { lin.est.textContent = 'falhou'; lin.est.className = 'up-est etiqueta verm'; falha(new Error('O ficheiro não chegou ao programa.')); };
+    x.send(fd);
+  });
   if (up) up.onclick = async () => {
-    const fic = R.$('#up-fic', c).files[0]; if (!fic) return R.aviso('Escolha um ficheiro.', 'erro');
+    const lista = [...R.$('#up-fic', c).files]; if (!lista.length) return R.aviso('Escolha um ficheiro (ou arraste-os para este cartão).', 'erro');
+    const cat = R.$('#up-cat', c).value;
+    up.disabled = true; fila.innerHTML = '';
+    let nOk = 0;
     try {
-      const cat = R.$('#up-cat', c).value;
-      if (cat === 'Fotografia') { await R.carregarFotoFuncionario(f, fic); R.encaminhar(); return; }
-      const d = await R.enviarFicheiro('/api/anexos/' + f.id, { ficheiro: fic, categoria: cat, descricao: R.$('#up-desc', c).value, nome: inNome.value });
-      R.dados.anexos.push(d); R.reindexar('anexos'); R.aviso('Documento anexado.', 'ok'); R.encaminhar();
-    } catch (e) { R.erro(e); }
+      for (let i = 0; i < lista.length; i++) {
+        const fi = lista[i];
+        const lin = linhaFila(fi, i, lista.length);
+        if (cat === 'Fotografia') { lin.barra.style.width = '100%'; lin.est.textContent = 'fotografia'; lin.est.className = 'up-est etiqueta verde'; await R.carregarFotoFuncionario(f, fi); continue; }
+        // o nome «Guardar como» aplica-se ao ficheiro único; nos vários, mantém-se o nome de cada um
+        if (lista.length > 1 && inNome.value) inNome.value = '';
+        const d = await enviarUm(fi, lin);
+        R.dados.anexos.push(d); R.reindexar('anexos'); nOk++;
+      }
+      if (nOk) R.aviso(nOk + ' documento(s) anexado(s).', 'ok');
+      R.encaminhar();
+    } catch (e) { R.erro(e); } finally { up.disabled = false; }
   };
   // 2.14.1 (pedido 30): clicar na linha abre «Editar Anexo»; o olho continua a abrir no visualizador
   R.editarAnexo = async (a, ax) => {

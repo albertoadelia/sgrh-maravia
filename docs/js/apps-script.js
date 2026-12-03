@@ -1,15 +1,22 @@
-/* SGRH-Marávia 2.14 – código do serviço de sincronização (script publicado como aplicação Web) */
+/* SGRH-Marávia 2.14.3 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.14 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.14.3 – Serviço de sincronização e cópias (Apps Script)
+ * 2.14.3 (pedido 99): durante a TRANSIÇÃO dos computadores antigos (2.10, assinatura v1) pode-se
+ *       pôr EXIGIR_V2 = false – o script aceita temporariamente os pedidos antigos e conta-os
+ *       («legado»); a acção «revisao» diz ao programa o estado (exigirV2 + contagens), para o
+ *       Administrador ver quando todos já actualizaram e poder voltar a EXIGIR_V2 = true.
+ *       ORDEM DA TRANSIÇÃO (procedimento completo no LEIA-ME): cópia › script novo com EXIGIR_V2
+ *       = false › publicar › esperar por todos os aparelhos › EXIGIR_V2 = true › trocar o segredo
+ *       e a chave dos dados › publicar a versão Web.
  * 2.14: segredo rotativo (SEGREDOS_ANTERIORES aceites só durante a troca; apagá-los revoga os pacotes antigos);
- *       só a assinatura v2 (EXIGIR_V2 = true); números únicos guardados por pasta; o script recusa funcionar
+ *       números únicos guardados por pasta; o script recusa funcionar
  *       com o segredo de exemplo; acção leve «revisao» (responde da memória rápida, para a sincronização quase
  *       imediata); contadores de utilização diária; gravação de objectos com bloqueio e controlo de versão
  *       (shaBase) para não se perderem alterações feitas ao mesmo tempo.
  * 2.11: assinatura canónica (cobre a pasta e a revisão), número único por pedido (repetições recusadas)
- *       e comparação em tempo constante. Os computadores com versões anteriores continuam a funcionar;
- *       quando todos tiverem a 2.11, mude EXIGIR_V2 para true.
+ *       e comparação em tempo constante. Os computadores com versões anteriores continuam a funcionar
+ *       com EXIGIR_V2 = false; quando todos tiverem a 2.11, mude EXIGIR_V2 para true.
  * 2.10: versão Web – acção pública «acesso_web», só de leitura, que entrega os envelopes de acesso
  *       (cifrados com a palavra-passe de cada conta). Não entrega dados nem permite escrever.
  *       Depois de colar o código: Implementar › Gerir implementações › Editar › Nova versão.
@@ -42,7 +49,7 @@ const SEGREDO = 'mude-este-segredo';           // igual ao segredo indicado no S
 const SEGREDOS_ANTERIORES = [];
 const NOTIFICAR = 'seu.email@exemplo.com';     // quem recebe o aviso das sugestões
 const MANTER_COPIAS = 60;                       // cópias completas a conservar
-const EXIGIR_V2 = true;                         // 2.14: só se aceitam pedidos com a assinatura v2 (programa 2.11 ou posterior)
+const EXIGIR_V2 = true;                         // 2.14.3 (pedido 99): durante a transição dos aparelhos com a 2.10 ponha false; quando TODOS tiverem a 2.14.3, volte a true
 
 function doPost(e) {
   try {
@@ -129,7 +136,9 @@ function revAtual(d) {
   return r;
 }
 // 2.14 – pergunta leve: «qual é a revisão?» (não lê o manifesto); devolve também as contagens do dia
-function revisao(d) { return resp({ ok: true, revisao: revAtual(d), quota: contagens(), segredoFraco: SEGREDO.length < 24 }); }
+// 2.14.3 (pedido 99b): diz também se ainda se exige a assinatura v2 (EXIGIR_V2) e quantos pedidos
+// antigos (v1) chegaram hoje, para o Administrador saber quando todos já actualizaram.
+function revisao(d) { return resp({ ok: true, revisao: revAtual(d), quota: contagens(), segredoFraco: SEGREDO.length < 24, exigirV2: EXIGIR_V2 }); }
 
 function manifesto(d) {
   const f = ficheiro(sub(d, 'Estado'), 'manifesto.bin');

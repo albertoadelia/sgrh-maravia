@@ -83,9 +83,12 @@ R.escolherFuncionario = function (filtro, titulo = 'Escolher funcionário') {
         const q = m.querySelector('#ef-q'), res = m.querySelector('#ef-res');
         const base = R.dados.funcionarios.filter(f => !filtro || filtro(f));
         const mostrar = () => {
-          const t = R.semAcento(q.value);
-          const l = base.filter(f => !t || R.semAcento([f.nome, f.cracha, f.nuit, f.nProcesso].join(' ')).includes(t)).slice(0, 80);
-          res.innerHTML = `<table class="tab"><thead><tr><th>Nome</th><th>Carreira</th><th>Local de trabalho</th><th>Situação</th></tr></thead><tbody>${l.map(f => `<tr class="clic" data-id="${f.id}"><td><b>${R.esc(f.nome)}</b><br><small>${R.esc(f.cracha || '')}</small></td><td>${R.esc(f.carreira || '')}</td><td>${R.esc(R.local(f))}</td><td>${R.etiquetaSituacao(f)}</td></tr>`).join('')}</tbody></table>${l.length ? '' : '<div class="vazio">Nenhum resultado</div>'}`;
+          // 2.14.3 (106): pesquisa por nome, NUIT, n.º de processo ou crachá; os que começam pelo
+          // que se escreveu vêm primeiro (ex.: «ana» traz primeiro as Ana…); o NUIT compara-se sem espaços.
+          const t0 = R.semAcento(q.value).trim(), t = t0.replace(/\s+/g, '');
+          const peso = f => { if (!t0) return 0; const nome = R.semAcento(f.nome || '').toLowerCase(), nuit = String(f.nuit || '').replace(/\D/g, ''), proc = String(f.nProcesso || ''), crach = String(f.cracha || ''); const tt = t0.toLowerCase(); if (nome.startsWith(tt) || nuit.startsWith(t) && t) return 0; if (nome.includes(tt) || (t && nuit.includes(t)) || proc.includes(t0) || crach.includes(t0)) return 1; return 2; };
+          const l = base.filter(f => !t0 || peso(f) < 2).sort((a, b) => peso(a) - peso(b) || String(a.nome).localeCompare(String(b.nome), 'pt')).slice(0, 80);
+          res.innerHTML = `<table class="tab"><thead><tr><th>Nome</th><th>NUIT / N.º</th><th>Carreira</th><th>Local de trabalho</th><th>Situação</th></tr></thead><tbody>${l.map(f => `<tr class="clic" data-id="${f.id}"><td><b>${R.esc(f.nome)}</b><br><small>${R.esc(f.cracha || '')}</small></td><td><small>${R.esc(f.nuit || '')}${f.nProcesso ? '<br>' + R.esc(f.nProcesso) : ''}</small></td><td>${R.esc(f.carreira || '')}</td><td>${R.esc(R.local(f))}</td><td>${R.etiquetaSituacao(f)}</td></tr>`).join('')}</tbody></table>${l.length ? '' : '<div class="vazio">Nenhum resultado para «' + R.esc(t0) + '» – experimente parte do nome, o NUIT ou o n.º de processo.</div>'}`;
           res.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => { escolhido = tr.dataset.id; fechar(escolhido); });
         };
         q.oninput = mostrar; mostrar();
@@ -114,7 +117,7 @@ R.tabela = function (el, op) {
     if (st.pag >= npag) st.pag = npag - 1;
     const pagina = linhas.slice(st.pag * st.tam, (st.pag + 1) * st.tam);
     el.innerHTML = `<div class="tabela-env" style="${op.altura ? 'max-height:' + op.altura : ''}"><table class="tab"><thead><tr>${cols.map((c, i) => `<th data-i="${i}" class="${c.num ? 'num' : ''} ${st.ord === i ? (st.dir > 0 ? 'ord-asc' : 'ord-desc') : ''}" style="${c.w ? 'width:' + c.w : ''}">${R.esc(c.l)}</th>`).join('')}</tr></thead>
-      <tbody>${pagina.map(r => `<tr ${op.aoClicar ? `class="clic" data-id="${R.esc(r.id)}"` : ''}>${cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.f ? c.f(r) : R.esc(r[c.k] == null ? '' : r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${pagina.map(r => `<tr ${op.aoClicar ? `class="clic" data-id="${R.esc(r.id)}"` : ''}>${cols.map(c => `<td class="${c.num ? 'num' : ''}" data-rotulo="${R.esc(c.l)}">${c.f ? c.f(r) : R.esc(r[c.k] == null ? '' : r[c.k])}</td>`).join('')}</tr>`).join('')}</tbody>
       ${op.rodape ? `<tfoot><tr>${op.rodape(linhas).map(v => `<td class="num">${v}</td>`).join('')}</tr></tfoot>` : ''}</table>
       ${total ? '' : `<div class="vazio">${op.vazio || 'Sem registos.'}</div>`}</div>
       <div class="paginacao"><span>${total} registo(s)${npag > 1 ? ` · página ${st.pag + 1} de ${npag}` : ''}</span>
@@ -258,7 +261,7 @@ R.MENU = [
   ['Carreira e Desempenho', [['#/avaliacao', 'star', 'Avaliação do Desempenho'], ['#/carreira', 'trending-up', 'Progressão e Promoção'], ['#/aposentacoes', 'hourglass', 'Aposentações']]],
   ['Planificação e Relatórios', [['#/relatorios', 'chart-column', 'Relatórios e Estatísticas'], ['#/relatorio-rep', 'notebook-pen', 'Relatório Periódico', 'editar'], ['#/documentos', 'file-text', 'Documentos e Modelos'], ['#/verificar', 'qr-code', 'Verificar Documento'], ['#/evolucao', 'chart-line', 'Evolução do Efectivo'], ['#/planificacao', 'calculator', 'Planificação de Efectivos'], ['#/previsoes', 'telescope', 'Previsões e Necessidades'], ['#/qualidade', 'badge-check', 'Qualidade dos Dados']]],
   ['Conhecimento', [['#/biblioteca', 'library', 'Biblioteca'], ['#/regras', 'scale', 'Regras e Fontes Legais'], ['#/carreiras-historia', 'landmark', 'Carreiras: Antes e Agora'], ['#/glossario', 'book-open', 'Glossário e Ajuda'], ['#/sugestoes', 'message-square-plus', 'Sugestões']]],
-  ['Administração', [['#/utilizadores', 'key-round', 'Utilizadores', 'maximo'], ['#/pedidos-acesso', 'user-plus', 'Pedidos de Acesso', 'admin'], ['#/auditoria', 'activity', 'Auditoria', 'editar'], ['#/importar', 'download', 'Importar e Exportar', 'editar'], ['#/folhas', 'banknote', 'Folhas de Salários', 'editar'], ['#/remuneracoes', 'wallet', 'Remunerações', 'remuneracoes'], ['#/copias', 'hard-drive-download', 'Cópias de Segurança', 'editar'], ['#/sincronizacao', 'refresh-ccw-dot', 'Sincronização', 'admin'], ['#/configuracao', 'settings', 'Configuração', 'admin']]],
+  ['Administração', [['#/utilizadores', 'key-round', 'Utilizadores', 'maximo'], ['#/pedidos-acesso', 'user-plus', 'Pedidos de Acesso', 'admin'], ['#/auditoria', 'activity', 'Auditoria', 'editar'], ['#/importar', 'download', 'Importar e Exportar', 'editar'], ['#/folhas', 'banknote', 'Folhas de Salários', 'editar'], ['#/remuneracoes', 'wallet', 'Remunerações', 'remuneracoes'], ['#/emitir', 'file-output', 'Emitir Documentos de Remuneração', 'remuneracoes'], ['#/salarios', 'piggy-bank', 'Gestão de Salários', 'editar'], ['#/financeiro', 'chart-line', 'Gestão Financeira', 'remuneracoes'], ['#/copias', 'hard-drive-download', 'Cópias de Segurança', 'editar'], ['#/sincronizacao', 'refresh-ccw-dot', 'Sincronização', 'admin'], ['#/conferir', 'git-compare', 'Conferir Dados entre Aparelhos', 'admin'], ['#/configuracao', 'settings', 'Configuração', 'admin']]],
 ];
 R.desenharMenu = function () {
   let fechados = {}; try { fechados = JSON.parse(localStorage.getItem('sgrh-menu') || '{}'); } catch (e) { }

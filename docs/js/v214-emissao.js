@@ -151,7 +151,8 @@
         <div class="campo w6"><label>Valor líquido impresso (opcional – só para recibos e declarações de rendimento)</label><input id="vf-v" inputmode="decimal" placeholder="ex.: 15 553,84"></div></div>
         <div class="accoes" style="justify-content:flex-start;margin-top:8px"><button class="btn prim" id="vf-ok">${R.ic('badge-check')} Verificar</button><button class="btn" id="vf-cam">${R.ic('qr-code')} Ler com a Câmara</button><button class="btn" id="vf-ficb">${R.ic('file-up')} Ler de um Ficheiro (imagem ou PDF)</button><input type="file" id="vf-fic" accept="image/*,.pdf" hidden data-sem-zona></div>
         <video id="vf-vid" playsinline muted style="display:none;width:100%;max-height:300px;margin-top:10px;border-radius:10px"></video><canvas id="vf-cv" style="display:none"></canvas></div>
-        <div class="cartao" id="vf-res"><p class="mudo">O resultado aparece aqui.</p></div></div>`;
+        <div class="cartao" id="vf-res"><p class="mudo">O resultado aparece aqui.</p></div>
+        <div class="cartao" id="vf-hist" style="margin-top:14px"><div class="vazio">A carregar o histórico…</div></div></div>`;
     // 2.14.1 (pedido 77): leitor de QR embutido (jsQR, Apache-2.0) – funciona no computador e no telemóvel
     R.carregarJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'vendor/jsqr.min.js'; s.onload = () => ok(); s.onerror = () => mal(new Error('Não foi possível carregar o leitor de código QR.')); document.head.appendChild(s); });
     const lerQRDeCanvas = async cv => { await R.carregarJsQR(); const ctx = cv.getContext('2d', { willReadFrequently: true }); const d = ctx.getImageData(0, 0, cv.width, cv.height); const r = window.jsQR(d.data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); return r ? r.data : ''; };
@@ -194,6 +195,7 @@
           R.iconizar(res); return;
         }
         res.innerHTML = `<div class="caixa-info aviso">${R.ic('clock')} <b>Ainda não sincronizado – tente dentro de alguns segundos.</b> Não chegou a este aparelho nenhum registo com este número e este código; pode ser um documento acabado de emitir noutro computador. Espere um instante, sincronize e verifique de novo; se continuar sem registo, confirme o que escreveu – o documento pode não ter sido emitido por este Serviço ou foi alterado.</div>`;
+        fetch('/api/verificar-historico', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numero: n, codigo: c, resultado: 'Sem registo (ainda não sincronizado ou documento alterado)', autentico: false }) }).catch(() => { });
         R.iconizar(res); return;
       }
       let valor = '';
@@ -204,10 +206,24 @@
         if (r) { const h = await sha([d.numero, d.verificacao, d.funcionarioId, d.mes, normValor(r.totalAbonos), normValor(r.totalDescontos), normValor(r.liquido)].join('|')); valor = h === d.impressaoValores && Math.abs(liq - r.liquido) < 0.01 ? '<p class="etiqueta verde">O valor líquido confere.</p>' : '<p class="etiqueta verm">O valor líquido NÃO confere com o emitido.</p>'; }
         else valor = '<p class="mudo">Para conferir o valor é preciso o acesso «Remunerações».</p>';
       }
-      res.innerHTML = `<div class="caixa-info ok">${R.ic('badge-check')} <b>Documento autêntico.</b></div>${R.dlDados([['Documento', R.esc(d.titulo || '')], ['N.º', R.esc(d.numero)], ['Emitido em', R.fd(d.data) + (d.hora ? ' às ' + R.esc(d.hora) : '')], ['Funcionário', R.esc(d.funcionarioNome || '—')], ['Mês', R.esc(d.mes ? R.mesExtenso(d.mes) : '—')], ['Emitido por', R.esc(d.emitidoPor || '—')]])}${valor}`;
+      // 2.14.3 (110): o histórico fica com esta verificação
+      fetch('/api/verificar-historico', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numero: n, codigo: c, resultado: 'Documento autêntico', autentico: true }) }).catch(() => { });
+      const ultima = d.actualizadoEm && d.actualizadoEm !== d.criadoEm ? `<div class="cartao" style="margin-top:10px"><h3>Última Alteração do Documento</h3>${R.dlDados([['Alterado em', R.fdh(d.actualizadoEm)], ['Por', R.esc(d.actualizadoPor || '—')], ['Versões guardadas', String((d.versoes || []).length)]])}</div>` : '';
+      res.innerHTML = `<div class="caixa-info ok">${R.ic('badge-check')} <b>Documento autêntico.</b></div>${R.dlDados([['Documento', R.esc(d.titulo || '')], ['N.º', R.esc(d.numero)], ['Emitido em', R.fd(d.data) + (d.hora ? ' às ' + R.esc(d.hora) : '')], ['Funcionário', R.esc(d.funcionarioNome || '—')], ['Mês', R.esc(d.mes ? R.mesExtenso(d.mes) : '—')], ['Emitido por', R.esc(d.emitidoPor || '—')]])}${valor}${ultima}`;
       R.iconizar(res);
+      mostrarHistorico();
+    };
+    // 2.14.3 (110): histórico das verificações já feitas neste computador
+    const mostrarHistorico = async () => {
+      const c = R.$('#vf-hist'); if (!c) return;
+      try {
+        const l = await R.api('/api/verificar-historico');
+        c.innerHTML = `<h3>${R.ic('history', 'p')} Verificações Já Feitas neste Computador</h3>${(l || []).length ? `<div class="tabela-env"><table class="tab"><thead><tr><th>Quando</th><th>Quem</th><th>Documento</th><th>Resultado</th></tr></thead><tbody>${l.map(x => `<tr><td>${R.fdh(x.data)}</td><td>${R.esc(x.utilizador || '')}</td><td>${R.esc(x.numero || '')}</td><td>${x.autentico ? '<span class="etiqueta verde">autêntico</span>' : '<span class="etiqueta lar">' + R.esc(x.resultado || 'sem registo') + '</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vazio">Ainda não houve verificações neste computador.</div>'}`;
+        R.iconizar(c);
+      } catch (e) { }
     };
     R.$('#vf-ok').onclick = verificar;
+    mostrarHistorico();
     const cam = R.$('#vf-cam');
     cam.onclick = async () => {
       const vid = R.$('#vf-vid');
@@ -274,7 +290,8 @@
     const doAntMes = m => doAnt.filter(x => x.mes.slice(5, 7) === m.slice(5, 7));
     const varPct = (a, b) => b ? R.pct(a - b, b) : '—';
     box.innerHTML = `<h3>${R.ic('calendar-days')} Folhas por Ano e Mês</h3><div class="accoes" style="justify-content:flex-start;margin-bottom:8px"><select id="fh-ano">${anos.map(a => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select><button class="btn" id="fh-xls">${R.ic('download')} Excel do Ano</button></div>
-      <p class="mudo" style="margin-top:0">Total do ano <b>${ano}</b>: ${R.num(soma(doAno, 'bruto'), 2)} MT brutos · ${R.num(soma(doAno, 'liquido'), 2)} MT líquidos · pessoas pagas por mês: ${meses.map(m => soma(doAno.filter(x => x.mes === m), 'n')).join(', ')}. ${anosFalta.length ? `Meses sem folha guardada em ${ano}: <b>${anosFalta.join(', ')}</b>.` : 'Todos os 12 meses de ' + ano + ' estão guardados.'}</p>
+      <p class="mudo" style="margin-top:0"><b>${l.length} meses guardados, de ${R.esc(R.mesExtenso(l[0].mes))} a ${R.esc(R.mesExtenso(l[l.length - 1].mes))}</b> · último mês: ${R.esc(R.mesExtenso(l[l.length - 1].mes))} (${R.num(l[l.length - 1].bruto, 0)} MT brutos). Total do ano <b>${ano}</b>: ${R.num(soma(doAno, 'bruto'), 2)} MT brutos · ${R.num(soma(doAno, 'liquido'), 2)} MT líquidos · pessoas pagas por mês: ${meses.map(m => soma(doAno.filter(x => x.mes === m), 'n')).join(', ')}. ${anosFalta.length ? `Meses sem folha guardada em ${ano}: <b>${anosFalta.join(', ')}</b>.` : 'Todos os 12 meses de ' + ano + ' estão guardados.'}</p>
+      ${R.uniq(l.map(x => x.organico).filter(Boolean)).length > 1 ? `<p class="mudo" style="margin-top:0">Totais por orgânico: ${R.uniq(l.map(x => x.organico).filter(Boolean)).sort().map(o => { const g = l.filter(x => x.organico === o); return `${R.esc(o)}: ${R.num(soma(g, 'bruto'), 0)} MT brutos em ${g.length} meses`; }).join(' · ')}.</p>` : ''}
       <div class="tabela-env"><table class="tab"><thead><tr><th>Mês</th><th class="num">Orgânicos</th><th class="num">Pessoas pagas</th><th class="num">Bruto (MT)</th><th class="num">Descontos</th><th class="num">Bancários</th><th class="num">Líquido</th><th class="num">Bruto em ${anoAnt}</th><th class="num">Variação do bruto</th></tr></thead><tbody>
       ${meses.map(m => { const g = doAno.filter(x => x.mes === m), ga = doAntMes(m); return `<tr><td><details><summary>${R.esc(R.mesExtenso(m))}</summary>${g.map(x => `<div class="mudo" style="font-size:12px">${R.esc(x.organico)} – ${R.esc(x.unidade)}: ${x.n} pessoas, ${R.num(Math.round(x.bruto))} MT bruto</div>`).join('')}</details></td><td class="num">${g.length}</td><td class="num">${soma(g, 'n')}</td><td class="num">${R.num(soma(g, 'bruto'), 2)}</td><td class="num">${R.num(soma(g, 'descontos'), 2)}</td><td class="num">${R.num(soma(g, 'bancarios'), 2)}</td><td class="num">${R.num(soma(g, 'liquido'), 2)}</td><td class="num">${ga.length ? R.num(soma(ga, 'bruto'), 2) : '—'}</td><td class="num">${ga.length ? varPct(soma(g, 'bruto'), soma(ga, 'bruto')) : '—'}</td></tr>`; }).join('')}
       <tr class="total"><td>Total de ${ano}${doAnt.length ? ' (com ' + anoAnt + ' ao lado)' : ''}</td><td class="num">${R.uniq(doAno.map(x => x.organico)).length}</td><td class="num">${soma(doAno, 'n')}</td><td class="num">${R.num(soma(doAno, 'bruto'), 2)}</td><td class="num">${R.num(soma(doAno, 'descontos'), 2)}</td><td class="num">${R.num(soma(doAno, 'bancarios'), 2)}</td><td class="num">${R.num(soma(doAno, 'liquido'), 2)}</td><td class="num">${doAnt.length ? R.num(soma(doAnt, 'bruto'), 2) : '—'}</td><td class="num">${doAnt.length ? varPct(soma(doAno, 'bruto'), soma(doAnt, 'bruto')) : '—'}</td></tr></tbody></table></div>
@@ -305,4 +322,203 @@
     return exp0.apply(this, args);
   };
   R.exportarExcel._comPrevia = true;
+})();
+
+/* ================================================================================
+   2.14.3 (36 e 38) – página «Emitir Documentos de Remuneração»: escolhem-se VÁRIOS
+   funcionários de uma vez e um período, e o modelo. Modelos com QR e número
+   (registarEmissao): recibo, extracto, declaração por período, rendimento mensal.
+   Modelos que reusam o gerador por funcionário (um ficheiro por pessoa): declaração
+   de rendimento, crédito bancário, detalhes, evolução, contagem de tempo e TSU.
+   Tudo no Livro de Documentos e na Auditoria. Autor: Alberto Adélia Manhice */
+(function () {
+
+  const MODELOS = [
+    ['recibo', 'Recibo de Pagamento de Salário (um mês, QR e número)'],
+    ['extracto', 'Extracto da Folha do Mês (abonos e descontos linha a linha, QR e número)'],
+    ['periodo', 'Declaração de Abonos e Descontos por Período (vários meses, QR e número)'],
+    ['rendimento', 'Declaração de Rendimento Mensal (um mês, QR e número)'],
+    ['rend', 'Declaração de Rendimento (média dos últimos três meses)'],
+    ['cred', 'Declaração para Efeitos de Crédito Bancário'],
+    ['det', 'Detalhes de Abonos e Descontos, mês a mês'],
+    ['evo', 'Evolução Salarial (todo o período guardado)'],
+    ['tempo', 'Comprovativo de Contagem de Tempo (QR e número)'],
+    ['enq', 'Comunicação de Enquadramento Provisório na TSU (QR e número)'],
+  ];
+  const DE_UM_MES = ['recibo', 'extracto', 'rendimento'];
+  const POR_FUNCIONARIO = ['rend', 'cred', 'det', 'evo', 'tempo', 'enq'];
+
+  const orgTexto = r => r && r.unidadeFolha ? r.unidadeFolha : (r && r.organico ? r.organico : '');
+
+  /* Declaração de Abonos e Descontos por Período: tabela mês a mês com totais (36) */
+  R.htmlDeclPeriodo = (f, rs, e, de, ate) => {
+    const soma = k => rs.reduce((s, r) => s + (+r[k] || 0), 0);
+    const br = soma('totalAbonos'), ds = soma('totalDescontos'), bn = soma('descontosBancarios'), lq = soma('liquido');
+    return `<div class="doc">${R.cabecalhoDoc('DECLARAÇÃO DE ABONOS E DESCONTOS POR PERÍODO')}
+      <p style="text-align:justify;margin-top:16px">Para os devidos efeitos, declara-se que ${R.sr(f)} <b>${R.esc(f.nome)}</b>, portador${f.sexo === 'F' ? 'a' : ''} do NUIT ${R.esc(f.nuit || '__________')}${f.carreira ? ', ' + R.esc(f.carreira) : ''}, recebeu os seguintes abonos e descontos nas folhas de salários ${rs.length === 1 ? 'do mês de ' + R.esc(R.mesExtenso(rs[0].mes)) : 'dos meses de ' + R.esc(R.mesExtenso(rs[0].mes)) + ' a ' + R.esc(R.mesExtenso(rs[rs.length - 1].mes))}:</p>
+      <table class="tab"><thead><tr><th>Mês</th><th>Orgânico</th><th class="num">Bruto (MT)</th><th class="num">Descontos (MT)</th><th class="num">Bancários (MT)</th><th class="num">Líquido (MT)</th></tr></thead><tbody>
+      ${rs.map(r => `<tr><td>${R.esc(R.mesExtenso(r.mes))}</td><td>${R.esc(orgTexto(r) || '—')}</td><td class="num">${R.num(r.totalAbonos, 2)}</td><td class="num">${R.num(r.totalDescontos, 2)}</td><td class="num">${R.num(r.descontosBancarios || 0, 2)}</td><td class="num">${R.num(r.liquido, 2)}</td></tr>`).join('')}
+      <tr class="total"><td colspan="2"><b>Totais do período (${rs.length} mês(es))</b></td><td class="num"><b>${R.num(br, 2)}</b></td><td class="num"><b>${R.num(ds, 2)}</b></td><td class="num"><b>${R.num(bn, 2)}</b></td><td class="num"><b>${R.num(lq, 2)}</b></td></tr></tbody></table>
+      <p style="text-align:justify">Por ser verdade e ter sido solicitada, passa-se a presente declaração, que vai assinada e autenticada com o carimbo a óleo em uso neste Serviço.</p>${R.blocoVerificacao(e)}</div>`;
+  };
+
+  /* 2.14.3 (73b): conferência campo a campo do Comprovativo de Contagem de Tempo com o modelo.
+     Cada linha: campo do modelo → de onde vem → valor gerado para a ficha. Serve de prova
+     automática (o ensaio no navegador confere que nenhum campo sai vazio) e de tabela de
+     conferência para o relatório. */
+  R.conferenciaComprovativo = f => {
+    const c = R.contagemTempo(f) || { inicio: '', fim: '', descontoAMD: null, efectivo: null };
+    const amd = x => x ? `${x.a || 0} anos, ${x.m || 0} meses e ${x.d || 0} dias` : '—';
+    const nInj = (R.dados.ausencias || []).filter(x => x.funcionarioId === f.id && /injustificad/i.test(x.tipo || '')).length;
+    const nLic = (R.dados.ausencias || []).filter(x => x.funcionarioId === f.id && /licen[çc]a sem vencimento|licen[çc]a ilimitada/i.test(x.tipo || '')).length;
+    const idApos = f.dataNasc ? (+String(f.dataNasc).slice(0, 4) + (+(R.cfg.idadeAposentacao) || 65)) : '';
+    return [
+      ['Cabeçalho do Serviço', 'fixo (85)', R.cabecalhoDoc ? R.cabecalhoDoc('').includes('República de Moçambique') ? 'República de Moçambique · Província de Tete · SDEJT' : '' : '', 'texto do cabeçalho'],
+      ['Data de emissão', 'relógio do computador', R.extenso(R.hoje()), 'data por extenso'],
+      ['Orgânico de vinculação', 'ficha › folhaSalario (unidade da última folha)', (f.folhaSalario && (f.folhaSalario.unidadeFolha || f.folhaSalario.organico)) || '—', 'texto'],
+      ['Início da contagem', 'ficha › dataIngresso (e movimentos)', c.inicio ? R.fd(c.inicio) : '—', 'data dd/mm/aaaa'],
+      ['Fim da contagem', 'relógio (último dia do mês)', c.fim ? R.fd(c.fim) : '—', 'data dd/mm/aaaa'],
+      ['NUIT', 'ficha › nuit', f.nuit || '—', '9 dígitos'],
+      ['Nome', 'ficha › nome', f.nome || '—', 'nome completo'],
+      ['Data de nascimento', 'ficha › dataNasc', R.fd(f.dataNasc) || '—', 'data dd/mm/aaaa'],
+      ['Classe / Categoria', 'ficha › classe (ou nível da TSU)', f.classe ? 'Classe ' + f.classe : (f.nivelTSU ? 'Nível ' + f.nivelTSU + ' da TSU' : '—'), 'texto'],
+      ['Escalão', 'ficha › escalao / escalaoTSU', f.escalao || f.escalaoTSU || '—', 'letra'],
+      ['Carreira', 'ficha › carreira', f.carreira || '—', 'texto'],
+      ['Tempo de desconto por licenças', 'Assiduidade › licenças sem vencimento/ilimitadas', c.descontoAMD ? amd(nLic ? c.descontoAMD : { a: 0, m: 0, d: 0 }) : '—', 'anos, meses e dias + número (' + nLic + ')'],
+      ['Tempo de desconto por faltas', 'Assiduidade › faltas injustificadas', c.descontoAMD ? amd(!nLic ? c.descontoAMD : { a: 0, m: 0, d: 0 }) : '—', 'anos, meses e dias + número (' + nInj + ')'],
+      ['Tempo de serviço efectivo', 'cálculo entre o início e o fim, menos os descontos', c.efectivo ? amd(c.efectivo) : '—', 'anos, meses e dias'],
+      ['Tempo para efeitos de aposentação', 'o mesmo tempo efectivo', c.efectivo ? amd(c.efectivo) : '—', 'anos, meses e dias'],
+      ['Ano previsto para a aposentação por idade', 'dataNasc + idade limite (EGFAE, configurável)', idApos || '—', 'aaaa'],
+      ['Número e código de verificação', 'Livro de Documentos (registarEmissao)', 'n.º + código + QR', 'bloco de verificação'],
+    ].map(l => ({ modelo: l[0], fonte: l[1], gerado: l[2], formato: l[3] }));
+  };
+
+  R.rota('/emitir', function (el) {
+    if (!R.pode('remuneracoes')) { el.innerHTML = '<div class="caixa-info aviso">Área reservada: emitir documentos de remuneração precisa do acesso «Remunerações».</div>'; return; }
+    const escolhidos = [];
+    const anos = R.uniq((R.dados.remuneracoes || []).map(r => r.mes.slice(0, 4))).sort().reverse();
+    const mesesDe = a => R.uniq((R.dados.remuneracoes || []).filter(r => r.mes.startsWith(a)).map(r => r.mes)).sort();
+    el.innerHTML = R.cabPagina('Emitir Documentos de Remuneração', 'Escolha vários funcionários de uma vez, o período e o modelo; o documento sai em Word com pré-visualização, e os modelos com código QR levam número de série e verificação. Tudo fica no Livro de Documentos e na Auditoria.',
+      `<button class="btn prim" id="ed-ver">${R.ic('eye')} Pré-visualizar</button><button class="btn prim" id="ed-ir">${R.ic('file-down')} Emitir em Word</button>`) +
+      `<div class="grelha g2" style="margin-top:14px">
+        <div class="cartao"><h3>1 · Funcionários (${escolhidos.length} escolhidos)</h3>
+          <input id="ed-q" type="search" placeholder="Escreva o nome, NUIT ou n.º para acrescentar…" style="width:100%">
+          <div id="ed-res" style="max-height:200px;overflow:auto;margin-top:8px"></div>
+          <div id="ed-chips" style="margin-top:8px"></div>
+          <p class="mudo" style="margin-bottom:0">Pode escolher quantos funcionários quiser; os recibos saem todos num único documento Word.</p></div>
+        <div class="cartao"><h3>2 · Período e Modelo</h3>
+          <div class="form"><div class="campo w3"><label>Ano da folha</label><select id="ed-ano">${anos.map(a => `<option>${a}</option>`).join('') || '<option value="">—</option>'}</select></div>
+          <div class="campo w3"><label>Mês (para os modelos de um mês)</label><select id="ed-mes"></select></div>
+          <div class="campo w3"><label>Período: mês inicial</label><select id="ed-de"><option value="">—</option></select></div>
+          <div class="campo w3"><label>Período: mês final</label><select id="ed-ate"><option value="">—</option></select></div>
+          <div class="campo w6"><label>Modelo do documento</label><select id="ed-tipo">${MODELOS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
+          <p class="mudo" id="ed-nota" style="margin-bottom:0"></p></div></div>`;
+    const chips = () => {
+      R.$('#ed-chips').innerHTML = escolhidos.map(id => { const f = R.porId('funcionarios', id); return f ? `<span class="etiqueta azul" style="margin:0 6px 6px 0">${R.esc(f.nome)} <a href="#" data-x="${id}" title="Retirar">✕</a></span>` : ''; }).join('') || '<span class="mudo">Nenhum funcionário escolhido ainda.</span>';
+      R.$$('#ed-chips [data-x]').forEach(a => a.onclick = e => { e.preventDefault(); const k = escolhidos.indexOf(a.dataset.x); if (k >= 0) escolhidos.splice(k, 1); chips(); });
+      R.$('#ed-res').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { if (!escolhidos.includes(b.dataset.add)) escolhidos.push(b.dataset.add); chips(); R.$('#ed-q').value = ''; resultados(); });
+    };
+    const cont = () => { const h = R.$('#ed-falha'); }; // (reservado para uso futuro)
+    const resultados = () => {
+      const t0 = R.semAcento(R.$('#ed-q').value).trim(), t = t0.replace(/\s+/g, '');
+      const base = R.dados.funcionarios.filter(f => R.activo(f));
+      const l = base.filter(f => !t0 || R.semAcento([f.nome, f.nuit, f.nProcesso, f.cracha].join(' ')).toLowerCase().includes(t0.toLowerCase())).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt')).slice(0, 40);
+      R.$('#ed-res').innerHTML = `<table class="tab"><tbody>${l.map(f => `<tr data-id="${f.id}"><td><b>${R.esc(f.nome)}</b><br><small class="mudo">NUIT ${R.esc(f.nuit || '—')} · ${R.esc(f.carreira || '')}</small></td><td style="width:90px"><button class="btn peq" data-add="${f.id}">＋ Acrescentar</button></td></tr>`).join('')}</tbody></table>`;
+      R.$('#ed-res').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { if (!escolhidos.includes(b.dataset.add)) escolhidos.push(b.dataset.add); chips(); R.$('#ed-q').value = ''; resultados(); });
+    };
+    const refrescaMes = () => {
+      const a = R.$('#ed-ano').value, ms = mesesDe(a);
+      const opt = ms.map(m => `<option value="${m}">${R.esc(R.mesExtenso(m))}</option>`).join('');
+      R.$('#ed-mes').innerHTML = opt;
+      R.$('#ed-de').innerHTML = '<option value="">—</option>' + R.uniq((R.dados.remuneracoes || []).map(r => r.mes)).sort().map(m => `<option value="${m}">${R.esc(R.mesExtenso(m))}</option>`).join('');
+      R.$('#ed-ate').innerHTML = R.$('#ed-de').innerHTML;
+    };
+    const nota = () => {
+      const t = R.$('#ed-tipo').value;
+      R.$('#ed-nota').textContent = DE_UM_MES.includes(t) ? 'Sai um documento com uma página por funcionário (QR e número em cada uma).' : POR_FUNCIONARIO.includes(t) ? 'Este modelo sai num ficheiro Word por funcionário (um a um, com QR e número).' : 'Sai um documento com uma página por funcionário.';
+    };
+    const dadosDe = f => (R.dados.remuneracoes || []).filter(r => r.funcionarioId === f.id).sort((a, b) => String(a.mes).localeCompare(String(b.mes)));
+    const empregados = () => escolhidos.map(id => R.porId('funcionarios', id)).filter(Boolean);
+    const avisoEmp = () => { if (!escolhidos.length) { R.aviso('Escolha pelo menos um funcionário.', 'erro'); return true; } return false; };
+    const periodo = () => { const de = R.$('#ed-de').value, ate = R.$('#ed-ate').value; return rs => rs.filter(x => (!de || x.mes >= de) && (!ate || x.mes <= ate)); };
+
+    const umMes = () => ({ mes: R.$('#ed-mes').value });
+    /* constrói as páginas de um modelo de página única; devolve o html do primeiro para a pré-visualização */
+    const construir = async (tipo) => {
+      const fns = empregados(); const partes = []; let pri = '';
+      if (tipo === 'recibo') {
+        const { mes } = umMes(); if (!mes) return { erro: 'Escolha o ano e o mês da folha.' };
+        const lista = [];
+        for (const f of fns) { const r = dadosDe(f).find(x => x.mes === mes); if (r) lista.push({ f, r }); }
+        if (!lista.length) return { erro: 'Nenhum dos funcionários escolhidos tem folha guardada em ' + R.mesExtenso(mes) + '.' };
+        return { viaRecibos: lista };
+      }
+      if (tipo === 'extracto' || tipo === 'rendimento') {
+        const { mes } = umMes(); if (!mes) return { erro: 'Escolha o ano e o mês da folha.' };
+        const tit = tipo === 'extracto' ? 'Extracto da Folha do Mês' : 'Declaração de Rendimento Mensal';
+        for (const f of fns) {
+          const r = dadosDe(f).find(x => x.mes === mes); if (!r) continue;
+          const e = await R.registarEmissao({ tipo, titulo: tit, f, mes: r.mes, valores: [r.totalAbonos, r.totalDescontos, r.liquido] });
+          const html = tipo === 'extracto'
+            ? `<div class="doc">${R.cabecalhoDoc('EXTRACTO DA FOLHA DO MÊS')}<p style="text-align:justify;margin-top:16px">Extracto da folha de salários de <b>${R.esc(R.mesExtenso(r.mes))}</b> de ${R.sr(f)} <b>${R.esc(f.nome)}</b>, NUIT ${R.esc(f.nuit || '__________')}, afect${f.sexo === 'F' ? 'a' : 'o'} à unidade orgânica ${R.esc(orgTexto(r) || '—')}.</p>${R.htmlDetalheRecibo(r)}${R.blocoVerificacao(e)}</div>`
+            : R.htmlDeclRendimento(f, r, e);
+          if (!pri) pri = html;
+          partes.push(html + '<div class="quebra"></div>');
+          R.registarAuditoria && R.registarAuditoria('emitir', 'Remunerações (reservado): ' + tit + ' de ' + f.nome + ' (' + r.mes + ')');
+        }
+        return { pri, partes, nome: tit };
+      }
+      if (tipo === 'periodo') {
+        const sel = periodo(); let n = 0;
+        for (const f of fns) {
+          const rs = sel(dadosDe(f)); if (!rs.length) continue; n++;
+          const e = await R.registarEmissao({ tipo: 'periodo', titulo: 'Declaração de Abonos e Descontos por Período', f, mes: rs[rs.length - 1].mes, valores: [rs.reduce((s, r) => s + (+r.totalAbonos || 0), 0), rs.reduce((s, r) => s + (+r.totalDescontos || 0), 0), rs.reduce((s, r) => s + (+r.liquido || 0), 0)] });
+          const html = R.htmlDeclPeriodo(f, rs, e);
+          if (!pri) pri = html;
+          partes.push(html + '<div class="quebra"></div>');
+          R.registarAuditoria && R.registarAuditoria('emitir', 'Remunerações (reservado): Declaração por Período de ' + f.nome + ' (' + rs[0].mes + ' a ' + rs[rs.length - 1].mes + ')');
+        }
+        if (!n) return { erro: 'Nenhum mês guardado no período escolhido.' };
+        return { pri, partes, nome: 'Declaração de Abonos e Descontos por Período' };
+      }
+      return null; // os modelos por funcionário seguem o caminho antigo, um a um
+    };
+
+    R.$('#ed-q').oninput = resultados;
+    R.$('#ed-ano').onchange = refrescaMes;
+    R.$('#ed-tipo').onchange = nota;
+    R.$('#ed-ver').onclick = async () => {
+      if (avisoEmp()) return;
+      const t = R.$('#ed-tipo').value;
+      const f = empregados()[0], lf = dadosDe(f);
+      if (t === 'tempo') return R.modal({ titulo: 'Pré-visualização', largura: 'enorme', corpo: `<div style="max-height:66vh;overflow:auto">${R.htmlComprovativoTempo(f, { numero: 'PRÉVIA', codigo: '—', qr: '' })}</div>`, botoes: [{ l: 'Fechar', v: null }] });
+      if (t === 'enq') return R.modal({ titulo: 'Pré-visualização', largura: 'enorme', corpo: `<div style="max-height:66vh;overflow:auto">${R.htmlEnquadramentoTSU(f, { numero: 'PRÉVIA', codigo: '—', qr: '' }, { nivel: f.nivelTSU || '', escalao: f.escalaoTSU || '' })}</div>`, botoes: [{ l: 'Fechar', v: null }] });
+      if (POR_FUNCIONARIO.includes(t)) return R.aviso('Este modelo sai por funcionário: use «Emitir em Word» para gerar os ficheiros.', 'aviso');
+      const r = await construir(t); if (!r) return;
+      if (r.erro) return R.aviso(r.erro, 'erro');
+      if (r.viaRecibos) return R.aviso('Os recibos saiem directamente em Word (página por página, com QR). Use «Emitir em Word».', 'aviso');
+      R.modal({ titulo: 'Pré-visualização – ' + r.nome + ' (primeiro funcionário)', largura: 'enorme', corpo: `<div style="max-height:66vh;overflow:auto">${r.pri}</div>`, botoes: [{ l: 'Fechar', v: null }] });
+    };
+    R.$('#ed-ir').onclick = async () => {
+      if (avisoEmp()) return;
+      const t = R.$('#ed-tipo').value;
+      if (t === 'recibo') {
+        const r = await construir(t); if (!r) return;
+        if (r.erro) return R.aviso(r.erro, 'erro');
+        return R.emitirRecibos(r.viaRecibos);
+      }
+      if (POR_FUNCIONARIO.includes(t)) {
+        const fns = empregados(); let falhas = 0;
+        R.aviso('A gerar ' + fns.length + ' ficheiro(s), um por funcionário…', 'ok');
+        for (const f of fns) { try { if (t === 'tempo' || t === 'enq') await R.emitirDocRem(t, f, dadosDe(f)); else await R.docRemuneracao(t, f, dadosDe(f)); } catch (e) { falhas++; } }
+        if (falhas) R.aviso(falhas + ' documento(s) não sairam.', 'aviso');
+        return;
+      }
+      const r = await construir(t); if (!r) return;
+      if (r.erro) return R.aviso(r.erro, 'erro');
+      await R.baixarWord(r.nome + ' (' + empregados().length + ' funcionários)', r.partes.join(''), r.nome, { assunto: r.nome, palavras: 'remunerações; folha de salários; ' + r.nome.toLowerCase(), categoria: 'Remunerações (reservado)', comentarios: 'Emitido pelo SGRH-Marávia a partir das folhas de salários guardadas; documento com código QR de verificação.', descricao: r.nome + ' – ' + empregados().length + ' funcionário(s)' });
+      R.aviso('Documento emitido (' + empregados().length + ' página(s), uma por funcionário).', 'ok');
+    };
+    refrescaMes(); nota(); resultados(); chips();
+  });
 })();

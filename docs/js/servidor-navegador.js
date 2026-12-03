@@ -97,6 +97,16 @@
   const kNS = k => S.ns + ':' + k;
   const guardarCifrado = async (k, obj) => idbSet(kNS(k), await cifrar(S.chave, enc.encode(JSON.stringify(obj))));
   const lerCifrado = async k => { const v = await idbGet(kNS(k)); if (!v) return null; return JSON.parse(dec.decode(await decifrar(S.chave, new Uint8Array(v)))); };
+  /* 2.14.3 (54): chaves reservadas do envelope («kr») – só as colecções a que a conta tem acesso.
+     Uma colecção reservada sem chave própria não é lida nem escrita: sem a chave, nem o navegador
+     nem a API conseguem abrir os dados (GCM). */
+  const chaveReservadaWeb = ent => {
+    if (ent && typeof ent.cif === 'string' && ent.cif.startsWith('res:')) {
+      const nome = ent.cif.slice(4);
+      return S.kr && S.kr[nome] ? deB64(S.kr[nome]) : null;
+    }
+    return S.chave;
+  };
   const persistir = col => guardarCifrado('col:' + col, Object.values(S.cols[col] || {}));
   const persistirBase = col => guardarCifrado('base:' + col, Object.values(S.base[col] || {}));
   const persistirEst = () => idbSet(kNS('est'), S.est);
@@ -122,7 +132,7 @@
     }
     throw ultimo;
   };
-  const obterObjecto = async (nome, partes) => {
+  const obterObjecto = async (nome, partes, chave) => {
     const pedacos = [];
     for (let i = 0; i < Math.max(1, partes || 1); i++) {
       const n = partes > 1 ? `${nome}.${i}` : nome;
@@ -130,7 +140,7 @@
       if (!o.conteudo) throw new Error('objecto inexistente na nuvem');
       pedacos.push(deB64(o.conteudo));
     }
-    return decifrar(S.chave, juntar(...pedacos));
+    return decifrar(chave || S.chave, juntar(...pedacos));
   };
   const guardarObjecto = async (nome, claro) => {
     const cif = await cifrar(S.chave, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
@@ -214,6 +224,8 @@
     return out;
   };
   const colecoesDaSessao = () => COLECOES.filter(c => !NAO_WEB.includes(c) && (c !== 'previdencia' || temAcesso('previdencia') || temAcesso('confidencial')) && (c !== 'remuneracoes' || temAcesso('remuneracoes')));
+  /* 2.14.3 (54): colecções com chave própria na nuvem */
+  const colecaoReservadaWeb = col => col === 'remuneracoes' || col === 'previdencia' ? col : null;
   let syncEmCurso = null;
   const sincronizar = (motivo, aoProgresso) => syncEmCurso || (syncEmCurso = (async () => {
     S.sync = { activa: true, fase: 'a ligar', pct: 2, inicio: agora() };
@@ -238,7 +250,14 @@
           const ent = man.entradas[k];
           if (ent && ent.sha === localSha) { if (baseSha !== localSha) { S.base[col] = structuredClone(local); await persistirBase(col); } continue; }
           let remoto = base;
-          if (ent && !ent.apagado && ent.sha !== baseSha) { remoto = paraMapa(JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes)))); resumo.recebidos++; }
+          if (ent && !ent.apagado && ent.sha !== baseSha) {
+            const kRes = chaveReservadaWeb(ent);
+            if (!kRes) { // 2.14.3 (54): sem a chave do acesso, os dados reservados não são pedidos nem obtidos
+              remoto = base;
+            } else {
+              remoto = paraMapa(JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes, kRes)))); resumo.recebidos++;
+            }
+          }
           if (!ent && !Object.keys(base).length && !Object.keys(local).length) continue;
           const [fundido, cf] = fundir(col, base, local, remoto);
           const claroTxt = serializar(fundido);
@@ -247,9 +266,14 @@
           const claro = enc.encode(claroTxt), novoSha = await sha256hex(claro);
           if (!ent || ent.sha !== novoSha) {
             prog('a enviar: ' + col, 6 + Math.round(80 * i / cols.length));
+            // 2.14.3 (54): as colecções reservadas sobem com a chave do próprio acesso e a marca «res:»; sem a chave, não sobem (não se pode regravar o que não se consegue ler)
+            const sub = colecaoReservadaWeb(col);
+            const kCol = sub ? (S.kr && S.kr[sub] ? deB64(S.kr[sub]) : null) : S.chave;
+            if (sub && !kCol) { resumo.colecoes++; S.base[col] = structuredClone(fundido); await persistirBase(col); continue; }
             const obj = (ent && ent.obj) || aleat(16);
-            const partes = await guardarObjecto(obj, claro);
-            man.entradas[k] = { sha: novoSha, obj, partes, tam: claro.length, mod: agora(), disp };
+            const cif = await cifrar(kCol, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
+            for (let pi = 0; pi < partes; pi++) { const pedaco = cif.subarray(pi * PARTE_MAX, (pi + 1) * PARTE_MAX); await pedidoNuvem({ accao: 'guardar', nome: partes > 1 ? `${obj}.${pi}` : obj, sha: await sha256hex(pedaco), conteudo: b64(pedaco) }); }
+            man.entradas[k] = Object.assign({ sha: novoSha, obj, partes, tam: claro.length, mod: agora(), disp }, sub ? { cif: 'res:' + sub } : {});
             mudou = true; resumo.enviados++;
           }
           S.base[col] = structuredClone(fundido); await persistirBase(col);
@@ -316,6 +340,7 @@
         S.est.ultimaSync = agora(); S.est.ultimoErro = ''; await persistirEst();
         if (pendF.length) { const resto = ((await lerCifrado('pend-fich').catch(() => null)) || []).filter(x => !pendF.some(y => y.k === x.k && y.sha === x.sha)); await guardarCifrado('pend-fich', resto); }
         registarAparelho().catch(() => { });
+        await sincEnvelopesPendentes().catch(() => { }); // 2.14.3 (69): envelopes das contas criadas na Web que ficaram pendentes
         resumo.fim = agora();
         S.sync = { activa: false, fase: 'concluída', pct: 100, ultimo: resumo };
         return resumo;
@@ -425,10 +450,23 @@
         return new Blob([claro], { type: a.mimeOriginal || mimeDe(a.nomeEnviado || a.nomeOriginal || '') });
       }
       const rec = recusaFich(tipo, rel); if (rec) { const e = new Error(rec[1]); e.st = rec[0]; throw e; }
-      let ent = S.man && S.man.entradas[k];
-      if (!ent || ent.apagado) { const pf = ((await lerCifrado('pend-fich').catch(() => null)) || []).find(x => x.k === k); if (pf) ent = pf; }
-      if (!ent || ent.apagado) { const [m] = await obterManifesto(); S.man = m; ent = m.entradas[k]; }
-      if (!ent || ent.apagado) { const e = new Error('Este ficheiro ainda não chegou à nuvem: o computador onde foi guardado tem de sincronizar primeiro.'); e.st = 404; throw e; }
+      // 2.14.3 (100): um ficheiro que ainda não está no manifesto (adiado ou publicado depois da
+      // última sincronização) não falha logo: sincroniza uma vez e tenta outra vez; só depois
+      // devolve a razão clara.
+      const achar = async () => {
+        let e2 = S.man && S.man.entradas[k];
+        if (!e2 || e2.apagado) { const pf = ((await lerCifrado('pend-fich').catch(() => null)) || []).find(x => x.k === k); if (pf) e2 = pf; }
+        if (!e2 || e2.apagado) { const [m2] = await obterManifesto(); S.man = m2; e2 = m2.entradas[k]; }
+        return e2;
+      };
+      let ent = await achar();
+      if ((!ent || ent.apagado) && navigator.onLine && !S._fichReintento) {
+        S._fichReintento = true;
+        try { await sincronizar('ficheiro pedido'); } catch (e2) { }
+        S._fichReintento = false;
+        ent = await achar();
+      }
+      if (!ent || ent.apagado) { const e = new Error('Este documento ainda não chegou à nuvem da Repartição. Razão: o computador de onde ele vem tem de sincronizar (ou os documentos grandes estão adiados – Sincronização › Estado). Tente «Sincronizar Agora» e abra outra vez.'); e.st = 404; throw e; }
       const ck = kNS('fx:' + ent.sha);
       let claro = null;
       const guardado = await idbGet(ck).catch(() => null);
@@ -537,20 +575,23 @@
   const guardarSessao = async () => {
     const k = await chaveSessao(false);
     const n = crypto.getRandomValues(new Uint8Array(12));
-    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave), mp: S.msgPriv ? b64(S.msgPriv) : '' }))));
-    sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 2, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada }));
+    // 2.14.3 (54): as chaves reservadas da conta («kr») seguem no mesmo envelope cifrado da sessão
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave), kr: S.kr ? Object.fromEntries(Object.entries(S.kr).map(([x, y]) => [x, b64(y)])) : null, mp: S.msgPriv ? b64(S.msgPriv) : '' }))));
+    sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 2, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada, quando: S.quandoSessao || '' }));
   };
   const restaurarSessao = async () => {
     let s; try { s = JSON.parse(sessionStorage.getItem('sgrh-web-sessao') || 'null'); } catch (e) { }
     if (!s) return false;
     if (s.v === 2) {
-      try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.k = o.k; s.mp = o.mp; }
+      try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.k = o.k; s.kr = o.kr; s.mp = o.mp; }
       catch (e) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
     }
     if (!s.lig || !s.k) return false;
-    S.lig = s.lig; S.chave = deB64(s.k); S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null;
+    S.lig = s.lig; S.chave = deB64(s.k); S.kr = s.kr ? Object.fromEntries(Object.entries(s.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null; S.quandoSessao = s.quando || '';
     await carregarLocal();
     const u = S.cols.utilizadores[s.uid]; if (!u || u.activo === false) return false;
+    // 2.14.3 (69): sessão terminada pelo Administrador (Terminar Sessões) já não volta a entrar
+    if (u.revogadoEm && S.quandoSessao && u.revogadoEm > S.quandoSessao) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
     abrirSessao(u); S.sess.bloqueada = !!s.bloqueada;
     return true;
   };
@@ -573,7 +614,8 @@
     if (!p) { envs = await obterEnvelopes(true); p = await abrirEnvelope(envs[id], senha); }
     const falhar = () => { const t = tentativas(); t.push(Date.now()); localStorage.setItem('sgrh-web-tent', JSON.stringify(t)); return [401, { erro: Object.keys(envs).length ? 'Utilizador ou palavra-passe incorrectos. (Se a conta é nova ou mudou a palavra-passe há pouco, entre uma vez no programa do computador.)' : 'Esta versão Web ainda não tem contas com acesso: o Administrador máximo deve preparar a pasta do site no programa do computador.' }]; };
     if (!p || p.u !== login) return falhar();
-    S.lig = { url: p.url, p: p.p, s: p.s }; S.chave = deB64(p.k); S.ns = (await sha256hex(enc.encode(p.p))).slice(0, 10);
+    S.lig = { url: p.url, p: p.p, s: p.s }; S.chave = deB64(p.k); S.kr = p.kr ? Object.fromEntries(Object.entries(p.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = (await sha256hex(enc.encode(p.p))).slice(0, 10);
+    S.quandoSessao = agora();
     const temLocal = await carregarLocal();
     if (!temLocal || !Object.keys(S.cols.utilizadores).length) {
       camada('A ligar à nuvem da Repartição…', 3);
@@ -819,7 +861,7 @@
   const publicUser = u => { const o = redigir('utilizadores', u); if (o.mudarSenha === true && o.senhaDefinidaPor !== 'administrador') o.mudarSenha = false; return o; };
   const podeEscrever = col => {
     if (col === 'mensagens' || NAO_WEB.includes(col)) return false;
-    switch (S.sess.perfil) { case 'Administrador': return col !== 'utilizadores' || S.sess.maximo; case 'Técnico Sénior': case 'Técnico de RH': return col !== 'utilizadores'; case 'Consulta': return col === 'sugestoes'; }
+    switch (S.sess.perfil) { case 'Administrador': return true; /* 2.14.3 (69): os limites por dentro (Administradores e acessos reservados só para o máximo) estão em gerirContas */ case 'Técnico Sénior': case 'Técnico de RH': return col !== 'utilizadores'; case 'Consulta': return col === 'sugestoes'; }
     return false;
   };
   const cfgSessao = () => {
@@ -853,7 +895,105 @@
     temporizadorSync = setTimeout(() => { temporizadorSync = null; primeiraPendente = 0; if (!navigator.onLine) { S.semInternet = true; return; } sincronizar('alterações').then(() => { S.semInternet = false; }).catch(e => { if (/Internet|rede|fetch/i.test(e.message)) S.semInternet = true; }); }, espera);
   };
 
-  /* ---------------- rotas ---------------- */
+  /* ---------------- 2.14.3 (69): contas na versão Web ----------------
+     O Administrador autorizado cria contas, muda perfis e acessos, desactiva, repõe a palavra-passe,
+     desbloqueia e termina sessões. Só o Administrador máximo trata de Administradores e de acessos
+     reservados. Toda a acção sensível pede a confirmação da palavra-passe de quem faz e fica na
+     Auditoria. A conta criada na Web recebe logo o envelope com o desenho do ponto 0 (só «su» e
+     «it» fora da cifra) e entra sem esperar pelo programa. */
+  const ITER_SENHA = 600000; // igual ao programa (auth.go › iteracoesSenha)
+  const hmacBytes = async (chaveBytes, texto) => { const k = await crypto.subtle.importKey('raw', chaveBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(texto))); };
+  const hashSenhaWeb = async senha => {
+    if (typeof senha !== 'string' || senha.length < 8) throw new Error('a palavra-passe deve ter pelo menos 8 caracteres');
+    const sal = crypto.getRandomValues(new Uint8Array(16));
+    return { hash: hex(await pbkdf2(senha, sal, ITER_SENHA)), salt: hex(sal), iteracoes: ITER_SENHA };
+  };
+  const krDeConta = async u => {
+    const acessos = Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean);
+    const contaTem = a => u.maximo === true || acessos.includes(a);
+    const kr = {};
+    if (contaTem('remuneracoes')) kr.remuneracoes = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|remuneracoes'));
+    if (contaTem('previdencia') || contaTem('confidencial')) kr.previdencia = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|previdencia'));
+    return Object.keys(kr).length ? kr : null;
+  };
+  /* envelope com o desenho do ponto 0: fora da cifra só o sal (su) e as iterações (it) da conta;
+     a chave deriva do hash GUARDADO (que nunca sai do computador/navegador) com PBKDF2 310 000. */
+  const envelopeWebDe = async (u, hashHex, iter) => {
+    const salWeb = crypto.getRandomValues(new Uint8Array(16)), n = crypto.getRandomValues(new Uint8Array(12));
+    const k = await pbkdf2(hashHex, salWeb, 310000);
+    const kr = await krDeConta(u);
+    const claro = goJSON({ url: S.lig.url, p: S.lig.p, s: S.lig.s, k: b64(S.chave), u: String(u.utilizador).toLowerCase(), v: 3, kr: kr || undefined });
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: enc.encode('SGRH-WEB-1') }, await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt']), enc.encode(claro)));
+    return { s: b64(salWeb), n: b64(n), c: b64(c), t: agora(), su: String(u.salt), it: iter };
+  };
+  /* publica os envelopes novos/apagados na nuvem (objecto acesso-web-v1, como o programa);
+     sem Internet fica pendente e segue na sincronização seguinte. */
+  const envelopesPendentes = async () => (await lerCifrado('pend-env').catch(() => null)) || [];
+  const publicarEnvelopes = async (novos) => {
+    const pend = await envelopesPendentes();
+    const todos = Object.assign({}, pend, novos || {});
+    try {
+      const o = await pedidoNuvem({ accao: 'obter', nome: 'acesso-web-v1' });
+      let m = {}; try { m = JSON.parse(dec.decode(deB64(o.conteudo || ''))) || {}; } catch (e) { }
+      for (const [id, e] of Object.entries(todos)) { if (!m[id] || (e.t || '') >= (m[id].t || '')) m[id] = e; }
+      const conteudo = b64(enc.encode(JSON.stringify(m)));
+      await pedidoNuvem({ accao: 'guardar', nome: 'acesso-web-v1', sha: await sha256hex(enc.encode(conteudo)), conteudo });
+      await guardarCifrado('pend-env', {});
+    } catch (e) {
+      await guardarCifrado('pend-env', todos); // segue na próxima sincronização
+    }
+  };
+  // no fim de cada sincronização, envia os envelopes que ficaram pendentes
+  const sincEnvelopesPendentes = async () => { const p = await envelopesPendentes(); if (Object.keys(p).length) await publicarEnvelopes(null); };
+  const confSenha = async corpo => {
+    const senha = String((corpo || {}).confirmo || '');
+    if (!senha) return false;
+    return verificaSenha(S.cols.utilizadores[S.sess.uid], senha);
+  };
+  const gerirContas = async docs => {
+    if (!S.sess.maximo && S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores gerem as contas de utilizador.');
+    if (!(await confSenha(docs.length > 1 ? docs[0] : docs))) return ERR(403, 'Confirme com a sua palavra-passe para gerir contas (campo «confirmo»).');
+    const novos = {}, saved = [];
+    for (const d0 of docs) {
+      const d = structuredClone(d0);
+      delete d.confirmo;
+      let old = d.id ? (S.cols.utilizadores || {})[d.id] : null;
+      // só o Administrador máximo trata de Administradores e de acessos reservados (teste do pedido)
+      if (!S.sess.maximo) {
+        if ((d.perfil === 'Administrador' || (old && old.perfil === 'Administrador')) && !(old && d.perfil === old.perfil && d.maximo === old.maximo)) return ERR(403, 'Só o Administrador máximo cria ou muda contas de Administrador.');
+        if ((d.acessos || []).length || (old && (old.acessos || []).length)) return ERR(403, 'Só o Administrador máximo dá ou retira acessos reservados (Previdência Social, Saúde, Remunerações).');
+        if (d.maximo === true || (old && old.maximo === true)) return ERR(403, 'Só o Administrador máximo muda o nível máximo de Administrador.');
+      }
+      if (d.utilizador != null) d.utilizador = String(d.utilizador).toLowerCase().trim();
+      if (old && old.maximo === true && d.maximo !== true && Object.values(S.cols.utilizadores).filter(u => u.maximo === true).length <= 1) return ERR(400, 'Tem de existir pelo menos um Administrador máximo.');
+      if (!old && Object.values(S.cols.utilizadores || {}).some(u => String(u.utilizador).toLowerCase() === d.utilizador)) return ERR(409, 'Já existe uma conta com esse nome de utilizador.');
+      if (d.senha) {
+        const h = await hashSenhaWeb(d.senha);
+        d.hash = h.hash; d.salt = h.salt; d.iteracoes = h.iteracoes; d.mudarSenha = true; d.senhaDefinidaPor = 'administrador';
+      } else if (old) {
+        ['hash', 'salt', 'iteracoes', 'mudarSenha', 'senhaDefinidaPor', 'prefs', 'chavePub', 'chavePrivCif', 'salMsg', 'foto', 'ultimoAcesso'].forEach(k => { if (d[k] == null && old[k] != null) d[k] = old[k]; });
+      } else return ERR(400, 'Defina uma palavra-passe inicial.');
+      delete d.senha;
+      // conta nova: par de chaves das mensagens (X25519), trancado com a palavra-passe inicial
+      if (!old && d.chavePrivCif == null) {
+        const kp = await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+        const priv = deB64url((await crypto.subtle.exportKey('jwk', kp.privateKey)).d);
+        const pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+        const sal = crypto.getRandomValues(new Uint8Array(16));
+        d.chavePub = b64(pub); d.salMsg = b64(sal); d.chavePrivCif = b64(await cifrar(await pbkdf2(d0.senha || '', sal, 120000), priv));
+      }
+      if (!d.id) d.id = novoID(PREFIXO.utilizadores);
+      if (!old) { d.criadoEm = agora(); d.criadoPor = S.sess.login; }
+      d.actualizadoEm = agora(); d.actualizadoPor = S.sess.login;
+      const alt = old ? diff(old, d) : null;
+      S.cols.utilizadores[d.id] = d; saved.push(redigir('utilizadores', d, S.sess.perfil));
+      // envelope com o desenho do ponto 0: a conta criada (ou com a palavra-passe reposta) entra logo
+      novos[await idWeb(d.utilizador)] = d.activo === false ? { t: agora(), x: 1 } : await envelopeWebDe(d, d.hash, d.iteracoes || 600000);
+      auditar(old ? 'editar' : 'criar', 'utilizadores', d.id, (old ? 'Alterou a conta ' : 'Criou a conta (versão Web) ') + d.utilizador + ' (' + d.perfil + (d.activo === false ? ', desactivada' : '') + ')', alt);
+    }
+    await persistir('utilizadores'); alterou(); await publicarEnvelopes(novos);
+    return R200(Array.isArray(corpo) ? saved : saved[0]);
+  };
   const R200 = o => [200, o];
   const ERR = (st, m) => [st, { erro: m }];
   /* 2.13 – anexar documentos ao processo digital também na versão Web (o ficheiro vai logo cifrado para a nuvem;
@@ -943,7 +1083,7 @@
       if (met === 'GET') { if (!colVisivel(col)) return ERR(403, 'Sem permissão'); return R200(Object.values(S.cols[col] || {}).filter(d => docVisivel(col, d)).map(d => redigirSessao(col, d)).sort((a, b) => String(a.id) < String(b.id) ? -1 : 1)); }
       if (!podeEscrever(col)) return ERR(403, 'O seu perfil não permite alterar estes dados.');
       const docs = Array.isArray(corpo) ? corpo : [corpo];
-      if (col === 'utilizadores') return ERR(400, 'As contas de utilizador gerem-se no programa do computador (a palavra-passe tem de ficar protegida também para as mensagens).');
+      if (col === 'utilizadores') return await gerirContas(docs); // 2.14.3 (69): gestão de contas na Web
       const anteriores = {}, regs = [], saved = [];
       S.cols[col] = S.cols[col] || {};
       try {
@@ -986,7 +1126,11 @@
       if (!podeEscrever(col)) return ERR(403, 'O seu perfil não permite eliminar dados.');
       const gestor = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior';
       if ((col === 'utilizadores' && S.sess.perfil !== 'Administrador') || (['funcionarios', 'unidades'].includes(col) && !gestor)) return ERR(403, 'Só o Administrador pode eliminar este tipo de registo.');
-      if (col === 'utilizadores') return ERR(400, 'As contas de utilizador gerem-se no programa do computador.');
+      if (col === 'utilizadores') {
+        // 2.14.3 (69): eliminar contas na Web, só o Administrador máximo e com confirmação
+        if (!S.sess.maximo) return ERR(403, 'Só o Administrador máximo elimina contas.');
+        if (!(await confSenha(corpo))) return ERR(403, 'Confirme com a sua palavra-passe para eliminar contas.');
+      }
       const old = (S.cols[col] || {})[id]; if (!old) return ERR(404, 'Registo não encontrado');
       if (col === 'sugestoes' && S.sess.perfil === 'Consulta' && old.criadoPor !== S.sess.login) return ERR(403, 'Só pode eliminar as suas próprias sugestões.');
       if ((col === 'relatorios' || col === 'documentos') && !gestor && old.criadoPor !== S.sess.login) return ERR(403, 'Só quem criou este documento, o Administrador ou o Técnico Sénior o podem eliminar.');
@@ -1016,6 +1160,25 @@
       const u = S.cols.utilizadores[S.sess.uid];
       if (!(await verificaSenha(u, (corpo || {}).senha || ''))) return ERR(401, 'Palavra-passe incorrecta.');
       S.sess.bloqueada = false; await guardarSessao(); return R200({ ok: true });
+    }
+    // 2.14.3 (69): desbloquear e terminar sessões a partir da Web, com confirmação e Auditoria
+    if (cam === '/api/desbloquear-conta' && met === 'POST') {
+      const u = Object.values(S.cols.utilizadores || {}).find(x => String(x.utilizador).toLowerCase() === String((corpo || {}).utilizador || '').toLowerCase());
+      if (!u) return ERR(404, 'Conta não encontrada.');
+      if (S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores desbloqueiam contas.');
+      if (!(await confSenha(corpo))) return ERR(403, 'Confirme com a sua palavra-passe para desbloquear contas (campo «confirmo»).');
+      try { localStorage.setItem('sgrh-web-tent', '[]'); } catch (e) { }
+      auditar('desbloquear', 'utilizadores', u.id, 'Desbloqueou as tentativas de entrada da conta ' + u.utilizador + ' (versão Web)');
+      return R200({ ok: true });
+    }
+    if (cam === '/api/terminar-sessoes' && met === 'POST') {
+      const u = Object.values(S.cols.utilizadores || {}).find(x => String(x.utilizador).toLowerCase() === String((corpo || {}).utilizador || '').toLowerCase());
+      if (!u) return ERR(404, 'Conta não encontrada.');
+      if (S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores terminam sessões.');
+      if (!(await confSenha(corpo))) return ERR(403, 'Confirme com a sua palavra-passe para terminar sessões (campo «confirmo»).');
+      const u2 = structuredClone(u); u2.revogadoEm = agora(); S.cols.utilizadores[u.id] = u2; await persistir('utilizadores'); alterou();
+      auditar('terminar sessões', 'utilizadores', u.id, 'Terminou as sessões activas da conta ' + u.utilizador + ' (versão Web)');
+      return R200({ ok: true });
     }
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
     if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false });
@@ -1085,6 +1248,20 @@
       let extra = []; const ex = ent['biblioteca-extra.json'];
       if (ex && !ex.apagado) try { extra = JSON.parse(dec.decode(await obterObjecto(ex.obj, ex.partes))); } catch (e) { extra = []; }
       return R200(catalogoBibWeb(Array.isArray(l) ? l : [], Array.isArray(extra) ? extra : [], ent));
+    }
+    // 2.14.3 (100): estado de cada item da Biblioteca na Web – abre, ou a razão clara de não abrir
+    if (cam === '/api/biblioteca/estado' && met === 'GET') {
+      let l = []; try { const r = await fetchOriginal('biblioteca.json'); l = await r.json(); } catch (e) { }
+      if (!S.man) try { S.man = (await obterManifesto())[0]; } catch (e) { }
+      const ent = S.man ? S.man.entradas : {};
+      const apagados = new Set(); (S.cols.documentos || []).forEach(d => { if (d.apagado) apagados.add(String(d.apagado).toLowerCase()); });
+      const itens = (Array.isArray(l) ? l : []).filter(d => d.ficheiro).map(d => {
+        const e = ent['biblioteca/' + d.ficheiro];
+        if (apagados.has(String(d.ficheiro).toLowerCase())) return { titulo: d.titulo, ficheiro: d.ficheiro, categoria: d.categoria, estado: 'apagado', razao: 'Documento apagado da Biblioteca por decisão do Administrador.' };
+        if (e && !e.apagado) return { titulo: d.titulo, ficheiro: d.ficheiro, categoria: d.categoria, estado: 'abre', tamanho: e.tam || 0 };
+        return { titulo: d.titulo, ficheiro: d.ficheiro, categoria: d.categoria, estado: 'falta', razao: 'Ainda não chegou à nuvem: sincronize o computador de origem, ou traga o ficheiro outra vez (Sincronização › Estado mostra se há documentos adiados).' };
+      }).concat((Array.isArray(l) ? l : []).filter(d => !d.ficheiro).map(d => ({ titulo: d.titulo, ficheiro: '', categoria: d.categoria, estado: 'referencia', razao: 'Só com a referência: o texto está no Boletim da República.' })));
+      return R200({ itens, web: true, agora: agora() });
     }
     if (cam === '/api/mapas' && met === 'GET') {
       const out = {}; for (const n of ['distrito', 'postos', 'contexto', 'localidades']) { try { const r = await fetchOriginal('mapas/' + n + '.geojson'); if (r.ok) out[n] = await r.json(); } catch (e) { } }

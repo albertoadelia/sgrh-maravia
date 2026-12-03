@@ -224,17 +224,36 @@ R.rota('/documentos', function (el) {
 
 R.livroDocumentos = function () {
   // 2.13 – data e hora, quem emitiu e quem alterou; reabrir para corrigir, ver versões e eliminar
+  // 2.14.3 (106): filtros por funcionário, tipo de documento, mês e quem emitiu; reabrir e reemitir
   const podeEl = d => R.pode('gestor') || d.criadoPor === (R.eu || {}).utilizador;
+  const lf = R.estado.livroFiltros = R.estado.livroFiltros || { func: '', tipo: '', mes: '', por: '' };
   R.modal({
-    titulo: 'Livro de Registo de Documentos Emitidos', largura: 'largo', corpo: '<div id="t-livro"></div>', botoes: [{ l: 'Fechar', v: null }],
+    titulo: 'Livro de Registo de Documentos Emitidos', largura: 'largo',
+    corpo: `<div class="barra-filtros" style="flex-wrap:wrap">
+      <label style="flex:1">Pesquisa<input type="search" id="lv-q" value="${R.esc(lf.q || '')}" placeholder="n.º, título, funcionário…"></label>
+      <label>Funcionário<select id="lv-func"><option value="">Todos</option>${R.uniq((R.dados.documentos || []).map(d => d.funcionarioNome).filter(Boolean)).sort().map(n => `<option ${lf.func === n ? 'selected' : ''}>${R.esc(n)}</option>`).join('')}</select></label>
+      <label>Tipo<select id="lv-tipo"><option value="">Todos</option>${R.uniq((R.dados.documentos || []).map(d => d.titulo).filter(Boolean)).sort().map(n => `<option ${lf.tipo === n ? 'selected' : ''}>${R.esc(n)}</option>`).join('')}</select></label>
+      <label>Mês<select id="lv-mes"><option value="">Todos</option>${R.uniq((R.dados.documentos || []).map(d => d.mes).filter(Boolean)).sort().reverse().map(n => `<option value="${R.esc(n)}" ${lf.mes === n ? 'selected' : ''}>${R.esc(R.mesExtenso(n))}</option>`).join('')}</select></label>
+      <label>Emitiu<select id="lv-por"><option value="">Todos</option>${R.uniq((R.dados.documentos || []).map(d => d.emitidoPor || d.criadoPor).filter(Boolean)).sort().map(n => `<option ${lf.por === n ? 'selected' : ''}>${R.esc(n)}</option>`).join('')}</select></label>
+      <button class="btn peq" id="lv-limpar">Limpar Filtros</button></div><div id="t-livro"></div>`,
+    botoes: [{ l: 'Fechar', v: null }],
     aoAbrir: m => {
-      const desenhar = () => R.tabela(m.querySelector('#t-livro'), { linhas: R.dados.documentos, nomeExport: 'Livro de documentos emitidos', ord: 1, dir: -1, cols: [
+      const q = m.querySelector('#lv-q'), sf = m.querySelector('#lv-func'), st = m.querySelector('#lv-tipo'), sm = m.querySelector('#lv-mes'), sp = m.querySelector('#lv-por'), limpar = m.querySelector('#lv-limpar');
+      // 2.14.3 (106): o livro mostra o que os filtros dizem – funcionário, tipo, mês, quem emitiu e pesquisa livre
+      const filtrar = () => {
+        lf.q = q.value; lf.func = sf.value; lf.tipo = st.value; lf.mes = sm.value; lf.por = sp.value;
+        const t = R.semAcento(lf.q).trim();
+        return (R.dados.documentos || []).filter(d => (!lf.func || d.funcionarioNome === lf.func) && (!lf.tipo || d.titulo === lf.tipo) && (!lf.mes || d.mes === lf.mes) && (!lf.por || (d.emitidoPor || d.criadoPor) === lf.por) && (!t || R.semAcento([d.numero, d.titulo, d.funcionarioNome].join(' ')).includes(t)));
+      };
+      const desenhar = () => R.tabela(m.querySelector('#t-livro'), { linhas: filtrar(), nomeExport: 'Livro de documentos emitidos', ord: 1, dir: -1, cols: [
         { l: 'N.º', k: 'numero', v: d => d.ano + '-' + String(d.seq).padStart(4, '0'), f: d => R.esc(d.numero) + (d.corrigido ? ' <span class="etiqueta">corrigido</span>' : '') },
         { l: 'Data e hora', v: d => d.criadoEm || d.data, f: d => R.fd(d.data) + ' · ' + (d.hora || (d.criadoEm || '').slice(11, 16) || '–') },
         { l: 'Documento', k: 'titulo' }, { l: 'Funcionário', k: 'funcionarioNome' }, { l: 'Emitido por', k: 'criadoPor' },
         { l: 'Última alteração', v: d => d.actualizadoEm, f: d => d.actualizadoEm && d.actualizadoEm !== d.criadoEm ? R.fdh(d.actualizadoEm) + ' · ' + R.esc(d.actualizadoPor || '') : '–' },
         { l: '', exportar: false, f: d => `<span style="white-space:nowrap">${d.html ? `<button class="btn peq" data-lv-ver="${d.id}" title="Ver">${R.ic('eye', 'p')}</button>` : ''}${R.pode('editar') && d.modelo ? `<button class="btn peq" data-lv-cor="${d.id}" title="Corrigir e emitir de novo">${R.ic('pencil', 'p')}</button>` : ''}${(d.versoes || []).length ? `<button class="btn peq" data-lv-hist="${d.id}" title="Versões anteriores">${R.ic('history', 'p')} ${d.versoes.length}</button>` : ''}${podeEl(d) ? `<button class="btn peq perigo" data-lv-el="${d.id}" title="Eliminar">${R.ic('trash-2', 'p')}</button>` : ''}</span>` }] });
-      desenhar();
+      [q, sf, st, sm, sp].forEach(x => x.onchange = () => { desenhar(); });
+      q.oninput = () => { desenhar(); };
+      limpar.onclick = () => { Object.assign(lf, { q: '', func: '', tipo: '', mes: '', por: '' }); q.value = ''; sf.value = ''; st.value = ''; sm.value = ''; sp.value = ''; desenhar(); };
       m.addEventListener('click', async ev => {
         const b = ev.target.closest('button'); if (!b) return;
         const d = R.porId('documentos', b.dataset.lvVer || b.dataset.lvCor || b.dataset.lvHist || b.dataset.lvEl); if (!d) return;

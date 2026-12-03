@@ -37,26 +37,37 @@
   };
 
   // páginas de um PDF ou imagem como canvas (largura até «larg» px)
+  // 2.14.3 (102): devolve TODAS as páginas que conseguir mostrar; uma página que falhe não derruba o
+  // ficheiro – fica em «cvs.falhas» com a razão, para a interface mostrar e deixar seguir (antes,
+  // uma página danificada escondia o ficheiro inteiro: «há ficheiros que nem se mostram»).
   R.paginasDeFicheiro = async function (blob, max = 8, larg = 2000) {
     const nome = blob.name || '', tipo = blob.type || '';
     const cvs = [];
+    cvs.falhas = [];
     if (/pdf/.test(tipo) || /\.pdf$/i.test(nome)) {
       await R.carregarPdfJs();
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-      for (let i = 1; i <= Math.min(pdf.numPages, max); i++) {
-        const pg = await pdf.getPage(i); const v0 = pg.getViewport({ scale: 1 }); const esc = Math.min(3, larg / v0.width);
-        const vp = pg.getViewport({ scale: esc }); const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
-        await pg.render({ canvasContext: cx, viewport: vp }).promise; cvs.push(cv);
-      }
       cvs.paginasPdf = pdf.numPages;
+      for (let i = 1; i <= Math.min(pdf.numPages, max); i++) {
+        try {
+          const pg = await pdf.getPage(i); const v0 = pg.getViewport({ scale: 1 }); const esc = Math.min(3, larg / v0.width);
+          const vp = pg.getViewport({ scale: esc }); const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+          const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: cx, viewport: vp }).promise; cvs.push(cv);
+        } catch (e) { cvs.falhas.push({ i, razao: 'A página ' + i + ' não pôde ser mostrada (' + (e && e.message || 'formato não suportado') + ').' }); }
+      }
+      if (!cvs.length) throw new Error(cvs.falhas.length ? cvs.falhas[0].razao : 'O PDF não tem páginas que este aparelho consiga mostrar.');
       return cvs;
     }
-    const bmp = await createImageBitmap(blob);
-    const esc = Math.min(1, larg / bmp.width); const cv = document.createElement('canvas');
-    cv.width = Math.round(bmp.width * esc); cv.height = Math.round(bmp.height * esc);
-    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
-    cvs.push(cv); return cvs;
+    try {
+      const bmp = await createImageBitmap(blob);
+      const esc = Math.min(1, larg / bmp.width); const cv = document.createElement('canvas');
+      cv.width = Math.round(bmp.width * esc); cv.height = Math.round(bmp.height * esc);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      cvs.push(cv); return cvs;
+    } catch (e) {
+      throw new Error('O aparelho não conseguiu mostrar este ficheiro – formato de imagem não suportado ou ficheiro danificado (' + (e && e.message || e) + '). Grave como JPEG ou PNG e volte a anexar.');
+    }
   };
 
   // texto de um PDF que já tem camada de texto (não precisa de OCR)
@@ -103,8 +114,13 @@
     (t.match(/\b20[1-3]\d\b/g) || []).forEach(a => { if (+a >= 2010 && +a <= 2035) anos[a] = (anos[a] || 0) + 1; });
     const ano = Object.keys(anos).sort((x, y) => anos[y] - anos[x])[0] || '';
     let modelo = '', periodo = '';
-    if (/200\s*pontos|folha\s+de\s+classifica[çc][ãa]o|1\s*[ºo°]?\s*per[íi]odo.{0,40}2\s*[ºo°]?\s*per[íi]odo|trimestr/i.test(t)) { modelo = 'docente200'; periodo = 'trimestral (3 períodos)'; }
+    // 2.14.3 (102): a folha de classificação antiga (até cerca de 2018–2019, escala 0–20) tem de ser
+    // encontrada – antes, «folha de classificação» caía no modelo de 200 pontos e a ficha de 2017
+    // ficava sem campos. Agora: ano até 2018 (ou folha sem «200 pontos») → modelo antigo.
+    if (/200\s*pontos|1\s*[ºo°]?\s*per[íi]odo.{0,40}2\s*[ºo°]?\s*per[íi]odo|trimestr/i.test(t)) { modelo = 'docente200'; periodo = 'trimestral (3 períodos)'; }
+    else if (/folha\s+de\s+classifica[çc][ãa]o|classifica[çc][ãa]o\s+anual\s+do\s+pessoal/i.test(t) && (!ano || +ano <= 2018)) { modelo = 'antiga'; periodo = 'anual'; }
     else if (/classifica[çc][ãa]o\s+anual|resolu[çc][ãa]o\s+n\.?\s*[ºo°]?\s*19\s*\/\s*2019|pessoal\s+docente/i.test(t)) { modelo = 'docente'; periodo = 'anual'; }
+    else if (/sigedap|plano\s+individual\s+de\s+actividades/i.test(t)) { modelo = 'sigedap'; periodo = 'anual'; }
     else if (/dire[cç][çc][ãa]o,?\s+chefia/i.test(t)) { modelo = 'direccao'; periodo = 'semestral'; }
     else if (/apoio\s+geral/i.test(t)) { modelo = 'apoio'; periodo = 'semestral'; }
     else if (/t[ée]cnico\s+e\s+administrativo|semestre/i.test(t)) { modelo = 'tecnico'; periodo = 'semestral'; }
@@ -265,9 +281,28 @@
   };
   const aceita = (inp, f) => { const a = (inp.accept || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean); if (!a.length) return true; const n = (f.name || '').toLowerCase(), t = (f.type || '').toLowerCase(); return a.some(x => x.startsWith('.') ? n.endsWith(x) : x.endsWith('/*') ? t.startsWith(x.slice(0, -1)) : t === x); };
   const podeDigitalizar = inp => { const a = (inp.accept || '').toLowerCase(); return !a || /pdf|image/.test(a); };
-  const melhorar = inp => {
+  // 2.14.3 (105): campos de ficheiro que entraram escondidos (ficha em cache, separador inactivo,
+  // conteúdo construído antes de mostrar) ficam numa lista de pendentes e são conferidos de novo,
+  // de 2,5 em 2,5 s, até ficarem visíveis – antes ficavam SEM a zona de arrasto para sempre.
+  // Os campos de facto escondidos à mão (dataset.semZona, dig-ed, dg-cam/dg-img) continuam de fora.
+  const pendentesZona = new Set();
+  let relogioZona = null;
+  const conferirPendentes = () => {
+    pendentesZona.forEach(inp => {
+      if (!inp.isConnected || inp.dataset.zona || inp.dataset.semZona != null || inp.hidden || inp.closest('.dig-lista,.modal .dig-ed')) { pendentesZona.delete(inp); return; }
+      if (inp.offsetParent) { pendentesZona.delete(inp); melhorar(inp); }
+    });
+    if (!pendentesZona.size && relogioZona) { clearInterval(relogioZona); relogioZona = null; }
+  };
+    const melhorar = inp => {
     // 2.14.1 (pedido 5): os campos escondidos (guardados no formulário para a escolha) não têm moldura de arrasto
-    if (inp.dataset.zona || inp.dataset.semZona != null || !inp.offsetParent || inp.hidden || inp.closest('.dig-lista,.modal .dig-ed') || inp.id === 'dg-cam' || inp.id === 'dg-img') return;
+    if (inp.dataset.zona || inp.dataset.semZona != null || !inp.offsetParent || inp.hidden || inp.closest('.dig-lista,.modal .dig-ed') || inp.id === 'dg-cam' || inp.id === 'dg-img') {
+      if (!inp.dataset.zona && inp.dataset.semZona == null && !inp.hidden && !inp.closest('.dig-lista,.modal .dig-ed') && inp.id !== 'dg-cam' && inp.id !== 'dg-img') {
+        pendentesZona.add(inp);
+        if (!relogioZona) relogioZona = setInterval(conferirPendentes, 2500);
+      }
+      return;
+    }
     inp.dataset.zona = '1';
     const alvo = inp.closest('label') || inp;
     // 2.14.1 (pedido 33): um só controlo em português, no lugar do nativo «Choose File / No file chosen»
@@ -282,8 +317,10 @@
     const podeCam = !fechado && podeDigitalizar(inp); // documentos em papel: imagem ou PDF
     const podeColar = !fechado && (/image/i.test(inp.accept || '') || !inp.accept);
     const btnCam = podeCam ? ` <button type="button" class="ligacao-btn" data-a="digitalizar">${R.ic('scan-line', 'p')} Câmara / Digitalizar</button>` : '';
-    const btnColar = podeColar ? ` <button type="button" class="ligacao-btn" data-a="colar">${R.ic('clipboard', 'p')} Colar</button>` : '';
-    const dicaTxt = podeCam && podeColar ? 'Arraste o ficheiro para aqui, escolha-o ou digitalize-o' : 'Arraste o ficheiro para aqui ou escolha-o';
+    // 2.14.3 (113): «Colar» passou a «Colar Imagem», com uma explicação curta – o utilizador
+    // já não se pergunta para que serve: traz uma imagem copiada para a área de transferência.
+    const btnColar = podeColar ? ` <button type="button" class="ligacao-btn" data-a="colar" title="Colar Imagem: traz uma imagem copiada para a área de transferência (Ctrl+V) e anexa-a como ficheiro">${R.ic('clipboard', 'p')} Colar Imagem</button>` : '';
+    const dicaTxt = podeCam && podeColar ? 'Arraste os ficheiros para aqui, escolha-os, fotografie-os ou cole uma imagem' : podeCam ? 'Arraste o ficheiro para aqui, escolha-o ou digitalize-o' : 'Arraste o ficheiro para aqui ou escolha-o';
     dica.innerHTML = `${R.ic('paperclip', 'p')} <span class="zona-txt">${dicaTxt}</span> <button type="button" class="ligacao-btn" data-a="escolher">${R.ic('folder-open', 'p')} Escolher</button>${btnCam}${btnColar}`;
     alvo.insertAdjacentElement('afterend', dica);
     const zonas = [alvo, dica];
@@ -346,44 +383,70 @@
     return def.anual ? { chave: cat, periodos: ['s1'], rotPer: ['Classificação anual'], criterios: crit } : { chave: cat, periodos: ['s1', 's2'], rotPer: ['I semestre', 'II semestre'], criterios: crit };
   };
 
-  /* Abre a ficha anexada, deixa marcar a grelha e os comentários e devolve os valores confirmados.
+  /* Abre a ficha anexada, deixa escolher o MODELO da ficha (102), marca a grelha e os comentários
+     sobre as MINIATURAS de todas as páginas e devolve os valores confirmados.
      ctx: { anexo, categoria, ano } → resolve com { categoria, ano, notas: {periodo: {k: v}}, campos: {...}, anexoOrigem } ou null */
   R.lerFichaAnexada = async function (ctx) {
     const blob = await R.obterBlob('/anexos/' + ctx.anexo.ficheiro);
     if (!blob.name) try { Object.defineProperty(blob, 'name', { value: ctx.anexo.nomeOriginal || ctx.anexo.ficheiro }); } catch (e) { }
     R.aviso('A preparar a ficha…');
     const pags = await R.paginasDeFicheiro(blob, 4, 2200);
+    // 2.14.3 (102): ANTES da leitura, o utilizador escolhe o modelo da ficha (a proposta por omissão
+    // depende do ANO AVALIADO e da carreira, não da data de hoje) – resolve «não encontrou campos
+    // para a classificação 2017»: com o modelo antigo escolhido, os campos dessa ficha existem.
+    const esc = await R.escolherModeloFicha({ anexo: ctx.anexo, f: R.porId('funcionarios', ctx.anexo.funcionarioId), ano: ctx.ano || '' });
+    if (!esc) return null;
+    ctx = Object.assign({}, ctx, { ano: esc.ano, soAnual: esc.soAnual, modeloEscolhido: esc.modelo });
     let det = { ano: '', modelo: '', periodo: '', avaliador: '', funcao: '' };
     const textoPrev = ctx.anexo.textoOCR || '';
     const zonas = []; // {pag, tipo:'grelha'|'comentarios', rect}
     let pagAct = 0, tipoAct = 'grelha';
     const passo1 = await R.modal({
       titulo: 'Ler a Ficha Anexada – ' + (ctx.anexo.nomeOriginal || 'ficha'), largura: 'mlargo', corpo: `
-        <div class="caixa-info" id="lf-det">${R.ic('scan-text', 'p')} A reconhecer o texto impresso neste aparelho (ano, modelo e período)…</div>
+        <div class="caixa-info" id="lf-det">${R.ic('scan-text', 'p')} Modelo escolhido: <b>${R.esc((R.SAD[esc.cat] || {}).nome || R.esc(esc.cat))}</b> · ano avaliado <b>${R.esc(esc.ano)}</b>. A reconhecer o texto impresso para confirmar…</div>
+        ${pags.falhas && pags.falhas.length ? `<div class="caixa-info aviso">${pags.falhas.map(x => R.esc(x.razao)).join('<br>')} O resto do ficheiro pode ser lido normalmente.</div>` : ''}
         <p style="margin:8px 0">1. Escolha <b>o que vai marcar</b> e arraste um rectângulo sobre a imagem. Marque <b>só a grelha das notas</b> e, se quiser, <b>a zona dos comentários e recomendações</b>. O nome, o NUIT e o cabeçalho <b>não</b> saem do aparelho – só os recortes marcados são lidos pelo assistente.</p>
         <div class="accoes" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">
           <button class="btn prim" data-t="grelha">${R.ic('badge-check')} Grelha das notas</button><button class="btn" data-t="comentarios">${R.ic('scan-text')} Comentários e recomendações</button>
-          <button class="btn" id="lf-add">＋ Guardar esta marca</button>
-          ${pags.length > 1 ? `<select id="lf-pag">${pags.map((_, i) => `<option value="${i}">Página ${i + 1}</option>`).join('')}</select>` : ''}</div>
+          <button class="btn" id="lf-add">＋ Guardar esta marca</button></div>
+        <div id="lf-thumbs" style="display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding:4px;background:rgba(0,0,0,.04);border-radius:8px"></div>
         <div id="lf-marcas" class="mudo" style="margin:6px 0"></div><div id="lf-area" class="dig-area"></div>`,
       aoAbrir: async m => {
         const area = m.querySelector('#lf-area'); let h = await escolherRect(area, pags[0]);
+        // 2.14.3 (102): miniaturas de TODAS as páginas – o utilizador vê o ficheiro inteiro e escolhe
+        // a página com um clique (antes, páginas além da primeira ficavam escondidas num select).
+        const pintarThumbs = () => {
+          const tr = m.querySelector('#lf-thumbs'); if (!tr) return;
+          tr.innerHTML = '';
+          pags.forEach((cv, i) => {
+            const t = document.createElement('canvas'); t.width = 110; t.height = Math.max(28, Math.round(110 * cv.height / cv.width));
+            const tx = t.getContext('2d'); tx.fillStyle = '#fff'; tx.fillRect(0, 0, t.width, t.height); tx.drawImage(cv, 0, 0, t.width, t.height);
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'lf-thumb' + (i === pagAct ? ' prim' : '');
+            b.style.cssText = 'border:2px solid ' + (i === pagAct ? 'var(--prim,#1565c0)' : 'transparent') + ';border-radius:6px;padding:2px;cursor:pointer;background:rgba(0,0,0,.06)';
+            b.appendChild(t);
+            const l = document.createElement('div'); l.style.cssText = 'font-size:9pt;text-align:center'; l.textContent = 'p. ' + (i + 1);
+            b.appendChild(l);
+            b.onclick = async () => { pagAct = i; pintarThumbs(); h.limpar(); h = await escolherRect(area, pags[pagAct], tipoAct === 'grelha' ? '#1565c0' : '#2e7d32'); };
+            tr.appendChild(b);
+          });
+        };
+        pintarThumbs();
         const marcas = () => { m.querySelector('#lf-marcas').innerHTML = zonas.length ? 'Marcas: ' + zonas.map((z, i) => `<span class="etiqueta ${z.tipo === 'grelha' ? 'azul' : 'verde'}">${z.tipo === 'grelha' ? 'Grelha' : 'Comentários'} · p. ${z.pag + 1} <a href="#" data-rz="${i}">✕</a></span>`).join(' ') : 'Ainda sem marcas.'; m.querySelectorAll('[data-rz]').forEach(a => a.onclick = e => { e.preventDefault(); zonas.splice(+a.dataset.rz, 1); marcas(); }); };
         m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipoAct = b.dataset.t; m.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('prim', x === b)); h.limpar(); escolherRect(area, pags[pagAct], tipoAct === 'grelha' ? '#1565c0' : '#2e7d32').then(x => h = x); });
-        const sp = m.querySelector('#lf-pag'); if (sp) sp.onchange = async () => { pagAct = +sp.value; h.limpar(); h = await escolherRect(area, pags[pagAct], tipoAct === 'grelha' ? '#1565c0' : '#2e7d32'); };
         m.querySelector('#lf-add').onclick = () => { const r = h.obterRect(); if (!r) return R.aviso('Arraste primeiro um rectângulo sobre a imagem.', 'erro'); zonas.push({ pag: pagAct, tipo: tipoAct, rect: r }); h.definirRect(null); marcas(); };
         marcas();
         try {
           const t = textoPrev || (await R.ocrCanvas(pags[0])).texto;
           det = R.detectarFicha(t);
-          m.querySelector('#lf-det').innerHTML = `${R.ic('scan-text', 'p')} Reconhecido no aparelho: modelo <b>${R.esc((R.SAD[det.modelo] || {}).nome || 'não identificado')}</b>${det.periodo ? ' · ' + R.esc(det.periodo) : ''}${det.ano ? ' · ano <b>' + det.ano + '</b>' : ''}. Confirme tudo no passo seguinte.`;
-        } catch (e) { m.querySelector('#lf-det').textContent = 'O texto impresso não foi reconhecido (' + e.message + '). Pode continuar e indicar o modelo e o ano à mão.'; }
+          const dif = det.modelo && det.modelo !== esc.modelo ? ` · o texto impresso parece de outro modelo (<b>${R.esc((R.MODELOS_FICHA[det.modelo] || {}).nome || (R.SAD[det.modelo] || {}).nome || det.modelo)}</b>) – se for esse, cancele e escolha-o antes de ler` : '';
+          m.querySelector('#lf-det').innerHTML = `${R.ic('scan-text', 'p')} Modelo escolhido: <b>${R.esc((R.SAD[esc.cat] || {}).nome || esc.cat)}</b>${det.periodo ? ' · ' + R.esc(det.periodo) : ''}${det.ano ? ' · ano lido <b>' + det.ano + '</b>' : ''}${dif}. Marque a grelha e confirme no passo seguinte.`;
+        } catch (e) { m.querySelector('#lf-det').textContent = 'O texto impresso não foi reconhecido (' + e.message + '). Pode continuar – o modelo escolhido vale para a leitura.'; }
         m._limpar = () => h.limpar();
       },
       botoes: [{ l: 'Cancelar', v: null }, { l: 'Ler as Marcas', cls: 'prim', acc: m => { if (!zonas.some(z => z.tipo === 'grelha')) { R.aviso('Marque pelo menos a grelha das notas e carregue em «Guardar esta marca».', 'erro'); return false; } m._limpar && m._limpar(); return true; } }]
     });
     if (!passo1) return null;
-    let cat = det.modelo && (R.SAD[det.modelo]) ? det.modelo : ctx.categoria;
+    let cat = esc.cat; // 2.14.3 (102): o modelo é o ESCOLHIDO pelo utilizador; o OCR só avisa, não manda
     if (ctx.so200) cat = 'docente200'; else if (cat === 'docente200' && !ctx.aceita200) cat = ctx.categoria;
     const mod = R.modeloLeitura(cat); if (ctx.soAnual && mod.periodos.length === 2) { mod.periodos = ['s1']; mod.rotPer = ['Classificação anual']; }
     // leitura pelo assistente

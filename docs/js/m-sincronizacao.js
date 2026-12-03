@@ -85,13 +85,14 @@ R.rota('/sincronizacao', async function (el) {
         { k: 'sincronizar', l: 'Sincronizar automaticamente (15 em 15 minutos)', t: 'check', w: 3 },
         { k: 'copiaAutomatica', l: 'Enviar também a cópia de segurança diária cifrada', t: 'check', w: 3 }
       ], Object.assign({ implId: integ.implId || integ.url || '' }, integ, { token: '' }))}</div>
-      <div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" id="sy-grv">${R.ic('check', 'p')} Gravar e Testar</button><button class="btn" id="sy-env">Enviar Sugestões Pendentes</button><button class="btn" id="sy-copia">Cópia de Segurança Remota</button><button class="btn" id="sy-cod">Código do Script</button><a class="btn" id="sy-pacote" href="/api/pacote-instalacao">${R.ic('package', 'p')} Pacote de Instalação (.exe com a Ligação)</a>${R.pode('maximo') ? `<button class="btn" id="sy-emerg">${R.ic('key-square', 'p')} Chave de Emergência</button><button class="btn" id="sy-emerg-usar">Usar uma Chave de Emergência</button>` : ''}</div>
+      <div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" id="sy-grv">${R.ic('check', 'p')} Gravar e Testar</button><button class="btn" id="sy-env">Enviar Sugestões Pendentes</button><button class="btn" id="sy-copia">Cópia de Segurança Remota</button><button class="btn" id="sy-cod">Código do Script</button>${R.pode('maximo') ? `<button class="btn" id="sy-emerg">${R.ic('key-square', 'p')} Chave de Emergência</button><button class="btn" id="sy-emerg-usar">Usar uma Chave de Emergência</button>` : ''}</div>
       <div id="sy-res" style="margin-top:10px"></div></div>
       <div class="cartao"><h3>${R.ic('key-round', 'p')} Chave de Recuperação</h3><p class="mudo" style="margin-top:0">A chave cifra as cópias e a sincronização. Exporte-a deste computador e importe-a nos outros (ou use «Recuperar dados de outro computador» na primeira abertura de um computador novo). Guarde-a também numa pen, num local seguro.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" href="/api/chave-copias">${R.ic('download', 'p')} Exportar a Chave</a><button class="btn" id="sy-chave">${R.ic('upload', 'p')} Importar a Chave de Outro Computador</button></div></div>` : '<div class="caixa-info aviso">A ligação à nuvem configura-se no programa do Administrador máximo.</div>'}
      </div>
      <div id="sy-tab-actualizacoes" class="oculto">
-      <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><div id="sy-act"><div class="vazio">A ler…</div></div></div>
+      <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><p class="mudo" style="margin-top:0">2.14.3 (104): tudo sobre versões está aqui – procurar, instalar e o pacote para computadores novos. A troca do segredo continua em Ligação; o pacote de instalação sai da Ligação para não repetir opções.</p><div id="sy-act"><div class="vazio">A ler…</div></div></div>
+      ${max ? `<div class="cartao"><h3>${R.ic('package', 'p')} Pacote de Instalação</h3><p class="mudo" style="margin-top:0">Para que serve: instala o programa num computador novo já com a ligação da Repartição escondida lá dentro; quem instala só escreve o utilizador e a palavra-passe.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn prim" href="/api/pacote-instalacao">${R.ic('package', 'p')} Preparar o Pacote de Instalação (.exe)</a></div><p class="mudo">Só o Administrador máximo o prepara; use a versão nova depois de publicar uma actualização, para os computadores novos virem já actualizados.</p></div>` : ''}
      </div>
      <div id="sy-tab-ajuda" class="oculto">
       <div class="cartao"><h3>${R.ic('git-merge', 'p')} Como Funciona</h3><ul class="lista-simples">
@@ -99,8 +100,8 @@ R.rota('/sincronizacao', async function (el) {
         <li>No modo «Sempre ligado» (recomendado), cada gravação sobe em cerca de 1 segundo e, com a página aberta, os outros aparelhos recebem as novidades a cada 10 segundos; no modo «Só quando eu mandar», a sincronização corre uma vez por dia e quando pedir.</li>
         <li>As alterações são fundidas registo a registo: se duas pessoas alterarem fichas diferentes, ficam as duas alterações. Se alterarem a mesma ficha, fica a versão mais recente e a outra é guardada em «Conflitos» para revisão.</li>
         <li>Tudo é cifrado (AES-256) com a chave de recuperação antes de sair do computador; o serviço remoto só guarda ficheiros com nomes aleatórios.</li>
-        <li>Num computador novo, use o <b>pacote de instalação</b> (gerado pelo Administrador máximo, no separador Ligação) e entre com o seu utilizador e a sua palavra-passe: o programa recupera a chave e transfere tudo. Cada pessoa tem de ter entrado pelo menos uma vez num computador já ligado.</li></ul></div>
-      <div class="cartao"><h3>${R.ic('package', 'p')} Pacote de Instalação</h3><p class="mudo" style="margin-top:0">O <b>pacote de instalação</b> é uma cópia do programa com os três códigos escondidos dentro (discreto, só do Administrador máximo, no separador Ligação). Num computador novo, a pessoa só abre o programa e entra com o seu utilizador e a sua palavra-passe – não vê nem escreve os códigos.</p></div>
+        <li>Num computador novo, use o <b>pacote de instalação</b> (Administrador máximo, no separador Actualizações) e entre com o seu utilizador e a sua palavra-passe: o programa recupera a chave e transfere tudo. Cada pessoa tem de ter entrado pelo menos uma vez num computador já ligado.</li>
+        <li>A transição dos computadores antigos com a 2.10 (assinatura v1) segue o procedimento do LEIA-ME, ponto 99d: EXIGIR_V2 = false no script, esperar por todos, voltar a true, trocar o segredo e a chave.</li></ul></div>
      </div>`;
 
   const desenharEstado = async () => {
@@ -142,11 +143,24 @@ R.rota('/sincronizacao', async function (el) {
     // 2.14.1 (pedido 20): que aparelhos já usam o segredo novo
     const sv = d.segVerActual || '';
     const noSegredo = x => !sv ? '' : (x.segVer === sv ? ' <span class="etiqueta verde" title="Este aparelho já usa o segredo novo">✓ segredo novo</span>' : ' <span class="etiqueta cinza" title="Este aparelho ainda usa o segredo anterior">segredo anterior</span>');
+    // 2.14.3 (99b): o tipo de assinatura de cada aparelho (v1 = 2.10 ou anterior; v2 = 2.11 ou posterior)
+    const marcaAss = x => x.assinatura === 'v1' ? ' <span class="etiqueta verm" title="Este aparelho assina com a assinatura antiga (v1); só funciona com EXIGIR_V2 = false no script">assinatura v1</span>' : x.assinatura === 'v2' ? ' <span class="etiqueta verde" title="Este aparelho assina com a assinatura canónica v2">v2</span>' : '';
     const mud = d.segredoMudadoEm ? `<p class="mudo">O segredo foi mudado em <b>${R.fdh(d.segredoMudadoEm)}</b>. Depois de TODOS os aparelhos mostrarem «✓ segredo novo», retire o segredo antigo de «SEGREDOS_ANTERIORES» no código do script (Implementar › Nova versão) — só então fica revogado. Não retire antes: os aparelhos em falta deixariam de sincronizar.</p>` : '';
     const faltam = sv ? l.filter(x => x.segVer !== sv).length : 0;
+    // 2.14.3 (99b): aviso permanente da transição dos aparelhos antigos (Administrador máximo)
+    const antigos = (d.antigos != null ? d.antigos : l.filter(x => x.assinatura === 'v1').length);
+    const exigir = d.exigirV2;
+    let avisoTransicao = '';
+    if (antigos > 0) {
+      const quem = l.filter(x => x.assinatura === 'v1').map(x => R.esc(x.nome || x.id)).join(', ');
+      const estadoScript = exigir === false ? 'o script está com EXIGIR_V2 = false' : exigir === true ? 'ATENÇÃO: o script está com EXIGIR_V2 = true e este(s) aparelho(s) não consegue(m) sincronizar' : 'confirme que o script está com EXIGIR_V2 = false durante a transição';
+      avisoTransicao = `<div class="caixa-info aviso"><b>Há aparelhos antigos (${antigos})</b> com a versão 2.10: ${quem}. Depois de todos actualizarem, volte a exigir a assinatura v2. Estado: ${estadoScript}${exigir === false && d.pedidosLegados ? ' · pedidos v1 hoje: ' + d.pedidosLegados : ''}. ${exigir !== true ? `Quando esta lista já não mostrar ninguém com «assinatura v1», volte a pôr EXIGIR_V2 = true no script e depois troque o segredo (Sincronização › Ligação › Trocar o Segredo).` : ''}</div>`;
+    } else if (exigir === false) {
+      avisoTransicao = `<div class="caixa-info" style="border-left:4px solid var(--verde,#2e7d32)"><b>Todos os aparelhos já têm a 2.11 ou posterior</b> – já se pode mudar: volte a pôr <b>EXIGIR_V2 = true</b> no código do script e publique (Implementar › Gerir implementações › Editar › Nova versão). Depois troque o segredo e a chave dos dados (procedimento do LEIA-ME, ponto 99d).</div>`;
+    }
     c.innerHTML = `<p class="mudo" style="margin-top:0">${l.length} aparelho(s) sincronizam com a nuvem da Repartição. A lista actualiza-se a cada sincronização.</p>
-      ${mud}${sv && faltam ? `<div class="caixa-info aviso">${faltam} aparelho(s) ainda não passaram ao segredo novo; não revogue o antigo.</div>` : ''}
-      <div class="aparelhos">${l.map(x => `<div class="aparelho${x.este ? ' este' : ''}">${R.ic(ic(x.tipo || ''), 'g')}<div><b>${R.esc(x.nome || x.id)}</b>${x.este ? ' <span class="etiqueta verde">este aparelho</span>' : ''}${noSegredo(x)}<br><small class="mudo">${R.esc(x.tipo || '')} · versão ${R.esc(x.versao || '?')}</small><br><small>Última sincronização: ${R.fdh(x.ultimaSync)}${x.utilizador ? ' · ' + R.esc(x.utilizador) : ''}</small></div>${estado(x)}</div>`).join('')}</div>`;
+      ${avisoTransicao}${mud}${sv && faltam ? `<div class="caixa-info aviso">${faltam} aparelho(s) ainda não passaram ao segredo novo; não revogue o antigo.</div>` : ''}
+      <div class="aparelhos">${l.map(x => `<div class="aparelho${x.este ? ' este' : ''}">${R.ic(ic(x.tipo || ''), 'g')}<div><b>${R.esc(x.nome || x.id)}</b>${x.este ? ' <span class="etiqueta verde">este aparelho</span>' : ''}${marcaAss(x)}${noSegredo(x)}<br><small class="mudo">${R.esc(x.tipo || '')} · versão ${R.esc(x.versao || '?')}${x.assinatura ? ' · assinatura ' + R.esc(x.assinatura) : ''}</small><br><small>Última sincronização: ${R.fdh(x.ultimaSync)}${x.utilizador ? ' · ' + R.esc(x.utilizador) : ''}</small></div>${estado(x)}</div>`).join('')}</div>`;
   };
   desenharEstado(); desenharConflitos(); desenharAparelhos();
   // 2.14.1 (pedido 47): alternância dos separadores

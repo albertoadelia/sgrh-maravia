@@ -104,14 +104,91 @@ R.iniciarApp = async function () {
   if (R.eu && R.eu.tema) R.aplicarTema(R.eu.tema);
   R.desenharMenu();
   R.desenharUtilizador();
+  // 2.14.3 (103): no telemóvel, navegação rápida em baixo (Painel, Funcionários, Mensagens, Menu)
+  // e a marca «Instalar» visível na versão Web.
+  if (R.eTelemovel && R.eTelemovel()) {
+    document.body.classList.add('tem-nav-baixo');
+    if (!document.querySelector('.nav-baixo')) {
+      const nav = document.createElement('nav'); nav.className = 'nav-baixo';
+      nav.innerHTML = [
+        ['#/painel', 'layout-dashboard', 'Painel'],
+        ['#/funcionarios', 'users', 'Funcionários'],
+        ['#/mensagens', 'message-circle', 'Mensagens'],
+        ['MENU', 'menu', 'Menu'],
+      ].map(([h, ic, t]) => h === 'MENU' ? `<button type="button" data-menu>${R.ic(ic, 'p')}<span>${t}</span></button>` : `<a href="${h}" data-r="${h}">${R.ic(ic, 'p')}<span>${t}</span></a>`).join('');
+      document.body.appendChild(nav); R.iconizar(nav);
+      nav.querySelector('[data-menu]').onclick = () => { const b = document.querySelector('#btn-menu'); if (b) b.click(); else document.body.classList.toggle('menu-aberto'); };
+      const activar = () => nav.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('activo', location.hash.startsWith(a.dataset.r)));
+      window.addEventListener('hashchange', activar); activar();
+    }
+  }
+  if (window.SGRH_WEB && !((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone)) {
+    const acc = document.querySelector('.cab-app .accoes') || document.querySelector('#cabeca');
+    if (acc && !acc.querySelector('#btn-instalar')) {
+      const b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-instalar';
+      b.innerHTML = R.ic('smartphone', 'p') + '<span> Instalar</span>';
+      b.onclick = () => R.instalarAplicacao && R.instalarAplicacao();
+      acc.appendChild(b);
+    }
+  }
   R.$('#utilizador').onclick = async () => {
-    const r = await R.modal({ titulo: 'Sessão', largura: 'estreito', fecharFora: true, corpo: `<div style="display:flex;gap:14px;align-items:center">${R.fotoUtilizador(R.eu, 64)}<div><b>${R.esc(R.eu.nome || '')}</b><br><small>${R.esc(R.eu.utilizador)} · ${R.esc(R.eu.perfil)}</small></div></div>`, botoes: [{ l: '👤 o Meu Perfil', v: 'perfil' }, { l: '🔑 Alterar Palavra-passe', v: 'senha' }, { l: '🔒 Bloquear (Ctrl+L)', v: 'bloquear' }, { l: '✨ o que Há de Novo', v: 'novidades' }, { l: '🔠 Leitura e Acessibilidade', v: 'acess' }, { l: '✨ Visita Guiada', v: 'visita' }, { l: '↩ Trocar de Utilizador', v: 'sair' }, { l: '🔌 Desligar Este Computador', v: 'desligar' }, R.pode('admin') || !(R.estadoServidor || {}).modoRede ? { l: '⏻ Encerrar o Programa', cls: 'perigo', v: 'encerrar' } : null] });
+    /* 2.14.3 (101): o painel do utilizador fica arrumado – «Preferências» agrupa tudo o que é
+       configuração pessoal (perfil, palavra-passe, tema, sons, animações, letra, página inicial,
+       visita e novidades) e a SAÍDA adapta-se à plataforma: na Web e no telemóvel «Terminar
+       Sessão» (o texto explica o que acontece); no computador mantêm-se «Trocar de Utilizador»,
+       «Desligar Este Computador» e «Encerrar o Programa». */
+    const web = !!window.SGRH_WEB;
+    const tele = R.eTelemovel && R.eTelemovel();
+    const r = await R.modal({
+      titulo: 'Sessão', largura: 'estreito', fecharFora: true,
+      corpo: `<div style="display:flex;gap:14px;align-items:center">${R.fotoUtilizador(R.eu, 64)}<div><b>${R.esc(R.eu.nome || '')}</b><br><small>${R.esc(R.eu.utilizador)} · ${R.esc(R.eu.perfil)}</small></div></div>`,
+      botoes: [
+        { l: '⚙️ Preferências', cls: 'prim', v: 'prefs' },
+        { l: '🔒 Bloquear' + (tele ? '' : ' (Ctrl+L)'), v: 'bloquear' },
+        web || tele
+          ? { l: '🚪 Terminar Sessão', v: 'sair', nota: web || tele ? 'Na versão Web o perfil sai deste navegador; os dados ficam cifrados na nuvem da Repartição.' : '' }
+          : { l: '↩ Trocar de Utilizador', v: 'sair' },
+        !web && !tele ? { l: '🔌 Desligar Este Computador', v: 'desligar' } : null,
+        (!web && (R.pode('admin') || !(R.estadoServidor || {}).modoRede)) ? { l: '⏻ Encerrar o Programa', cls: 'perigo', v: 'encerrar' } : null
+      ].filter(Boolean)
+    });
+    if (r === 'prefs') {
+      const p2 = await R.modal({
+        titulo: 'Preferências', largura: 'estreito', fecharFora: true,
+        corpo: `<p class="mudo" style="margin-top:0">Tudo o que é configuração pessoal, guardado na sua conta (segue com você na Web e no telemóvel).</p>`,
+        botoes: [
+          { l: '👤 Meu Perfil', v: 'perfil' },
+          { l: '🔑 Alterar Palavra-passe', v: 'senha' },
+          { l: '🎨 Tema e Cores', v: 'tema' },
+          { l: '🔔 Sons dos Avisos', v: 'sons' },
+          { l: '🔠 Leitura e Acessibilidade (letra e animações)', v: 'acess' },
+          { l: '🏠 Página Inicial', v: 'inicio' },
+          { l: '✨ O Que Há de Novo', v: 'novidades' },
+          { l: '🧭 Visita Guiada', v: 'visita' },
+          { l: 'Fechar', v: null }
+        ]
+      });
+      if (p2 === 'perfil') R.meuPerfil();
+      if (p2 === 'senha') R.mudarSenha();
+      if (p2 === 'tema') R.escolherTema && R.escolherTema();
+      if (p2 === 'sons') R.escolherSom && R.escolherSom(); // 2.14.3 (101): sons com «Experimentar», volume e escolha por tipo
+      if (p2 === 'acess') R.opcoesAcessibilidade();
+      if (p2 === 'inicio') R.escolherPaginaInicial && R.escolherPaginaInicial();
+      if (p2 === 'novidades') R.mostrarNovidades();
+      if (p2 === 'visita') R.visitaGuiada();
+      return;
+    }
     if (r === 'perfil') R.meuPerfil();
     if (r === 'senha') R.mudarSenha();
     if (r === 'bloquear') R.bloquear('Bloqueada pelo utilizador');
     if (r === 'novidades') R.mostrarNovidades();
     if (r === 'acess') R.opcoesAcessibilidade();
-    if (r === 'sair') { let emp = false; try { emp = sessionStorage.getItem('sgrh-emprestado') === '1'; } catch (e) { } if (emp && await R.confirmar('Este computador não é seu. Quer enviar o que falta e apagar daqui os dados (acesso temporário)?', 'Computador emprestado', 'perigo', 'Sim, desligar')) return R.desligarComputador(); await R.api('/api/sair', { method: 'POST' }); R.eu = null; R.mostrarEntrada(); }
+    if (r === 'sair') {
+      let emp = false; try { emp = sessionStorage.getItem('sgrh-emprestado') === '1'; } catch (e) { }
+      if (emp && await R.confirmar('Este computador não é seu. Quer enviar o que falta e apagar daqui os dados (acesso temporário)?', 'Computador emprestado', 'perigo', 'Sim, desligar')) return R.desligarComputador();
+      if (web && !(await R.confirmar('Terminar a sessão neste navegador? Os seus dados ficam cifrados na nuvem da Repartição e continuam aqui quando voltar a entrar.', 'Terminar Sessão'))) return;
+      await R.api('/api/sair', { method: 'POST' }); R.eu = null; R.mostrarEntrada();
+    }
     if (r === 'desligar') R.desligarComputador && R.desligarComputador();
     if (r === 'visita') R.visitaGuiada();
     if (r === 'encerrar') { if (await R.confirmar('Encerrar o SGRH-Marávia? Os dados já estão gravados.')) { await R.api('/api/encerrar', { method: 'POST' }).catch(() => { }); document.body.innerHTML = '<div class="arranque"><h2>O SGRH-Marávia foi encerrado.</h2><p>Pode fechar esta janela.</p></div>'; setTimeout(() => window.close(), 800); } }

@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.14.2',
+  versao: '2.14.3',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -77,6 +77,32 @@ R.gravarConfig = async function (cfg) {
 };
 R.ehMaximo = () => !!R.eu && R.eu.perfil === 'Administrador' && R.eu.maximo === true;
 R.temAcesso = a => !!R.eu && (R.ehMaximo() || (R.eu.acessos || []).includes(a));
+/* 2.14.3 (103/101): detecção de plataforma para adaptar a interface (alvos de toque, navegação,
+   menus) e a opção «Página Inicial» nas Preferências. */
+R.eTelemovel = () => /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|Opera Mini/i.test(navigator.userAgent || '') || (window.matchMedia && matchMedia('(max-width:760px)').matches);
+R.eTablet = () => /iPad|Tablet|PlayBook|Silk/i.test(navigator.userAgent || '') || (/Android/i.test(navigator.userAgent || '') && !(window.matchMedia && matchMedia('(max-width:760px)').matches));
+R.escolherPaginaInicial = async function () {
+  const rotas = []; R.MENU.forEach(([g, l]) => l.forEach(([h, ic, t]) => rotas.push([h, t])));
+  const actual = (R.eu && R.eu.prefs && R.eu.prefs.inicio) || '#/painel';
+  const r = await R.modal({
+    titulo: 'Página Inicial', largura: 'estreito',
+    corpo: `<p class="mudo" style="margin-top:0">A página que abre quando você entra no programa (só para a sua conta).</p><div class="form"><div class="campo w6"><label>Página inicial</label><select id="pi-s">${rotas.map(([h, t]) => `<option value="${h}" ${h === actual ? 'selected' : ''}>${R.esc(t)}</option>`).join('')}</select></div></div>`,
+    botoes: [{ l: 'Cancelar', v: null }, { l: 'Guardar', cls: 'prim', acc: m => m.querySelector('#pi-s').value }]
+  });
+  if (!r) return;
+  R.eu.prefs = Object.assign({}, (R.eu && R.eu.prefs) || {}, { inicio: r });
+  try { await R.api('/api/eu/preferencias', { method: 'POST', corpo: { inicio: r } }); R.aviso('Página inicial guardada.', 'ok'); } catch (e) { R.aviso(e.message, 'erro'); }
+};
+/* 2.14.3 (69): pedir a palavra-passe de quem faz a acção (confirmação de acções sensíveis).
+   Devolve a palavra-passe escrita, ou null se cancelou. */
+R.pedirPalavraPasse = function (titulo, texto) {
+  return R.modal({
+    titulo, largura: 'estreito',
+    corpo: `<p style="margin-top:0;line-height:1.5">${texto || ''}</p><div class="form"><div class="campo w6"><label>Palavra-passe</label><input type="password" id="pp-s" autocomplete="current-password"></div></div>`,
+    aoAbrir: m => { const i = m.querySelector('#pp-s'); if (i) { i.focus(); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = m.querySelector('.btn.prim'); if (b) b.click(); } }; } },
+    botoes: [{ l: 'Cancelar', v: null }, { l: 'Confirmar', cls: 'prim', v: true, acc: m => m.querySelector('#pp-s').value }]
+  }).then(r => typeof r === 'string' ? r : (r === true ? '' : null));
+};
 R.pode = function (accao) {
   const p = R.eu && R.eu.perfil;
   if (accao === 'maximo') return R.ehMaximo();

@@ -192,7 +192,31 @@ R.SAD.docente = {
     { g: 'III', t: 'Desenvolvimento e formação profissional', peso: 0.10, c: ['Auto-formação profissional', 'Competências reveladas após a formação'] },
   ]
 };
-R.CURTOS = { 'Planificação do PEA': 'Planificação', 'Domínio dos conteúdos da sua área de actividade': 'Domínio dos conteúdos', 'Uso de métodos no PEA': 'Métodos', 'Avaliação no PEA': 'Avaliação no PEA', 'Produção, utilização, conservação e actualização de materiais didácticos': 'Materiais didácticos', 'Resultados de aprendizagem dos alunos': 'Resultados dos alunos', 'Organização e participação em actividades co-curriculares': 'Co-curriculares', 'Cumprimento de objectivos, políticas, estratégias e planos': 'Objectivos', 'Cumprimento dos objectivos da unidade orgânica': 'Objectivos', 'Aproveitamento em programas de formação': 'Aproveitamento na formação', 'Competências reveladas após a formação': 'Competências pós-formação', 'Capacidade de trabalho em equipa': 'Trabalho em equipa', 'Apresentação e postura': 'Apresentação', 'Apresentação e compostura': 'Apresentação', 'Uso e conservação dos meios': 'Conservação dos meios', 'Auto-formação profissional': 'Auto-formação', 'Competência de liderança': 'Liderança', 'Competência técnica': 'Competência técnica', 'Competência de gestão': 'Gestão' };
+/* 2.14.3 (102) – Ficha de Classificação Anual, modelo antigo usado no SDEJT-Marávia até cerca de
+   2018–2019 (anual, escala 0–20). Não há diploma na Biblioteca que a descreva: os critérios e os
+   pesos seguem a folha de classificação em papel em uso no SDEJT (Biblioteca › Modelos); as menções
+   são as da tabela R.CLASSIF. A classificação final é a média ponderada dos grupos. */
+R.SAD.antiga = {
+  nome: 'Ficha de Classificação Anual (modelo antigo, até cerca de 2018–2019)', anual: true,
+  grupos: [
+    { g: 'I', t: 'Rendimento e qualidade do trabalho', peso: 0.60, c: ['Conhecimento da matéria ou da função', 'Qualidade do trabalho', 'Cumprimento das tarefas e dos prazos', 'Espírito de iniciativa'] },
+    { g: 'II', t: 'Assiduidade e pontualidade', peso: 0.25, c: ['Assiduidade', 'Pontualidade'] },
+    { g: 'III', t: 'Comportamento e disciplina', peso: 0.15, c: ['Comportamento e disciplina', 'Relacionamento com colegas e com o público', 'Apresentação pessoal'] },
+  ]
+};
+/* 2.14.3 (102) – Ficha de Avaliação do SIGEDAP (Decreto n.º 55/2009, de 12 de Outubro), anual,
+   escala 0–20, para o pessoal técnico e administrativo e outro pessoal, de 2009 até ao SAD.
+   Os pesos seguem a Ficha de Avaliação do SIGEDAP em uso no SDEJT (Biblioteca › Avaliação do
+   desempenho); confira com a ficha de papel antes de lançar a classificação final. */
+R.SAD.sigedap = {
+  nome: 'Avaliação de Desempenho do SIGEDAP (Decreto n.º 55/2009)', anual: true,
+  grupos: [
+    { g: 'I', t: 'Actividades acordadas e resultados (Plano Individual de Actividades)', peso: 0.50, c: ['Cumprimento das actividades acordadas', 'Qualidade dos resultados', 'Cumprimento dos prazos do plano', 'Responsabilidade no uso dos meios'] },
+    { g: 'II', t: 'Competências e capacidades', peso: 0.30, c: ['Competência técnica', 'Capacidade de trabalho em equipa', 'Comunicação', 'Aproveitamento em programas de formação'] },
+    { g: 'III', t: 'Comportamentos e atitudes', peso: 0.20, c: ['Pontualidade', 'Assiduidade', 'Disciplina', 'Apresentação e postura'] },
+  ]
+};
+R.CURTOS = { 'Conhecimento da matéria ou da função': 'Conhecimento', 'Cumprimento das tarefas e dos prazos': 'Tarefas e prazos', 'Comportamento e disciplina': 'Comportamento', 'Relacionamento com colegas e com o público': 'Relacionamento', 'Cumprimento das actividades acordadas': 'Actividades acordadas', 'Cumprimento dos prazos do plano': 'Prazos do plano', 'Responsabilidade no uso dos meios': 'Uso dos meios', 'Planificação do PEA': 'Planificação', 'Domínio dos conteúdos da sua área de actividade': 'Domínio dos conteúdos', 'Uso de métodos no PEA': 'Métodos', 'Avaliação no PEA': 'Avaliação no PEA', 'Produção, utilização, conservação e actualização de materiais didácticos': 'Materiais didácticos', 'Resultados de aprendizagem dos alunos': 'Resultados dos alunos', 'Organização e participação em actividades co-curriculares': 'Co-curriculares', 'Cumprimento de objectivos, políticas, estratégias e planos': 'Objectivos', 'Cumprimento dos objectivos da unidade orgânica': 'Objectivos', 'Aproveitamento em programas de formação': 'Aproveitamento na formação', 'Competências reveladas após a formação': 'Competências pós-formação', 'Capacidade de trabalho em equipa': 'Trabalho em equipa', 'Apresentação e postura': 'Apresentação', 'Apresentação e compostura': 'Apresentação', 'Uso e conservação dos meios': 'Conservação dos meios', 'Auto-formação profissional': 'Auto-formação', 'Competência de liderança': 'Liderança', 'Competência técnica': 'Competência técnica', 'Competência de gestão': 'Gestão' };
 R.emSala = f => R.eDocente(f) && (!f.funcao || /^(professor|docente|tutor|educador)/i.test(f.funcao));
 R.CLASSIF = [
   { min: 19, n: 'Excelente', cls: 'verde' }, { min: 17, n: 'Muito Bom', cls: 'verde' }, { min: 14, n: 'Bom', cls: 'azul' },
@@ -275,7 +299,41 @@ R.elegibilidade = function (f) {
   }
   return out;
 };
-R.activo = f => R.SITUACOES_ACTIVAS.includes(f.situacao || 'Activo');
+/* 2.14.3 (111) – Situação EFECTIVA: a ficha pode ficar desactualizada (o movimento de cessação foi
+   registado mas a ficha não mudou). Para as listas de progressão, promoção, mudança de carreira e
+   aposentação conta o ÚLTIMO movimento de cessação/mudança de situação que esteja em condições de
+   produzir efeitos (Visado ou Concluído; os propostos, em tramitação, submetidos, indeferidos ou
+   anulados não contam). A ficha nunca conta mais do que o último acto registado. */
+R.ESTADOS_MOV_COM_EFEITO = ['Visado', 'Concluído'];
+R.estadoEfectivo = function (f) {
+  const mv = (R.dados.movimentos || []).filter(m => m.funcionarioId === f.id && (R.TIPOS_MOV.find(t => t.t === m.tipo) || {}).efeito && (R.TIPOS_MOV.find(t => t.t === m.tipo) || {}).efeito.situacao)
+    .filter(m => !m.estado || R.ESTADOS_MOV_COM_EFEITO.includes(m.estado))
+    .sort((a, b) => String(b.dataEfeito || b.data || b.aplicado || '').localeCompare(String(a.dataEfeito || a.data || a.aplicado || '')));
+  const ult = mv[0] || null;
+  const sitMov = ult ? (R.TIPOS_MOV.find(t => t.t === ult.tipo) || {}).efeito.situacao : null;
+  const sitFicha = f.situacao || 'Activo';
+  const sit = sitMov || sitFicha;
+  // contradiz: a ficha e o último acto com efeitos dizem coisas diferentes (caso para revisão)
+  const contradiz = !!sitMov && sitMov !== sitFicha;
+  return { sit, sitFicha, sitMov, mov: ult, contradiz };
+};
+/* 2.14.3 (111) – em actividade de verdade: situação efectiva nas situações activas E nenhum acto de
+   cessação (falecido, aposentado, exonerado, demitido, desligado, expulso, abandonou, rescindido)
+   em vigor. Falha grave corrigida: um falecido já não aparece como elegível para progressão. */
+R.emActivo = function (f) {
+  const e = R.estadoEfectivo(f);
+  return R.SITUACOES_ACTIVAS.includes(e.sit) && !R.SITUACOES_CESSACAO.includes(e.sit);
+};
+R.SITUACOES_CESSACAO = ['Falecido', 'Aposentado', 'Exonerado', 'Demitido', 'Desligado', 'Expulso', 'Abandono', 'Contrato rescindido'];
+/* 2.14.3 (111) – casos com dados contraditórios para revisão: a ficha diz uma situação e o último
+   movimento com efeitos diz outra. Mostram-se à parte, sem serem excluídos sem revisão. */
+R.casosContraditorios = function (fs) {
+  return (fs || R.dados.funcionarios).map(f => ({ f, e: R.estadoEfectivo(f) })).filter(x => x.e.contradiz)
+    .sort((a, b) => String(a.e.mov.dataEfeito || a.e.mov.data || '').localeCompare(String(b.e.mov.dataEfeito || b.e.mov.data || '')));
+};
+/* activo mantém-se para todo o resto do programa, mas passa a considerar os movimentos de cessação
+   (2.14.3, 111): a mesma regra do emActivo, para nenhuma lista usar uma ficha desactualizada. */
+R.activo = function (f) { return R.emActivo(f); };
 R.idade = f => R.anosEntre(f.dataNasc);
 R.dataAposentacao = f => f.dataNasc ? R.somarAnos(f.dataNasc, +R.cfg.idadeAposentacao || 65) : '';
 R.tempoServico = f => R.anosDec(R.inicioServico(f));

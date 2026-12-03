@@ -260,10 +260,39 @@
   if (g && !g[1].some(i => i[0] === '#/reciclagem')) { const k = g[1].findIndex(i => i[0] === '#/auditoria'); g[1].splice(k + 1, 0, ['#/reciclagem', 'trash-2', 'Reciclagem']); }
   const NOMES = { relatorios: 'Relatório periódico', documentos: 'Documento emitido', funcionarios: 'Ficha de funcionário', unidades: 'Escola ou sector', movimentos: 'Movimento', avaliacoes: 'Avaliação', ausencias: 'Ausência', formacoes: 'Formação', processos: 'Expediente', anexos: 'Anexo' };
   R.rota('/reciclagem', async function (el) {
-    el.innerHTML = R.cabPagina('Reciclagem', 'Registos eliminados nos últimos 30 dias. Quem eliminou (e o Administrador ou o Técnico Sénior) pode repô-los; depois de 30 dias saem da reciclagem. Tudo fica na auditoria.') + '<div class="cartao"><div id="t-rec"><div class="vazio">A ler…</div></div></div>';
+    // 2.14.3 (107): ver o documento antes de o repor, editar campos antes de o repor e eliminação
+    // definitiva só do Administrador máximo, com confirmação e Auditoria.
+    const max = R.ehMaximo();
+    el.innerHTML = R.cabPagina('Reciclagem', 'Registos eliminados nos últimos 30 dias. Quem eliminou (e o Administrador ou o Técnico Sénior) pode vê-los, corrigi-los e repô-los; depois de 30 dias saem da reciclagem. A eliminação definitiva (só Administrador máximo) não pode ser desfeita. Tudo fica na Auditoria.') + '<div class="cartao"><div id="t-rec"><div class="vazio">A ler…</div></div></div>';
     let l = []; try { l = await R.api('/api/reciclagem') || []; } catch (e) { }
-    const t = R.tabela(R.$('#t-rec'), { linhas: l.map((x, i) => Object.assign({ id: 'r' + i }, x)), exportar: false, cols: [{ l: 'Eliminado em', v: x => x.data, f: x => R.fdh(x.data) }, { l: 'Por', k: 'utilizador' }, { l: 'Tipo', v: x => NOMES[x.colecao] || x.colecao }, { l: 'Registo', k: 'resumo' }, { l: '', f: x => R.pode('editar') ? `<button class="btn peq" data-rep="${R.esc(x.colecao)}|${R.esc(x.id)}|${R.esc(x.data)}">${R.ic('rotate-ccw', 'p')} Repor</button>` : '' }] });
-    R.$('#t-rec').addEventListener('click', async e => { const b = e.target.closest('[data-rep]'); if (!b) return; const [colecao, id, data] = b.dataset.rep.split('|'); try { await R.api('/api/reciclagem/repor', { method: 'POST', corpo: { colecao, id, data } }); await R.carregarTudo(); R.aviso('Registo reposto.', 'ok'); R.encaminhar(); } catch (er) { R.aviso(er.message, 'erro'); } });
+    const t = R.tabela(R.$('#t-rec'), { linhas: l.map((x, i) => Object.assign({ id: 'r' + i }, x)), exportar: false, cols: [{ l: 'Eliminado em', v: x => x.data, f: x => R.fdh(x.data) }, { l: 'Por', k: 'utilizador' }, { l: 'Tipo', v: x => NOMES[x.colecao] || x.colecao }, { l: 'Registo', k: 'resumo' }, { l: '', exportar: false, f: x => `<span style="white-space:nowrap">${R.pode('editar') ? `<button class="btn peq" data-ver="${x.colecao}|${R.esc(x.id)}|${R.esc(x.data)}" title="Ver antes de repor">${R.ic('eye', 'p')} Ver</button>` : ''}${R.pode('editar') ? `<button class="btn peq prim" data-rep="${R.esc(x.colecao)}|${R.esc(x.id)}|${R.esc(x.data)}">${R.ic('rotate-ccw', 'p')} Repor</button>` : ''}${max ? `<button class="btn peq perigo" data-elim="${R.esc(x.colecao)}|${R.esc(x.id)}|${R.esc(x.data)}" title="Eliminar definitivamente (não pode ser reposto)">${R.ic('trash-2', 'p')} Eliminar</button>` : ''}</span>` }] });
+    const buscar = async (colecao, id, data) => { try { const det = await R.api('/api/reciclagem/detalhe', { corpo: { colecao, id, data }, metodo: 'POST' }); return det && det.registo ? det.registo : null; } catch (e) { return null; } };
+    R.$('#t-rec').addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const [colecao, id, data] = (b.dataset.ver || b.dataset.rep || b.dataset.elim || '').split('|');
+      if (b.dataset.ver) {
+        const reg = await buscar(colecao, id, data);
+        if (!reg) return R.aviso('Não foi possível obter o conteúdo deste registo.', 'erro');
+        const campos = Object.entries(reg || {}).filter(([k, v]) => v != null && typeof v !== 'object' && !/senha|hash|token/.test(k)).slice(0, 30);
+        R.modal({ titulo: 'Ver antes de repor – ' + (NOMES[colecao] || colecao), largura: 'largo', corpo: `<table class="tab"><thead><tr><th>Campo</th><th>Conteúdo</th></tr></thead><tbody>${campos.map(([k, v]) => `<tr><td><b>${R.esc(k)}</b></td><td>${R.esc(String(v).slice(0, 400))}</td></tr>`).join('')}</tbody></table>`, botoes: [{ l: 'Fechar', v: null }] });
+      }
+      if (b.dataset.rep) {
+        const reg = await buscar(colecao, id, data);
+        if (!reg) return R.aviso('Não foi possível obter o conteúdo deste registo.', 'erro');
+        const campos = Object.entries(reg || {}).filter(([k, v]) => v != null && typeof v !== 'object' && !/^(id|criadoEm|criadoPor)$/.test(k) && !/senha|hash|token/.test(k)).slice(0, 24);
+        const r = await R.modal({
+          titulo: 'Repor (e corrigir antes, se quiser)', largura: 'largo',
+          corpo: `<p class="mudo" style="margin-top:0">Os campos abaixo podem ser corrigidos antes de o registo voltar. Deixe como está para repor tudo igual.</p><div class="form">${campos.map(([k, v]) => `<div class="campo w3"><label>${R.esc(k)}</label><input data-k="${R.esc(k)}" value="${R.esc(String(v))}"></div>`).join('')}</div>`,
+          botoes: [{ l: 'Cancelar', v: null }, { l: 'Repor como está', v: {} }, { l: 'Corrigir e Repor', cls: 'prim', acc: m => { const vals = {}; m.querySelectorAll('[data-k]').forEach(i => { if (i.value !== String(reg[i.dataset.k] == null ? '' : reg[i.dataset.k])) vals[i.dataset.k] = i.value; }); return vals; } }]
+        });
+        if (r === null) return;
+        try { await R.api('/api/reciclagem/repor', { method: 'POST', corpo: { colecao, id, data, valores: r || {} } }); await R.carregarTudo(); R.aviso('Registo reposto.' + (r && Object.keys(r).length ? ' (com as correcções)' : ''), 'ok'); R.encaminhar(); } catch (er) { R.aviso(er.message, 'erro'); }
+      }
+      if (b.dataset.elim) {
+        if (!await R.confirmar('<b>Eliminar definitivamente</b> da reciclagem? O registo já NÃO pode ser reposto depois disto. Tudo fica na Auditoria.', 'Eliminar definitivamente', 'perigo', 'Eliminar para sempre')) return;
+        try { await R.api('/api/reciclagem/eliminar-definitivo', { method: 'POST', corpo: { colecao, id, data } }); R.aviso('Registo eliminado definitivamente da reciclagem.', 'ok'); R.encaminhar(); } catch (er) { R.aviso(er.message, 'erro'); }
+      }
+    });
   });
 })();
 
