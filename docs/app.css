@@ -925,3 +925,46 @@ html.menos-animacoes::view-transition-old(root),html.menos-animacoes::view-trans
 @media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),::view-transition-image-pair(root)::after{animation:none!important}}
 html.tema-transicao{transition:opacity .2s ease}
 html.tema-esvai{opacity:0}
+
+/* =============================================================
+   2.14.3 (103) – Telemóvel e tablet: navegação em baixo, alvos de
+   toque maiores, tabelas em cartões e janelas em ecrã inteiro.
+   Aplica-se só em ecrãs estreitos; no computador nada muda.
+   ============================================================= */
+@media (max-width: 760px) {
+  /* alvos de toque maiores (≥44px) */
+  .btn { min-height: 44px; padding: 10px 14px; }
+  .btn.peq { min-height: 38px; }
+  .separadores a, .pill-sel button, .m-rodape button { min-height: 44px; }
+  input[type=text], input[type=search], input[type=password], input[type=number], input[type=date], input[type=email], select, textarea { min-height: 44px; font-size: 16px; }
+  label, .barra-filtros label { font-size: 13px; }
+
+  /* navegação rápida em baixo (Painel, Funcionários, Mensagens, Menu) */
+  .nav-baixo { position: fixed; inset: auto 0 0 0; z-index: 950; display: flex; background: var(--cartao, #fff); border-top: 1px solid var(--borda, #dde3ea); box-shadow: 0 -4px 14px rgba(10, 25, 45, .12); padding-bottom: env(safe-area-inset-bottom, 0); }
+  .nav-baixo a, .nav-baixo button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; min-height: 56px; font-size: 11px; color: var(--tinta-2, #556); background: none; border: 0; text-decoration: none; }
+  .nav-baixo a.activo, .nav-baixo button.activo { color: var(--destaque, #0f6cbd); font-weight: 600; }
+  .nav-baixo svg { width: 22px; height: 22px; }
+  body.tem-nav-baixo #menu { display: none; }
+  body.tem-nav-baixo .conteudo { padding-bottom: 76px; }
+
+  /* janelas em ecrã inteiro */
+  .fundo-modal { padding: 0; }
+  .modal { max-width: 100vw !important; width: 100vw !important; max-height: 100vh; height: 100vh; border-radius: 0; margin: 0; }
+  .modal.enorme, .modal.mlargo, .modal.largo { width: 100vw !important; }
+  .m-corpo { flex: 1; overflow: auto; }
+
+  /* tabelas em cartões: cada linha vira um cartão legível */
+  .tabela-env { overflow: visible; }
+  .tab thead { display: none; }
+  .tab tr { display: block; background: var(--cartao, #fff); border: 1px solid var(--borda, #dde3ea); border-radius: 12px; margin: 8px 4px; padding: 6px 8px; }
+  .tab td, .tab th { display: flex; justify-content: space-between; gap: 12px; text-align: left !important; border: 0; padding: 6px 4px; word-break: break-word; }
+  .tab td::before { content: attr(data-rotulo); color: var(--tinta-2, #667); font-size: 12px; flex: 0 0 40%; }
+  .tab td.num { text-align: left !important; }
+
+  /* grelhas passam a coluna única */
+  .grelha.g2, .grelha.g3, .grelha.g4 { grid-template-columns: 1fr !important; }
+  .ficha-hero .corpo { padding: 12px; }
+  .cab-pagina .accoes { flex-wrap: wrap; }
+  .aparelhos { grid-template-columns: 1fr !important; }
+}
+body.tamanho-letra-110 .btn { min-height: 46px; }
