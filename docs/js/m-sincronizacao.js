@@ -111,7 +111,9 @@ R.rota('/sincronizacao', async function (el) {
       <div class="estado-sync"><div><small>Última sincronização</small><b>${e.ultimaSync ? R.fdh(e.ultimaSync) : '–'}</b></div><div><small>Por enviar</small><b>${e.pendentes || 0}</b></div><div><small>Conflitos</small><b>${e.conflitos || 0}</b></div><div><small>Automática</small><b>${e.automatica ? 'Sim' : 'Não'}</b></div><div><small>Revisão remota</small><b>${e.revisao || 0}</b></div><div><small>Este computador</small><b style="font-size:12px">${R.esc(e.dispositivo || '–')}</b></div></div>
       ${and.activa ? `<div class="caixa-info">${R.ic('refresh-ccw-dot', 'p')} A sincronizar: ${R.esc(and.fase || '')}…</div>` : ''}
       ${e.ultimoErro && (!e.ultimaSync || e.ultimaTentativa > e.ultimaSync) ? `<div class="caixa-info perigo">Última tentativa (${R.fdh(e.ultimaTentativa)}): ${R.esc(e.ultimoErro)}</div>` : ''}
-      ${and.ultimo && !and.activa ? `<p class="mudo">Última execução: ${and.ultimo.enviados} enviado(s), ${and.ultimo.recebidos} recebido(s), ${and.ultimo.conflitos} conflito(s).</p>` : ''}`;
+      ${and.ultimo && !and.activa ? `<p class="mudo">Última execução: ${and.ultimo.enviados} enviado(s), ${and.ultimo.recebidos} recebido(s), ${and.ultimo.conflitos} conflito(s).</p>` : ''}
+      ${adm ? `<div class="accoes" style="justify-content:flex-start;margin-top:10px"><button class="btn" id="sy-diag">${R.ic('activity', 'p')} Diagnóstico da Nuvem</button></div><p class="mudo">O «Diagnóstico da Nuvem» ensaia o script numa pasta de Drive de ensaio (não a de produção): ping, revisão, escrita de um objecto, leitura com conferência do SHA-256 e controlo de versão. A evidência fica guardada em «dados» e na Auditoria.</p>` : ''}`;
+    if (adm) { const dg = R.$('#sy-diag'); if (dg) dg.onclick = () => R.diagnosticoNuvem(); }
     if (and.activa) setTimeout(() => { if (R.$('#sy-est')) desenharEstado(); }, 2000);
     else if (R._syncEsperar) { R._syncEsperar = false; desenharConflitos(); if (and.ultimo && and.ultimo.recebidos) { await R.carregarTudo(); R.aviso('Dados actualizados com as alterações recebidas.', 'ok'); } }
   };
@@ -229,4 +231,16 @@ R.recuperarDeOutroComputador = async function () {
     }]
   });
   if (r && r.ok) { R.aviso(`Recuperados ${r.funcionarios} funcionários e ${r.utilizadores} conta(s). Entre com a sua conta habitual.`, 'ok'); R.estadoServidor = await R.api('/api/estado'); R.mostrarEntrada(); }
+};
+
+/* 2.14.2 (21): Diagnóstico da Nuvem – ensaio real do script numa pasta de Drive de ensaio,
+   passo a passo, com evidência guardada em «dados» e na Auditoria. */
+R.diagnosticoNuvem = async function () {
+  const r = await R.modal({ titulo: 'Diagnóstico da Nuvem', largura: 'estreito', corpo: `<p class="mudo" style="margin-top:0">Crie (ou use) uma <b>pasta de ensaio</b> no Drive, diferente da pasta de produção, e indique aqui o ID dela (o código longo no fim do endereço da pasta). O ensaio escreve um objecto pequeno chamado «diagnostico-v1» e lê-o de volta; nada toca nos dados.</p>` + R.form([{ k: 'pasta', l: 'ID da pasta de Drive de ensaio', req: true, w: 6 }], {}), botoes: [{ l: 'Cancelar', v: null }, { l: 'Ensaiar', cls: 'prim', acc: m => R.lerForm(m) }] });
+  if (!r || r === true) return;
+  const res = await R.api('/api/sync/diagnostico', { method: 'POST', corpo: r }).catch(e => { R.erro(e); return null; });
+  if (!res) return;
+  R.modal({ titulo: 'Diagnóstico da Nuvem – Resultado', largura: 'mlargo', corpo: `<div class="caixa-info ${res.ok ? 'ok' : 'perigo'}">${res.ok ? R.ic('badge-check', 'p') + ' Todos os passos bem.' : R.ic('triangle-alert', 'p') + ' Há passos com falha.'} ${R.esc(res.resumo || '')}</div>
+    <table class="tab"><thead><tr><th>Passo</th><th>Resultado</th></tr></thead><tbody>${(res.passos || []).map(p => `<tr><td>${R.esc(p.passo)}</td><td>${p.ok ? '<span class="etiqueta verde">bem</span> ' : '<span class="etiqueta verm">falhou</span> '}${R.esc(p.detalhe || '')}</td></tr>`).join('')}</tbody></table>
+    <p class="mudo">Evidência guardada em dados\\${R.esc(res.evidencia || '')} (ficheiro local, nunca publicado) e na Auditoria.</p>`, botoes: [{ l: 'Fechar', v: null }] });
 };

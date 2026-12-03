@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.14.1',
+  versao: '2.14.2',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -187,13 +187,44 @@ R.aplicarTema = function (t) {
   R.temaActual = t;
   if (window.Chart) R.configurarGraficos();
 };
+/* 2.14.2 (98): troca de tema ANIMADA – o tema novo entra numa varredura diagonal (135°) com uma
+   faixa de luz suave na fronteira, cobrindo o ecrã em cerca de meio segundo (View Transitions,
+   document.startViewTransition, sem bibliotecas novas). A varredura parte do botão clicado
+   (projectado no eixo da diagonal) ou, por omissão, de um canto. Com «Reduzir animações»
+   (Acessibilidade) ou prefers-reduced-motion a troca é INSTANTÂNEA; onde a API não existe há um
+   esvaimento de 200 ms. No arranque NÃO há animação: quem arranca usa R.aplicarTema directamente. */
+R.trocarTema = function (t, origem) {
+  const h = document.documentElement;
+  const movimentoOk = !h.classList.contains('menos-animacoes') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const aplicar = () => R.aplicarTema(t);
+  if (!movimentoOk) return aplicar();
+  const esvair = () => { // document.startViewTransition indisponível: esvaimento de 200 ms
+    h.classList.add('tema-transicao', 'tema-esvai');
+    setTimeout(aplicar, 100);
+    setTimeout(() => h.classList.remove('tema-esvai'), 210);
+    setTimeout(() => h.classList.remove('tema-transicao'), 340);
+  };
+  if (typeof document.startViewTransition !== 'function') return esvair();
+  try {
+    // início da varredura: centro do botão projectado no eixo da diagonal de 135° (0 = canto
+    // superior esquerdo, 1 = canto inferior direito); sem botão, começa num canto
+    let d = 0;
+    const r = origem && origem.getBoundingClientRect ? origem.getBoundingClientRect() : null;
+    if (r && (r.width || r.height)) {
+      const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+      d = ((x0 / Math.max(1, innerWidth)) + (y0 / Math.max(1, innerHeight))) / 2;
+    }
+    h.style.setProperty('--vt-origem', Math.round(Math.max(0, Math.min(1, d)) * 130 - 15) + '%');
+    document.startViewTransition(aplicar);
+  } catch (e) { esvair(); }
+};
 R.cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 R.coresTema = () => ['--g1', '--g2', '--g3', '--g4', '--g5', '--g6', '--g7', '--g8'].map(R.cssVar);
 R.escolherTema = async function () {
   const r = await R.modal({
     titulo: 'Tema de cores', largura: 'largo', fecharFora: true,
     corpo: `<p class="mudo" style="margin-top:0">O tema fica guardado no seu perfil e aplica-se em qualquer computador onde entrar.</p><div class="temas">${R.TEMAS.map(([k, l, c]) => `<button class="tema-op ${k === R.temaActual ? 'activo' : ''}" data-t="${k}"><div class="amostra">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div><b>${l}</b></button>`).join('')}</div>`,
-    aoAbrir: (m, fechar) => m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { R.aplicarTema(b.dataset.t); fechar(b.dataset.t); }),
+    aoAbrir: (m, fechar) => m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { R.trocarTema(b.dataset.t, b); fechar(b.dataset.t); }),
     botoes: [{ l: 'Leitura e Acessibilidade…', acc: () => { setTimeout(() => R.opcoesAcessibilidade(), 50); } }, { l: 'Fechar', v: null }]
   });
   if (r && R.eu) { R.eu.tema = r; R.api('/api/eu', { method: 'POST', corpo: { tema: r } }).catch(() => { }); R.encaminhar(); }

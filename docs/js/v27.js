@@ -19,7 +19,7 @@ R.prefs = function () { let l = {}; try { l = JSON.parse(localStorage.getItem('s
     else orig(t);
     R.aplicarDestaque && R.aplicarDestaque();
   };
-  if (mm && mm.addEventListener) mm.addEventListener('change', () => { if (R.temaActual === 'auto') R.aplicarTema('auto'); });
+  if (mm && mm.addEventListener) mm.addEventListener('change', () => { if (R.temaActual === 'auto') R.trocarTema ? R.trocarTema('auto') : R.aplicarTema('auto'); }); // 2.14.2 (98): a troca automática do modo Sistema também é animada
   let t0 = null; try { t0 = localStorage.getItem('sgrh-tema'); } catch (e) { }
   R.aplicarTema(t0 || 'auto');
 })();
@@ -54,7 +54,7 @@ R.preferencias = async function () {
       <div class="prefs-temas">${[['fluent-claro', 'Claro', 'sun'], ['fluent-escuro', 'Escuro', 'moon'], ['auto', 'Automático', 'monitor']].map(([k, l, ic]) => `<button type="button" class="prefs-tema ${temaAct === k ? 'activo' : ''}" data-tema="${k}"><span class="pt-am pt-${k}"></span>${R.ic(ic, 'p')} ${l}</button>`).join('')}<button type="button" class="prefs-tema ${/^(auto|fluent)/.test(temaAct) ? '' : 'activo'}" data-tema="outros"><span class="pt-am pt-outros"></span>${R.ic('palette', 'p')} Outros temas…</button></div>
       <label class="prefs-l">Cor de destaque</label><div class="prefs-cores">${R.DESTAQUES.map(([c, n]) => `<button type="button" class="prefs-cor ${(p.destaque || '#0f6cbd') === c ? 'activo' : ''}" data-cor="${c}" title="${n}" style="background:${c}"></button>`).join('')}</div>
       <p class="mudo" style="margin:4px 0 0">A cor de destaque aplica-se aos temas Claro, Escuro e Automático.</p></div>
-      <div class="prefs-sec"><h4>${R.ic('type', 'p')} Leitura</h4>${R.form([{ k: 'letra', l: 'Tamanho da letra', t: 'select', op: [['', 'Normal (100%)'], ['90', 'Pequena (90%)'], ['110', 'Grande (110%)'], ['125', 'Muito grande (125%)']], w: 2 }, { k: 'densidade', l: 'Densidade das listas', t: 'select', op: [['', 'Normal'], ['compacta', 'Compacta (mais linhas no ecrã)']], w: 2 }, { k: 'animacoes', l: 'Menos animações', t: 'check', w: 2 }], p)}</div>
+      <div class="prefs-sec"><h4>${R.ic('type', 'p')} Leitura</h4>${R.form([{ k: 'letra', l: 'Tamanho da letra', t: 'select', op: [['', 'Normal (100%)'], ['90', 'Pequena (90%)'], ['110', 'Grande (110%)'], ['125', 'Muito grande (125%)']], w: 2 }, { k: 'densidade', l: 'Densidade das listas', t: 'select', op: [['', 'Normal'], ['compacta', 'Compacta (mais linhas no ecrã)']], w: 2 }, { k: 'animacoes', l: 'Reduzir animações', t: 'check', w: 2 }], p)}</div>
       <div class="prefs-sec"><h4>${R.ic('settings', 'p')} Funcionamento</h4>${R.form([{ k: 'inicio', l: 'Página ao entrar', t: 'select', op: pags, w: 3 }, { k: 'som', l: 'Som quando chega uma mensagem', t: 'check', w: 3 }], Object.assign({ inicio: '#/painel', som: p.som !== false }, p))}
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-a="visita">${R.ic('sparkles', 'p')} Rever a Visita Guiada</button><button type="button" class="btn" data-a="guia">${R.ic('book-open', 'p')} Guião do Utilizador</button><button type="button" class="btn" data-a="senha">${R.ic('key-round', 'p')} Alterar a Palavra-passe</button></div></div>
       <p class="mudo">As preferências ficam guardadas na sua conta e seguem-no para qualquer computador.</p>`,

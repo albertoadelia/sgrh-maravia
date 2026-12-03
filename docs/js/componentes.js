@@ -299,7 +299,12 @@ R.encaminhar = async function () {
   for (const r of R.rotas) {
     const m = r.re.exec(caminho);
     if (m) {
-      try { el.scrollTop = 0; R.registarNavegacao(h); await r.fn(el, ...m.slice(1).map(decodeURIComponent)); if (nav !== R._nav) return; R.navegacaoPagina(el, base); R.iconizar(el); el.classList.remove('pagina-entra'); void el.offsetWidth; el.classList.add('pagina-entra'); }
+      // 2.14.2 (83): a posição de deslocamento guarda-se e repõe-se quando a MESMA página se
+      // redesenha (gravar, filtrar, fechar janelas); só volta ao topo quando se muda de página
+      const mesmaPagina = R._ultimaRota === caminho;
+      R._ultimaRota = caminho;
+      const posAnterior = el.scrollTop;
+      try { R.registarNavegacao(h); await r.fn(el, ...m.slice(1).map(decodeURIComponent)); if (nav !== R._nav) return; el.scrollTop = mesmaPagina ? Math.min(posAnterior, Math.max(0, el.scrollHeight - el.clientHeight)) : 0; R.navegacaoPagina(el, base); R.iconizar(el); R.contarNumeros(el); el.classList.remove('pagina-entra'); void el.offsetWidth; el.classList.add('pagina-entra'); }
       catch (e) { if (nav !== R._nav || e.name === 'AbortError' || e.cancelado) return; R.erro(e); el.innerHTML = `<div class="caixa-info perigo">Ocorreu um erro ao abrir esta página: ${R.esc(e.message)}</div>`; }
       return;
     }
@@ -351,6 +356,20 @@ R.navegacaoPagina = function (el, base) {
     if (!cont._voltarFixo) { cont._voltarFixo = true; cont.addEventListener('scroll', ver, { passive: true }); window.addEventListener('scroll', ver, { passive: true }); }
     ver();
   } else { const fx = document.querySelector('.voltar-fixo'); if (fx) fx.classList.remove('visivel'); }
+};
+/* 2.14.2 (50): números a contar nos indicadores – desligado com «Reduzir animações» */
+R.contarNumeros = function (raiz) {
+  if (!raiz || !raiz.querySelectorAll || document.documentElement.classList.contains('menos-animacoes')) return;
+  raiz.querySelectorAll('.kpi .val').forEach(el => {
+    const t = el.textContent || '';
+    const n = parseFloat(t.replace(/\s/g, '').replace(/\./g, '').replace(',', '.'));
+    if (!isFinite(n) || !/^[\d\s.,%]+$/.test(t)) return;
+    const dec = t.includes(',') ? (t.split(',')[1] || '').replace(/\D/g, '').length : 0;
+    const t0 = performance.now(), dur = 550;
+    const fmt = v => v.toLocaleString('pt-PT', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const passo = agora => { const k = Math.min(1, (agora - t0) / dur); if (k >= 1) { el.textContent = t; return; } el.textContent = fmt(n * (1 - Math.pow(1 - k, 3))); requestAnimationFrame(passo); };
+    requestAnimationFrame(passo);
+  });
 };
 R.PALAVRAS_MIN = ['e', 'de', 'do', 'da', 'dos', 'das', 'em', 'a', 'o', 'as', 'os', 'por', 'para', 'com', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'ou', 'sem', 'um', 'uma', 'num', 'numa', 'nuns', 'numas', 'pelo', 'pela', 'pelos', 'pelas', 'dum', 'duma'];
 R.tituloPag = s => /</.test(s) ? s : String(s).split(' ').map((w, i, arr) => { if (!w || /[A-ZÀ-Ý]/.test(w.slice(1)) || /^[a-z]-/.test(w) || /^n\.|^\d|^[(\[]?[a-z]{1,2}\.$/.test(w) || /^https?:/.test(w)) return w; if (i > 0 && !/^\d+[.)]$/.test(arr[i - 1]) && R.PALAVRAS_MIN.includes(w.toLowerCase())) return w.toLowerCase(); const k = w.search(/[a-zA-Zà-ýÀ-Ý]/); return k < 0 ? w : w.slice(0, k) + w.charAt(k).toUpperCase() + w.slice(k + 1); }).join(' ');

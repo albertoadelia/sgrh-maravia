@@ -14,8 +14,9 @@
     const t = R.temaDoAparelho() || R.eu.tema || ((R.eu.prefs || {}).tema) || '';
     if (t && t !== R.temaActual) R.aplicarTema(t);
   };
-  const guardarTema = async (t, soAparelho) => {
-    R.aplicarTema(t);
+  const guardarTema = async (t, soAparelho, origem) => {
+    // 2.14.2 (98): troca animada quando vem de um botão; instantânea nas trocas internas
+    origem ? R.trocarTema(t, origem) : R.aplicarTema(t);
     if (soAparelho) { try { localStorage.setItem(TEMA_AP, t); } catch (e) { } return; }
     try { localStorage.removeItem(TEMA_AP); } catch (e) { }
     if (R.eu) {
@@ -57,7 +58,7 @@
     document.body.appendChild(m); R.iconizar && R.iconizar(m);
     requestAnimationFrame(() => m.classList.add('aberto'));
     setTimeout(() => document.addEventListener('pointerdown', foraMenuUt, true), 0);
-    m.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => { m.querySelectorAll('[data-tema]').forEach(x => x.classList.remove('activo')); b.classList.add('activo'); guardarTema(b.dataset.tema, m.querySelector('#mu-so-aqui').checked); });
+    m.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => { m.querySelectorAll('[data-tema]').forEach(x => x.classList.remove('activo')); b.classList.add('activo'); guardarTema(b.dataset.tema, m.querySelector('#mu-so-aqui').checked, b); });
     m.querySelectorAll('[name="mu-onde"]').forEach(x => x.onchange = () => { if (m.querySelector('#mu-so-aqui').checked) { try { localStorage.setItem(TEMA_AP, R.temaActual || 'auto'); } catch (er) { } R.aviso('Este aparelho passa a usar o seu próprio tema.', 'ok'); } else { guardarTema(R.temaActual || 'auto', false); R.aviso('O tema fica predefinido na sua conta, em todos os aparelhos.', 'ok'); } });
     m.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
       const a = b.dataset.a; fecharMenuUt();

@@ -273,8 +273,18 @@
     // 2.14.1 (pedido 33): um só controlo em português, no lugar do nativo «Choose File / No file chosen»
     inp.classList.add('fich-oculto');
     const dica = document.createElement('span'); dica.className = 'zona-larg campo-ficheiro';
-    const podeCam = podeDigitalizar(inp);
-    dica.innerHTML = `${R.ic('paperclip', 'p')} <span class="zona-txt">Arraste o ficheiro para aqui, escolha-o ou digitalize-o</span> <button type="button" class="ligacao-btn" data-a="escolher">${R.ic('folder-open', 'p')} Escolher</button>${podeCam ? ` <button type="button" class="ligacao-btn" data-a="digitalizar">${R.ic('scan-line', 'p')} Câmara / Digitalizar</button>` : ''} <button type="button" class="ligacao-btn" data-a="colar">${R.ic('clipboard', 'p')} Colar</button>`;
+    // 2.14.2 (81): as opções dependem do tipo aceite, numa linha arrumada – Digitalizar só para
+    // documentos em papel (imagem ou PDF); Colar só quando o campo aceita imagens; cópias
+    // (.sgrhbak), chaves (.key), .zip, folhas de cálculo e outros tipos fechados ficam SÓ com
+    // Escolher e arrastar (antes: «Restaurar a Partir de Ficheiro» mostrava Colar e
+    // «Carregar Subfolhas» mostrava Câmara/Digitalizar e Colar).
+    const fechado = /\.(sgrhbak|key|zip|txt|xlsx?|xlsm|csv|ods|db|json)\b/i.test(inp.accept || '');
+    const podeCam = !fechado && podeDigitalizar(inp); // documentos em papel: imagem ou PDF
+    const podeColar = !fechado && (/image/i.test(inp.accept || '') || !inp.accept);
+    const btnCam = podeCam ? ` <button type="button" class="ligacao-btn" data-a="digitalizar">${R.ic('scan-line', 'p')} Câmara / Digitalizar</button>` : '';
+    const btnColar = podeColar ? ` <button type="button" class="ligacao-btn" data-a="colar">${R.ic('clipboard', 'p')} Colar</button>` : '';
+    const dicaTxt = podeCam && podeColar ? 'Arraste o ficheiro para aqui, escolha-o ou digitalize-o' : 'Arraste o ficheiro para aqui ou escolha-o';
+    dica.innerHTML = `${R.ic('paperclip', 'p')} <span class="zona-txt">${dicaTxt}</span> <button type="button" class="ligacao-btn" data-a="escolher">${R.ic('folder-open', 'p')} Escolher</button>${btnCam}${btnColar}`;
     alvo.insertAdjacentElement('afterend', dica);
     const zonas = [alvo, dica];
     zonas.forEach(z => {
@@ -422,5 +432,43 @@
       } }]
     });
     return r && r !== true ? r : null;
+  };
+
+  /* 2.14.2 (79) – «Extrair para a Ficha» numa ficha de avaliação anexada: abre a leitura por
+     recortes (R.lerFichaAnexada – a grelha das notas e a zona dos comentários vão ao assistente
+     sem nome, NUIT nem cabeçalho; o OCR local não lê letra manual, por isso o texto reconhecido
+     não chega) e passa as notas de cada critério e os comentários confirmados campo a campo para
+     a avaliação do ano lido, criando a ficha se ainda não existir. Semestral por semestre;
+     semestral só com a avaliação final → só as notas finais; anual; trimestral (200 pontos,
+     valores ajustados à opção mais próxima). */
+  R.eFichaAvaliacaoAnexo = function (a) {
+    const t = [a.categoria, a.tipoDetectado, a.nome || a.nomeOriginal].join(' ');
+    return /ficha de avalia|folha de classifica|classifica[çc][ãa]o\s+anual|avalia[çc][ãa]o do desempenho/i.test(t);
+  };
+  R.aplicarLeituraDeFichaAnexada = async function (a) {
+    const f = R.porId('funcionarios', a.funcionarioId); if (!f) return false;
+    const r = await R.lerFichaAnexada({ anexo: a, categoria: '', ano: '' });
+    if (!r) return false;
+    const ano = +String(r.ano || '').replace(/\D/g, '') || 0;
+    if (!ano) { R.aviso('Não ficou claro o ano da ficha; indique-o na confirmação e leia de novo.', 'aviso'); return false; }
+    let av = (R.dados.avaliacoes || []).find(v => v.funcionarioId === f.id && +v.ano === ano);
+    const novo = !av;
+    if (novo) av = R.fichaSADNova(f, ano);
+    if (r.categoria === 'docente200') {
+      if (!av.periodos) av.periodos = { p1: {}, p2: {}, p3: {} };
+      ['p1', 'p2', 'p3'].forEach(p => { av.periodos[p] = av.periodos[p] || {}; Object.entries(r.notas[p] || {}).forEach(([i, v]) => { const ops = (R.IND_200[+i] || {}).op || []; const vals = ops.map(o => o[0]); av.periodos[p][i] = vals.length ? vals.reduce((x, y) => Math.abs(y - v) < Math.abs(x - v) ? y : x, vals[0]) : v; }); });
+      if (r.campos.avaliador) av.avaliador = r.campos.avaliador;
+      if (r.campos.observacoes) av.observacoes = r.campos.observacoes;
+      if (r.campos.despacho) av.despacho = r.campos.despacho;
+    } else {
+      if (r.categoria && r.categoria !== av.categoria && (R.SAD[r.categoria] || {}).grupos) { av.categoria = r.categoria; av.pontos = { s1: {}, s2: {} }; }
+      if (!av.pontos) av.pontos = { s1: {}, s2: {} };
+      ['s1', 's2'].forEach(p => { if (r.notas[p]) Object.assign(av.pontos[p], r.notas[p]); });
+      Object.entries(r.campos || {}).forEach(([k, v]) => { if (v && k !== '_duvidas') av[k] = v; });
+    }
+    av.anexoOrigem = r.anexoOrigem || a.id; av.lidoDaFichaEm = r.lidoEm || R.agoraISO();
+    await R.gravar('avaliacoes', av);
+    R.aviso('Notas e comentários lidos da ficha por recortes e passados à avaliação de ' + ano + (novo ? ' (ficha criada)' : '') + '. Confira na página Avaliação e grave.', 'ok');
+    return true;
   };
 })();

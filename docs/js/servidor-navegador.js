@@ -485,14 +485,15 @@
   const abrirEnvelope = async (e, senha) => {
     if (!e || e.x) return null;
     try {
-      // 2.14.1 (pedido 3): envelope derivado da credencial guardada (marcado por «cred»+«su») —
-      // confirma primeiro a palavra-passe contra o verificador (sal+hash+iterações no envelope)
-      // e só depois deriva a chave do hash e abre.
-      if (e.cred && e.su) {
+      // 2.14.2 (ponto 0): envelopes antigos da 2.14.1 com o hash fora da cifra («cred») nunca são
+      // usados nem abertos – são material exposto; a sincronização substitui-os.
+      if (e.cred) return null;
+      // 2.14.2 (ponto 0): o envelope traz só o sal da palavra-passe (su) e as iterações (it).
+      // O hash refaz-se a partir da palavra-passe escrita e só depois deriva a chave do envelope;
+      // uma palavra-passe errada falha ao abrir (GCM).
+      if (e.su && e.it) {
         const salH = new Uint8Array(String(e.su).match(/../g).map(x => parseInt(x, 16)));
-        const iter = +(String(e.cred).split('|')[1]) || 210000;
-        const hCalc = hex(await pbkdf2(senha, salH, iter));
-        if (hCalc !== String(e.cred).split('|')[0]) return null;
+        const hCalc = hex(await pbkdf2(senha, salH, +e.it || 210000));
         const k = await pbkdf2(hCalc, deB64(e.s), 310000);
         return JSON.parse(dec.decode(await aesAbrir(k, deB64(e.n), deB64(e.c), enc.encode('SGRH-WEB-1'))));
       }

@@ -84,7 +84,7 @@ R.rota('/mensagens', async function (el) {
     const rascunho = (fio.querySelector('#ms-txt') || {}).value || '';
     el.querySelector('.msg-grelha').classList.add('com-conv');
     fio.innerHTML = `<h3 class="msg-cab"><button type="button" class="btn-icone so-movel" id="ms-voltar" title="Voltar às conversas">${R.ic('arrow-left')}</button>${R.esc(titulo)} ${st.com !== '#orientacoes' && ligado(st.com) ? '<span class="etiqueta verde">ligado</span>' : ''}<button type="button" class="btn-icone" id="ms-fundo" title="Fundo das conversas">${R.ic('palette')}</button></h3><div class="msg-bolhas">${l.map(bolha).join('') || '<div class="vazio">Escreva a primeira mensagem.</div>'}</div>
-      ${st.com !== '#orientacoes' || R.pode('admin') ? `<form id="ms-resp" class="msg-resp wa"><div class="msg-pend" id="ms-pend"></div><div class="wa-barra"><div class="wa-caixa"><button type="button" class="wa-bt" id="ms-emo" title="Emojis">${R.ic('smile')}</button><textarea id="ms-txt" rows="1" placeholder="Mensagem"></textarea><button type="button" class="wa-bt" id="ms-clip" title="Anexar ficheiros (qualquer formato, até 25 MB cada)">${R.ic('paperclip')}</button><button type="button" class="wa-bt" id="ms-cam" title="Fotografar e enviar">${R.ic('camera')}</button></div><button class="wa-enviar prim" title="Enviar (Enter)">${R.ic('send')}</button></div><input type="file" id="ms-fic" multiple hidden data-sem-zona><input type="file" id="ms-camf" accept="image/*" capture="environment" hidden data-sem-zona></form>` : ''}`;
+      ${st.com !== '#orientacoes' || R.pode('admin') ? `<form id="ms-resp" class="msg-resp wa"><div class="msg-pend" id="ms-pend"></div><div class="wa-barra"><div class="wa-caixa"><button type="button" class="wa-bt" id="ms-emo" title="Emojis">${R.ic('smile')}</button><button type="button" class="wa-bt" id="ms-clip" title="Anexar ficheiros (qualquer formato, até 25 MB cada)">${R.ic('paperclip')}</button><textarea id="ms-txt" rows="1" placeholder="Mensagem"></textarea><button type="button" class="wa-bt" id="ms-cam" title="Fotografar e enviar">${R.ic('camera')}</button></div><button class="wa-enviar prim" title="Enviar (Enter)">${R.ic('send')}</button></div><input type="file" id="ms-fic" multiple hidden data-sem-zona><input type="file" id="ms-camf" accept="image/*" capture="environment" hidden data-sem-zona></form>` : ''}`;
     const b = fio.querySelector('.msg-bolhas'); b.scrollTop = b.scrollHeight;
     const nl = l.filter(m => !m.lida).map(m => m.id);
     if (nl.length) { await R.api('/api/mensagens/lidas', { method: 'POST', corpo: { ids: nl } }).catch(() => { }); l.forEach(m => m.lida = true); R._msgs.naoLidas = Math.max(0, (R._msgs.naoLidas || 0) - nl.length); R.actualizarMensagens(); }
@@ -107,7 +107,7 @@ R.rota('/mensagens', async function (el) {
     f.querySelector('#ms-fic').onchange = e => { juntar(e.target.files); e.target.value = ''; };
     f.querySelector('#ms-cam').onclick = ev => { ev.preventDefault(); R.menuCamaraMsg(ev.currentTarget, juntar); }; // 2.14.1 (pedido 49): fotografar ou digitalizar
     f.querySelector('#ms-camf').onchange = e => { juntar(e.target.files); e.target.value = ''; };
-    const crescer = () => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }; t.addEventListener('input', crescer);
+    const crescer = () => { const lin = parseFloat(getComputedStyle(t).lineHeight) || 21; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, lin * 6) + 'px'; }; t.addEventListener('input', crescer); // 2.14.2 (49): até 6 linhas, igual no computador e no telemóvel
     f.querySelector('#ms-emo').onclick = ev => R.painelEmojis(ev.currentTarget, em => { const p = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, p) + em + t.value.slice(t.selectionEnd ?? p); t.selectionStart = t.selectionEnd = p + em.length; });
     ['dragover', 'dragenter'].forEach(ev => f.addEventListener(ev, e => { e.preventDefault(); f.classList.add('arrastar'); }));
     ['dragleave', 'drop'].forEach(ev => f.addEventListener(ev, e => { e.preventDefault(); f.classList.remove('arrastar'); if (ev === 'drop' && e.dataTransfer.files.length) juntar(e.dataTransfer.files); }));
@@ -145,7 +145,9 @@ R.menuCamaraMsg = function (alvo, juntar) {
   m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
   const fechar = e => { if (!m.contains(e.target) && !(alvo.contains(e.target))) { m.remove(); document.removeEventListener('pointerdown', fechar, true); } };
   setTimeout(() => document.addEventListener('pointerdown', fechar, true), 0);
-  m.querySelector('[data-a="foto"]').onclick = () => { m.remove(); alvo.parentElement.querySelector('#ms-camf').click(); };
+  // 2.14.2 (82): correcção da câmara nas mensagens – o input #ms-camf está no formulário #ms-resp,
+  // não dentro de .wa-caixa (antes: alvo.parentElement.querySelector devolvia null e nada acontecia)
+  m.querySelector('[data-a="foto"]').onclick = () => { m.remove(); const camf = (alvo.closest('form') || document).querySelector('#ms-camf'); if (!camf) { R.aviso('A conversa fechou-se; abra de novo o menu da câmara.', 'aviso'); return; } camf.click(); };
   m.querySelector('[data-a="digitalizar"]').onclick = async () => { m.remove(); const f = await R.digitalizar({ nome: 'Digitalizacao' }); if (f) juntar([f]); };
 };
 

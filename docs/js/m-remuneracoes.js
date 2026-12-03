@@ -82,6 +82,17 @@ R.conferirTSU = function (f, r) {
 /* ---------------- documentos em Word ---------------- */
 R.docRemuneracao = async function (tipo, f, l) {
   if (!l.length) return R.aviso('Este funcionário ainda não tem recibos.', 'erro');
+  // 2.14.2 (86): Detalhes de descontos e Evolução salarial – escolher o ano ou o período em vez de
+  // mostrar tudo; só se aplica a estes dois documentos
+  if (tipo === 'det' || tipo === 'evo') {
+    const anos = R.uniq(l.map(r => String(r.mes).slice(0, 4))).sort().reverse();
+    const ms = l.map(r => r.mes).sort();
+    const r = await R.modal({ titulo: 'Escolher o Período', largura: 'estreito', corpo: `<p class="mudo" style="margin-top:0">Escolha o ano ou um período (mês inicial e mês final); vazio mostra todo o tempo guardado.</p><div class="form"><div class="campo w6"><label>Ano</label><select id="ep-ano"><option value="">Todo o período</option>${anos.map(a => `<option>${a}</option>`).join('')}</select></div><div class="campo w3"><label>Mês inicial</label><select id="ep-de"><option value="">—</option>${ms.map(m => `<option value="${R.esc(m)}">${R.esc(R.mesExtenso(m))}</option>`).join('')}</select></div><div class="campo w3"><label>Mês final</label><select id="ep-ate"><option value="">—</option>${ms.map(m => `<option value="${R.esc(m)}">${R.esc(R.mesExtenso(m))}</option>`).join('')}</select></div></div>`, botoes: [{ l: 'Cancelar', v: null }, { l: 'Continuar', cls: 'prim', acc: m => ({ ano: m.querySelector('#ep-ano').value, de: m.querySelector('#ep-de').value, ate: m.querySelector('#ep-ate').value }) }] });
+    if (!r || r === true) return;
+    let sel = l.filter(x => (!r.ano || String(x.mes).startsWith(r.ano)) && (!r.de || x.mes >= r.de) && (!r.ate || x.mes <= r.ate));
+    if (!sel.length) { R.aviso('Não há meses nesse período; o documento sai com todo o período guardado.', 'aviso'); sel = l; }
+    l = sel;
+  }
   const i = R.cfg.instituicao || {}; const ult = l[l.length - 1];
   const un = (R.porId('unidades', f.unidadeId) || {}).nome || ult.unidadeFolha || '';
   const id = `${R.esc(f.nome)}, ${R.esc(f.carreira || 'funcionário')}${f.nivelTSU ? ', nível ' + R.esc(f.nivelTSU) : ''}${f.escalaoTSU ? ', escalão ' + R.esc(f.escalaoTSU) : ''}, portador do NUIT ${R.esc(f.nuit || ult.nuit || '')}, afecto ${un ? 'à unidade ' + R.esc(un) : 'a este Serviço Distrital'}`;
@@ -103,7 +114,10 @@ R.docRemuneracao = async function (tipo, f, l) {
       <p style="text-align:justify">Por ser verdade e ter sido solicitada, passa-se a presente declaração, que vai assinada e autenticada com o carimbo a óleo em uso neste Serviço.</p>`;
   } else if (tipo === 'det') {
     tit = 'Detalhes de Abonos e Descontos';
-    corpo = `<p>${id}.</p>` + l.slice().reverse().map(r => `<h3>${R.mesExtenso(r.mes)}</h3>${R.htmlDetalheRecibo(r)}`).join('');
+    // 2.14.2 (86/73a): cada mês sai como no recibo – Abonos à esquerda, Descontos à direita,
+    // separados por um espaço ao meio, cada tabela com as suas linhas e o seu total
+    const lado = (titl, linhas, total) => `<td style="border:0;width:50%;vertical-align:top;padding:0"><table style="margin:0"><thead><tr><th>${titl}</th><th class="num">Valor</th></tr></thead><tbody>${linhas.map(([ll, v]) => `<tr><td>${R.esc(ll)}</td><td class="num">${R.mt(v)}</td></tr>`).join('')}<tr class="total"><td><b>Total de ${titl}</b></td><td class="num"><b>${R.mt(total)}</b></td></tr></tbody></table></td>`;
+    corpo = `<p>${id}.</p>` + l.slice().reverse().map(r => `<h3>${R.mesExtenso(r.mes)}</h3><table style="width:100%;border:0;margin:0"><tr>${lado('Abonos', (r.abonos || []).map(a => [(a.codigo ? a.codigo + ' – ' : '') + a.descricao, a.valor]), r.totalAbonos)}<td style="border:0;width:14px"></td>${lado('Descontos', (r.descontos || []).map(d => [(d.codigo ? d.codigo + ' – ' : '') + d.descricao, d.valor]), r.totalDescontos)}</tr></table>`).join('');
   } else {
     tit = 'Evolução Salarial';
     const pri = l[0];
@@ -153,10 +167,25 @@ R.extrairDadosFicha = function (t) {
   if (/nomead[oa]\s+definitivamente/i.test(T)) { const dt = g(/nomead[oa]\s+definitivamente[^\n]{0,120}?(\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4})/i); if (dt) d.dataNomeacaoDefinitiva = iso(dt) || isoExt(dt); }
   const nivel = g(/N[ií]vel(?:\s+Salarial)?\s*:?\s*(\d{1,2})\b/i); if (nivel && +nivel >= 1 && +nivel <= 21) d.nivelTSU = nivel;
   const banco = g(/\b(BCI|Millennium\s*bim|BIM|Standard\s*Bank|Absa|FNB|Moza|Letshego|Nedbank|Access|Ecobank|First\s*Capital|Socremo|UBA)\b/i); if (banco) d.banco = banco;
+  /* 2.14.2 (80): despachos – número de processo, data, carreira, nível e visto do Tribunal
+     Administrativo, com regras mais flexíveis por tipo de documento (nomeação definitiva e provisória,
+     provimento, enquadramento). Aceita «processo n.º 123/2026/SDEJT-M», «n.º de processo», «proc.»,
+     datas por extenso ou numéricas, e «na Carreira de …» além de «Carreira: …». */
+  const numProc = g(/(?:n\.?\s*[ºo°]?\s*de\s*processo|processo\s*n\.?\s*[ºo°]?|proc\.)\s*:?\s*([0-9]{1,6}\s*\/\s*[0-9]{2,4}(?:\s*\/\s*[0-9]{2,4})?(?:\s*\/\s*[A-Za-z0-9.\-]{1,14})?)/i);
+  if (numProc) d.numeroProcesso = numProc.replace(/\s/g, '');
+  const dataDesp = g(/(?:despacho|nomea[çc][ãa]o|provimento|posse)[^\n]{0,120}?(?:de|do)\s+(\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4}|\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{4})/i);
+  if (dataDesp) { const v = iso(dataDesp) || isoExt(dataDesp); if (v && !d.dataNomeacaoDefinitiva && !d.dataNomeacaoProvisoria) d.dataDespacho = v; }
+  if (!d.carreira) { const car2 = g(/[Cc]arreira\s+(?:profissional\s+)?de\s+([A-ZÀ-Ü][A-Za-zÀ-ü' -]{3,40}?)(?:[,.;\n]|\s{2,}|$)/); if (car2) d.carreira = car2.trim(); }
+  if (!d.nivelTSU) { const nv2 = g(/no\s+n[íi]vel\s+(\d{1,2})\b/i); if (nv2 && +nv2 >= 1 && +nv2 <= 21) d.nivelTSU = nv2; }
+  if (!d.vta) {
+    const vta2 = g(/(?:visto|visad[oa])[^.\n]{0,80}?Tribunal\s+Administrativo[^.\n]{0,40}?(?:n\.?\s*[ºo°]?\s*([0-9]{1,4}\s*\/\s*[0-9]{2,4})\s*,?\s*)?(?:em|de)\s+(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{4}|\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4})/i);
+    if (vta2) { d.vta = iso(vta2[2]) || isoExt(vta2[2]); }
+    else { const vta3 = g(/visto\s+n\.?\s*[ºo°]?\s*([0-9]{1,4}\s*\/\s*[0-9]{2,4})[^.\n]{0,40}?(?:de|em)\s+(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{4}|\d{1,2}\s+de\s+[a-zç]+\s+de\s+\d{4})/i); if (vta3) d.vta = iso(vta3[2]) || isoExt(vta3[2]); }
+  }
   Object.keys(d).forEach(k => { if (!d[k]) delete d[k]; });
   return d;
 };
-R.ROT_CAMPOS = { nome: 'Nome', nuit: 'NUIT', nib: 'NIB', banco: 'Banco', dataNasc: 'Data de nascimento', carreira: 'Carreira', classe: 'Classe (antiga)', escalao: 'Escalão (antigo)', dataIngresso: 'Ingresso no Aparelho do Estado', bi: 'N.º do BI', biEmissao: 'BI – emissão', biValidade: 'BI – validade', nomePai: 'Nome do pai', nomeMae: 'Nome da mãe', naturalidade: 'Naturalidade', estadoCivil: 'Estado civil', sexo: 'Sexo', vta: 'Visto do TA', dataNomeacaoProvisoria: 'Nomeação provisória', dataNomeacaoDefinitiva: 'Nomeação definitiva', nivelTSU: 'Nível salarial (TSU)' };
+R.ROT_CAMPOS = { nome: 'Nome', nuit: 'NUIT', nib: 'NIB', banco: 'Banco', dataNasc: 'Data de nascimento', carreira: 'Carreira', classe: 'Classe (antiga)', escalao: 'Escalão (antigo)', dataIngresso: 'Ingresso no Aparelho do Estado', bi: 'N.º do BI', biEmissao: 'BI – emissão', biValidade: 'BI – validade', nomePai: 'Nome do pai', nomeMae: 'Nome da mãe', naturalidade: 'Naturalidade', estadoCivil: 'Estado civil', sexo: 'Sexo', vta: 'Visto do TA', dataNomeacaoProvisoria: 'Nomeação provisória', dataNomeacaoDefinitiva: 'Nomeação definitiva', nivelTSU: 'Nível salarial (TSU)', numeroProcesso: 'N.º do processo do despacho', dataDespacho: 'Data do despacho' };
 R.proporPreenchimento = async function (f, dados, origem, texto, textoDe) {
   const ks = Object.keys(dados).filter(k => R.ROT_CAMPOS[k] && String(f[k] || '') !== String(dados[k]));
   const iguais = Object.keys(dados).filter(k => R.ROT_CAMPOS[k] && String(f[k] || '') === String(dados[k]));

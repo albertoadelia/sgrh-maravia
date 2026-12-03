@@ -6,6 +6,35 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.14.2', d: '2026-12-03', novidades: [
+      'Segurança – falha crítica da 2.14.1 corrigida (ponto 0): os envelopes de acesso à versão Web publicavam o hash da palavra-passe fora da cifra; quem obtivesse o JSON publicado conseguia abrir todos os envelopes sem saber palavras-passe. Agora o envelope publicado traz só o sal da palavra-passe e o número de iterações; o hash refaz-se a partir da palavra-passe escrita e nunca sai do computador. Os envelopes antigos são substituídos na primeira sincronização e removidos da nuvem. Depois de instalar esta versão, troque o segredo do script e a chave dos dados – o procedimento está no LEIA-ME.',
+      'Segurança – testes de ataque na suíte de unidade: com SÓ o JSON publicado nenhum envelope abre (TestPonto0AtaqueEnvelopesPublicados); com a palavra-passe certa a versão Web abre o envelope de uma conta que nunca entrou no programa (TestPonto0WebAbreEnvelopeSemEntrada); os envelopes antigos com cred são substituídos na primeira sincronização e removidos da nuvem (TestPonto0SubstituicaoNaSincronizacao).',
+      'Classificações manuscritas (79): «Extrair para a Ficha» numa ficha de avaliação anexada passa a usar a leitura por recortes – a grelha das notas e a zona dos comentários são recortadas e lidas pelo assistente, sem enviar nomes nem cabeçalhos; as notas de cada critério e os comentários chegam à ficha com confirmação campo a campo.',
+      'Despachos (80): a leitura de nomeação definitiva e outros despachos passa a tirar o número de processo, a data, a carreira, o nível e o visto do Tribunal Administrativo, com regras por tipo de documento.',
+      'Pré-visualização do Word (78): os documentos .docx abrem numa pré-visualização fiel (tabelas, listas, cabeçalhos, imagens e quebras de página) nos anexos, na Biblioteca e nos documentos emitidos; se algo não puder ser reproduzido, mostra o PDF fiel e há sempre «Abrir no Word».',
+      'Ficheiro arrumado (81): as opções da janela de ficheiro dependem do tipo aceite – Digitalizar só para papel (imagem ou PDF), Colar só para imagens, cópias (.sgrhbak), chaves (.key), .zip e folhas só com Escolher e arrastar – tudo numa linha.',
+      'Câmara nas mensagens (82): o menu Fotografar/Digitalizar volta a funcionar no computador e no telemóvel.',
+      'Página não salta para cima (83): depois de gravar, filtrar ou fechar janelas, a página repõe a posição de deslocamento onde estava.',
+      'Documentos no telemóvel (84): antes de dizer «não confere», o programa sincroniza e procura outra vez; se ainda não chegou, diz «ainda não sincronizado – tente dentro de alguns segundos» e mostra a verificação pública mínima.',
+      'Cabeçalho completo (85): todos os documentos emitidos levam «República de Moçambique · Província de Tete · Governo do Distrito de Marávia · Serviço Distrital de Educação, Juventude e Tecnologia».',
+      'Descontos e Evolução (86): escolher o ano ou o período em vez de mostrar tudo; tabelas divididas como no recibo.',
+      'Formação e Capacitação (87): novos menus de planos de formação, necessidades por sector, participantes, certificados, relatórios e indicadores.',
+      'Gestão de Salários (88): menu melhorado, comparação por anos, número de funcionários pagos por mês e por ano, evolução e resumos robustos.',
+      'Recibo fiel ao modelo (73a): duas tabelas lado a lado (Abonos à esquerda, Descontos à direita) e por baixo o somatório com Total de Abonos, Total de Descontos e Salário Líquido; o orgânico, o código da ordem de pagamento e a data como no modelo.',
+      'Comprovativo de Contagem de Tempo (73b) conferido campo a campo com o modelo; QR em mais quatro páginas (75); quem emite (76) e verificação pública mínima do QR (74) no script.',
+      'Página «Emitir Documentos de Remuneração» (36): funcionários, período e modelo (recibo, extracto, declaração, rendimento, crédito, evolução, contagem de tempo e TSU) com pré-visualização, Word, PDF, QR e número.',
+      'Emitir recibos (38): escolher o ano e o mês; orgânico com código e nome; resumo com meses guardados, meses em falta, último mês e totais por orgânico.',
+      'Gestão Financeira (39, 40 e 71): gasto por escola e sector e por grupo, por ano e mês com acumulado, comparação com o ano anterior, descontos por tipo, pessoas pagas e média, meses em falta e folhas que não conferem; sai em Excel e Word.',
+      'Chaves separadas para os dados reservados (54): cada conta e o seu envelope Web recebem só as chaves dos acessos que tem; a Auditoria regista cada consulta reservada.',
+      'Contas na versão Web (69): o Administrador autorizado cria contas, muda perfis e acessos, desactiva, repõe a palavra-passe, desbloqueia e termina sessões, com confirmação da palavra-passe nas acções sensíveis.',
+      'Caixa de escrever das mensagens (49): emoji e clipe à esquerda, câmara à direita, enviar fora, toda a largura, até 6 linhas, igual no computador e no telemóvel; imagens das mensagens (48) abrem em grande no programa, na Web e no telemóvel.',
+      'Animações (50): transições de página, cartões em sequência, números a contar, esqueletos de carregamento e janelas suaves, com a opção «Reduzir animações».',
+      'Troca de temas com varredura diagonal (98): o tema novo cobre o ecrã em cerca de meio segundo com uma faixa de luz suave na fronteira, a partir do botão clicado ou de um canto; funciona no computador, na Web e no telemóvel; com «Reduzir animações» ou movimento reduzido a troca é instantânea; onde a API não existe, esvaimento de 200 ms; no arranque não há animação.',
+      'Digitalizador profissional (9–16): OpenCV.js embutido (carregado só quando se abre) com detecção de bordas, perspectiva, margens e orientação, cantos ajustáveis, filtros (Automático, Melhorado, Cores Vivas, Cinzento, Preto e Branco adaptativo, Remover Sombras e Poupança de Tinta), ajustes de brilho, contraste, nitidez e ruído, várias páginas, papel e resolução até 300 ppp e PDF pesquisável.',
+      'Drive arrumado (41) por módulo com as duas pastas de cópias juntas e recuperador de emergência para o Administrador máximo; construtor seguro de HTML R.html aplicado em toda a interface (60); servidor em pacotes internos (58, 59); Diagnóstico da Nuvem (21) para ensaiar o script numa pasta de Drive de ensaio e guardar a evidência.'
+    ]
+  },
+  {
     v: '2.14.1', d: '2026-12-02', novidades: [
       'Segurança: a biblioteca de folhas de cálculo (SheetJS) passa à versão 0.20.3, que corrige duas vulnerabilidades públicas conhecidas (CVE-2023-30533 e CVE-2024-22363); o SBOM foi actualizado com o novo SHA-256.',
       'Segurança: a protecção das palavras-passe sobe de 210 000 para 600 000 iterações (referência da OWASP para PBKDF2-SHA256); as palavras-passe antigas continuam a entrar normalmente e são protegidas com o novo número na primeira entrada.',
@@ -494,7 +523,7 @@ R.opcoesAcessibilidade = async function () {
   const a = R.aplicarAcessibilidade();
   const r = await R.modal({
     titulo: 'Leitura e acessibilidade', largura: 'estreito',
-    corpo: R.form([{ k: 'letra', l: 'Tamanho da letra', t: 'select', op: [['', 'Normal'], ['110', 'Grande (110%)'], ['125', 'Muito grande (125%)'], ['90', 'Pequena (90%)']], w: 6 }, { k: 'contraste', l: 'Alto contraste', t: 'check', w: 6 }, { k: 'animacoes', l: 'Menos animações', t: 'check', w: 6 }], a),
+    corpo: R.form([{ k: 'letra', l: 'Tamanho da letra', t: 'select', op: [['', 'Normal'], ['110', 'Grande (110%)'], ['125', 'Muito grande (125%)'], ['90', 'Pequena (90%)']], w: 6 }, { k: 'contraste', l: 'Alto contraste', t: 'check', w: 6 }, { k: 'animacoes', l: 'Reduzir animações', t: 'check', w: 6 }], a),
     botoes: [{ l: 'Cancelar', v: null }, { l: 'Aplicar', cls: 'prim', acc: m => { try { localStorage.setItem('sgrh-acess', JSON.stringify(R.lerForm(m))); } catch (e) { } R.aplicarAcessibilidade(); } }]
   });
   return r;

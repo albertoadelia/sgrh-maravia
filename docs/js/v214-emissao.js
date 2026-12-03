@@ -37,26 +37,32 @@
   const inst = () => R.cfg.instituicao || {};
   const orgTexto = r => r && r.organico ? r.organico + ' – ' + (r.unidadeFolha || '') : ((inst().servico || 'Serviço Distrital de Educação, Juventude e Tecnologia de Marávia'));
   const catTexto = f => [f.carreira, f.classe ? 'Classe ' + f.classe : '', f.escalao ? 'Escalão ' + f.escalao : '', f.nivelTSU ? 'Nível ' + f.nivelTSU + (f.escalaoTSU ? ', escalão ' + f.escalaoTSU : '') + ' da TSU' : ''].filter(Boolean).join(', ');
-  const cab = (tit, sub) => `<div style="text-align:center;line-height:1.2">${R.cfg.semEmblema ? '' : '<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:52px"><br>'}República de Moçambique<br><b>${R.esc((inst().servico || 'Serviço Distrital de Educação, Juventude e Tecnologia de Marávia').toUpperCase())}</b><br>${R.esc(inst().reparticao ? R.tituloPag(inst().reparticao.toLowerCase()) : 'Repartição de Recursos Humanos')}${sub ? '<br>' + R.esc(sub) : ''}<div style="font-size:15pt;margin-top:10px">${R.esc(tit)}</div></div>`;
+  // 2.14.2 (85): cabeçalho completo em todos os documentos emitidos – as quatro linhas institucionais
+  const cab = (tit, sub) => `<div style="text-align:center;line-height:1.2">${R.cfg.semEmblema ? '' : '<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:52px"><br>'}${R.esc(inst().republica || 'República de Moçambique')}<br>${R.esc(inst().provincia || 'Província de Tete')}<br>${R.esc(inst().governo || 'Governo do Distrito de Marávia')}<br><b>${R.esc((inst().servico || 'Serviço Distrital de Educação, Juventude e Tecnologia de Marávia').toUpperCase())}</b>${inst().reparticao ? '<br>' + R.esc(R.tituloPag(inst().reparticao.toLowerCase())) : ''}${sub ? '<br>' + R.esc(sub) : ''}<div style="font-size:15pt;margin-top:10px">${R.esc(tit)}</div></div>`;
   const ass = () => `<p style="text-align:center;margin-top:18px">${R.esc(inst().local || 'Marávia')}, ${R.extenso(R.hoje())}</p><p style="text-align:center;margin-top:18px">${R.esc(inst().cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}</p><p style="text-align:center;margin-top:34px">_________________________________</p><p style="text-align:center;margin:0">${R.nomeAss(inst(), 'chefeRH')}</p>`;
   const props = (tit, f, extra = {}) => Object.assign({ assunto: tit, palavras: ['SGRH-Marávia', tit.toLowerCase(), f ? f.nome : 'vários funcionários', 'código QR'].join('; '), categoria: 'Remunerações (reservado)', comentarios: 'Emitido pelo SGRH-Marávia a partir das folhas de salários; documento com código QR de verificação.', descricao: tit + (f ? ' – ' + f.nome : '') }, extra);
 
-  /* ---------------- Recibo de Pagamento de Salário (paisagem, como o recibo do Portal FAE) ---------------- */
+  /* ---------------- Recibo de Pagamento de Salário (paisagem, como o recibo do Portal FAE) ----------------
+     2.14.2 (73a): fiel ao modelo anexado – orgânico, código da ordem de pagamento e data no cabeçalho;
+     DUAS tabelas lado a lado, separadas por um espaço ao meio (Abonos à esquerda, Descontos à direita),
+     cada uma só com as suas linhas e o seu total, sem linhas vazias a continuar no lado mais curto;
+     por baixo, a tabela de somatório: Total de Abonos, Total de Descontos e Salário Líquido. */
   R.htmlRecibo = (f, r, e) => {
-    const n = Math.max(r.abonos.length, r.descontos.length); let lin = '';
-    for (let i = 0; i < n; i++) { const a = r.abonos[i], d = r.descontos[i]; lin += `<tr><td>${a ? R.esc(a.codigo + ' – ' + a.descricao) : ''}</td><td class="num">${a ? R.num(a.valor, 2) : ''}</td><td>${d ? R.esc(d.codigo + ' – ' + d.descricao) : ''}</td><td class="num">${d ? R.num(d.valor, 2) : ''}</td></tr>`; }
+    const lado = (tit, linhas, total) => `<td style="border:0;width:50%;vertical-align:top;padding:0"><table style="margin:0"><thead><tr><th>${tit}</th><th class="num">Valor</th></tr></thead><tbody>${linhas.map(([l, v]) => `<tr><td>${R.esc(l)}</td><td class="num">${R.num(v, 2)}</td></tr>`).join('')}<tr class="total"><td><b>Total de ${tit}</b></td><td class="num"><b>${R.num(total, 2)}</b></td></tr></tbody></table></td>`;
+    const ab = (r.abonos || []).map(a => [(a.codigo ? a.codigo + ' – ' : '') + a.descricao, a.valor]);
+    const de = (r.descontos || []).map(d => [(d.codigo ? d.codigo + ' – ' : '') + d.descricao, d.valor]);
     const qr = e.qr ? `<img src="${e.qr}" alt="Código QR de verificação" style="width:88px;height:88px">` : '';
     return `<div class="doc"><table style="width:100%;border:0;margin:0"><tr><td style="border:0;width:100px"></td><td style="border:0">${cab('Recibo de Pagamento de Salário')}</td><td style="border:0;width:100px;text-align:right;vertical-align:top">${qr}</td></tr></table>
       <table style="margin-top:6px"><tbody><tr><td style="width:40%"><small>Ano/Mês da Folha</small><br><b>${R.esc(String(r.mes || '').replace('-', '/'))}</b> (${R.esc(R.mesExtenso(r.mes))})</td><td><small>Data de pagamento</small><br>${R.fd(r.dataPagamento) || '—'}</td><td><small>Código da ordem de pagamento</small><br>${R.esc(r.ordem || '—')}</td></tr>
       <tr><td><small>NUIT</small><br>${R.esc(f.nuit || r.nuit || '')}</td><td colspan="2"><small>Nome</small><br><b>${R.esc(f.nome)}</b></td></tr>
       <tr><td><small>NIB</small><br>${R.esc(r.nib || f.nib || '—')}</td><td colspan="2"><small>Orgânico</small><br>${R.esc(orgTexto(r))}</td></tr></tbody></table>
       <p style="text-align:center;font-weight:bold;margin:10px 0 4px">Detalhes dos Abonos e Descontos</p>
-      <table><thead><tr><th>Abonos</th><th class="num">Valor</th><th>Descontos</th><th class="num">Valor</th></tr></thead><tbody>${lin}
-      <tr class="total"><td><b>Total Abonos</b></td><td class="num"><b>${R.num(r.totalAbonos, 2)}</b></td><td><b>Total Descontos</b></td><td class="num"><b>${R.num(r.totalDescontos, 2)}</b></td></tr></tbody></table>
-      <table><tbody><tr class="total"><td>Total Abonos: <b>${R.num(r.totalAbonos, 2)}</b></td><td>Total Descontos: <b>${R.num(r.totalDescontos, 2)}</b></td><td>Salário Líquido: <b>${R.num(r.liquido, 2)} MT</b></td></tr></tbody></table>
+      <table style="width:100%;border:0;margin:0"><tr>${lado('Abonos', ab, r.totalAbonos)}<td style="border:0;width:14px"></td>${lado('Descontos', de, r.totalDescontos)}</tr></table>
+      <table style="margin-top:8px"><tbody><tr class="total"><td>Total de Abonos: <b>${R.num(r.totalAbonos, 2)}</b></td><td>Total de Descontos: <b>${R.num(r.totalDescontos, 2)}</b></td><td>Salário Líquido: <b>${R.num(r.liquido, 2)} MT</b></td></tr></tbody></table>
       <p style="font-size:8.5pt;color:#444;margin-top:4px">Valores em meticais. Fonte: ${R.esc((r.origem || 'Folha de salários (e-CAF)').replace(/^F/, 'f'))} de ${R.esc(R.mesExtenso(r.mes))}. Documento n.º <b>${R.esc(e.numero)}</b> · código de verificação <b>${R.esc(e.codigo)}</b> – confirme em «Verificar Documento» no SGRH-Marávia ou leia o código QR.</p></div>`;
   };
   R.emitirRecibos = async function (lista) { // [{f, r}]
+    if (!R.pode('remuneracoes')) { R.aviso('Área reservada: emitir recibos precisa do acesso «Remunerações».', 'erro'); return; } // 2.14.2 (76)
     if (!lista.length) return R.aviso('Sem recibos para emitir.', 'erro');
     const partes = [];
     for (const { f, r } of lista) { const e = await R.registarEmissao({ tipo: 'recibo', titulo: 'Recibo de Pagamento de Salário', f, mes: r.mes, valores: [r.totalAbonos, r.totalDescontos, r.liquido] }); partes.push(R.htmlRecibo(f, r, e)); }
@@ -106,12 +112,18 @@
   const escolherMes = (l, tit) => R.modal({ titulo: tit, largura: 'estreito', corpo: `<div class="form"><div class="campo w6"><label>Mês da folha</label><select id="em-mes">${l.slice().reverse().map(r => `<option value="${R.esc(r.id)}">${R.esc(R.mesExtenso(r.mes))}</option>`).join('')}</select></div></div>`, botoes: [{ l: 'Cancelar', v: null }, { l: 'Emitir', cls: 'prim', acc: m => m.querySelector('#em-mes').value }] });
   R.emitirDocRem = async function (tipo, f, l) {
     try {
+      // 2.14.2 (76): quem emite – os documentos com valores (recibo, rendimento) só com o acesso
+      // «Remunerações»; a Contagem de Tempo e a Comunicação na TSU, também a equipa de RH; tudo no
+      // Livro de Documentos e na Auditoria (o registo do Livro não guarda valores reservados)
+      if ((tipo === 'recibo' || tipo === 'rendimento') && !R.pode('remuneracoes')) { R.aviso('Área reservada: emitir este documento precisa do acesso «Remunerações».', 'erro'); return; }
+      if ((tipo === 'tempo' || tipo === 'enq') && !(R.pode('remuneracoes') || R.pode('editar'))) { R.aviso('Só a equipa de Recursos Humanos emite este documento.', 'erro'); return; }
       if (tipo === 'tempo' || tipo === 'enq') {
         let x = {};
         if (tipo === 'enq') { x = await R.modal({ titulo: 'Comunicação de Enquadramento na TSU', largura: 'estreito', corpo: R.form([{ k: 'nivel', l: 'Nível da TSU', w: 2 }, { k: 'escalao', l: 'Escalão', w: 2 }, { k: 'pontuacao', l: 'Pontuação (se houver)', w: 2 }], { nivel: f.nivelTSU || '', escalao: f.escalaoTSU || '' }), botoes: [{ l: 'Cancelar', v: null }, { l: 'Emitir', cls: 'prim', acc: m => R.lerForm(m) }] }); if (!x || x === true) return; }
         const tit = tipo === 'tempo' ? 'Comprovativo de Contagem de Tempo' : 'Comunicação de Enquadramento Provisório na TSU';
         const e = await R.registarEmissao({ tipo, titulo: tit, f });
         const html = tipo === 'tempo' ? R.htmlComprovativoTempo(f, e) : R.htmlEnquadramentoTSU(f, e, x);
+        R.registarAuditoria && R.registarAuditoria('emitir', 'Recursos Humanos: ' + tit + ' de ' + f.nome);
         return R.baixarWord(tit + ' - ' + f.nome, html, tit + ' – ' + f.nome, props(tit, f, { categoria: 'Recursos Humanos', comentarios: 'Emitido pelo SGRH-Marávia a partir da ficha do funcionário; documento com código QR de verificação.' }));
       }
       if (!l || !l.length) return R.aviso('Este funcionário ainda não tem meses guardados (carregue as folhas de salários).', 'erro');
@@ -119,6 +131,7 @@
       const r = l.find(x => x.id === id);
       if (tipo === 'recibo') return R.emitirRecibos([{ f, r }]);
       const e = await R.registarEmissao({ tipo: 'rendimento', titulo: 'Declaração de Rendimento Mensal', f, mes: r.mes, valores: [r.totalAbonos, r.totalDescontos, r.liquido] });
+      R.registarAuditoria && R.registarAuditoria('emitir', 'Remunerações (reservado): Declaração de Rendimento Mensal de ' + f.nome + ' (' + r.mes + ')');
       await R.baixarWord('Declaracao de Rendimento ' + r.mes + ' - ' + f.nome, R.htmlDeclRendimento(f, r, e), 'Declaração de Rendimento Mensal – ' + f.nome, props('Declaração de Rendimento Mensal', f));
     } catch (er) { R.erro(er); }
   };
@@ -143,11 +156,46 @@
     R.carregarJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'vendor/jsqr.min.js'; s.onload = () => ok(); s.onerror = () => mal(new Error('Não foi possível carregar o leitor de código QR.')); document.head.appendChild(s); });
     const lerQRDeCanvas = async cv => { await R.carregarJsQR(); const ctx = cv.getContext('2d', { willReadFrequently: true }); const d = ctx.getImageData(0, 0, cv.width, cv.height); const r = window.jsQR(d.data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); return r ? r.data : ''; };
     const aplicarQR = async txt => { try { const u = new URL(txt, location.href); const p = new URLSearchParams(u.hash.split('?')[1] || u.search || ''); if (!p.get('n') && !p.get('c')) return false; R.$('#vf-n').value = p.get('n') || ''; R.$('#vf-c').value = p.get('c') || ''; verificar(); return true; } catch (e) { return false; } };
+    // 2.14.2 (74): verificação pública mínima – sem sessão, pergunta ao serviço da Repartição e
+    // mostra SÓ a autenticidade, o tipo, a data e a entidade emissora (nunca nomes nem valores)
+    const urlScriptPublico = () => { try { return atob((window.SGRH_WEB && window.SGRH_WEB.s) || '').split('').reverse().join(''); } catch (e) { return ''; } };
+    const verificarPublico = async (n, c) => {
+      try {
+        if (window.SGRH_WEB && window.SGRH_WEB.s) {
+          const r = await fetch(urlScriptPublico(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accao: 'verificar_doc', numero: n, codigo: c }) });
+          const o = await r.json();
+          return o && o.ok ? { tipo: o.tipo, data: o.data, entidade: o.entidade } : null;
+        }
+        const r = await fetch('/api/verificar-publico?n=' + encodeURIComponent(n) + '&c=' + encodeURIComponent(c));
+        const o = await r.json();
+        return o && o.ok ? { tipo: o.tipo, data: o.data, entidade: o.entidade } : null;
+      } catch (e) { return null; }
+    };
     const verificar = async () => {
       const n = R.$('#vf-n').value.trim(), c = R.$('#vf-c').value.trim().toUpperCase(), v = R.$('#vf-v').value.trim();
       const res = R.$('#vf-res'); if (!n || !c) { res.innerHTML = '<div class="caixa-info aviso">Indique o número e o código.</div>'; return; }
-      const d = (R.dados.documentos || []).find(x => x.numero === n && x.verificacao === c);
-      if (!d) { res.innerHTML = `<div class="caixa-info perigo">${R.ic('triangle-alert')} <b>Não confere.</b> Não há registo de um documento com este número e este código. Confirme o que escreveu; se estiver certo, o documento não foi emitido por este Serviço ou foi alterado.</div>`; R.iconizar(res); return; }
+      const procurar = () => (R.dados.documentos || []).find(x => x.numero === n && x.verificacao === c);
+      let d = procurar();
+      // 2.14.2 (84): antes de dizer «não confere», sincroniza e procura outra vez – um documento
+      // acabado de emitir noutro computador pode ainda não ter chegado a este aparelho
+      if (!d) {
+        res.innerHTML = `<div class="caixa-info">${R.ic('loader', 'p roda')} A sincronizar e a procurar outra vez…</div>`; R.iconizar(res);
+        try { await R.carregarTudo(); } catch (e) { }
+        try { await R.sincronizarAgora && R.sincronizarAgora(); } catch (e) { }
+        d = procurar();
+      }
+      if (!d) {
+        // 2.14.2 (74): verificação pública mínima, sem sessão nem dados pessoais
+        const pub = await verificarPublico(n, c);
+        if (pub) {
+          res.innerHTML = `<div class="caixa-info ok">${R.ic('badge-check')} <b>Documento autêntico</b> (verificação pública mínima, sem dados pessoais).</div>` +
+            R.dlDados([['Documento', R.esc(pub.tipo || 'Documento emitido pelo SGRH-Marávia')], ['Emitido em', R.fd(pub.data) || '—'], ['Entidade emissora', R.esc(pub.entidade || 'SDEJT de Marávia')]]) +
+            '<p class="mudo">Para ver o funcionário, o mês e a conferência do valor, entre com a sua conta nesta ou noutra Repartição com acesso.</p>';
+          R.iconizar(res); return;
+        }
+        res.innerHTML = `<div class="caixa-info aviso">${R.ic('clock')} <b>Ainda não sincronizado – tente dentro de alguns segundos.</b> Não chegou a este aparelho nenhum registo com este número e este código; pode ser um documento acabado de emitir noutro computador. Espere um instante, sincronize e verifique de novo; se continuar sem registo, confirme o que escreveu – o documento pode não ter sido emitido por este Serviço ou foi alterado.</div>`;
+        R.iconizar(res); return;
+      }
       let valor = '';
       if (v && d.impressaoValores) {
         const liq = parseFloat(v.replace(/\s/g, '').replace(/\./g, '').replace(',', '.'));
@@ -218,15 +266,25 @@
     const st = R.estado.folhasAno = R.estado.folhasAno || anos[0];
     const ano = anos.includes(st) ? st : anos[0];
     const doAno = l.filter(x => x.mes.startsWith(ano));
+    const anosFalta = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(m => !doAno.some(x => +x.mes.slice(5, 7) === m)).map(m => String(m).padStart(2, '0'));
     const meses = R.uniq(doAno.map(x => x.mes)).sort();
     const soma = (a, k) => a.reduce((s, x) => s + (+x[k] || 0), 0);
+    const anoAnt = String(+ano - 1);
+    const doAnt = l.filter(x => x.mes.startsWith(anoAnt));
+    const doAntMes = m => doAnt.filter(x => x.mes.slice(5, 7) === m.slice(5, 7));
+    const varPct = (a, b) => b ? R.pct(a - b, b) : '—';
     box.innerHTML = `<h3>${R.ic('calendar-days')} Folhas por Ano e Mês</h3><div class="accoes" style="justify-content:flex-start;margin-bottom:8px"><select id="fh-ano">${anos.map(a => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select><button class="btn" id="fh-xls">${R.ic('download')} Excel do Ano</button></div>
-      <div class="tabela-env"><table class="tab"><thead><tr><th>Mês</th><th class="num">Orgânicos</th><th class="num">Pessoas</th><th class="num">Bruto (MT)</th><th class="num">Descontos</th><th class="num">Bancários</th><th class="num">Líquido</th></tr></thead><tbody>
-      ${meses.map(m => { const g = doAno.filter(x => x.mes === m); return `<tr><td><details><summary>${R.esc(R.mesExtenso(m))}</summary>${g.map(x => `<div class="mudo" style="font-size:12px">${R.esc(x.organico)} – ${R.esc(x.unidade)}: ${x.n} pessoas, ${R.num(Math.round(x.bruto))} MT bruto</div>`).join('')}</details></td><td class="num">${g.length}</td><td class="num">${soma(g, 'n')}</td><td class="num">${R.num(soma(g, 'bruto'), 2)}</td><td class="num">${R.num(soma(g, 'descontos'), 2)}</td><td class="num">${R.num(soma(g, 'bancarios'), 2)}</td><td class="num">${R.num(soma(g, 'liquido'), 2)}</td></tr>`; }).join('')}
-      <tr class="total"><td>Total de ${ano}</td><td class="num">${R.uniq(doAno.map(x => x.organico)).length}</td><td class="num">—</td><td class="num">${R.num(soma(doAno, 'bruto'), 2)}</td><td class="num">${R.num(soma(doAno, 'descontos'), 2)}</td><td class="num">${R.num(soma(doAno, 'bancarios'), 2)}</td><td class="num">${R.num(soma(doAno, 'liquido'), 2)}</td></tr></tbody></table></div>`;
+      <p class="mudo" style="margin-top:0">Total do ano <b>${ano}</b>: ${R.num(soma(doAno, 'bruto'), 2)} MT brutos · ${R.num(soma(doAno, 'liquido'), 2)} MT líquidos · pessoas pagas por mês: ${meses.map(m => soma(doAno.filter(x => x.mes === m), 'n')).join(', ')}. ${anosFalta.length ? `Meses sem folha guardada em ${ano}: <b>${anosFalta.join(', ')}</b>.` : 'Todos os 12 meses de ' + ano + ' estão guardados.'}</p>
+      <div class="tabela-env"><table class="tab"><thead><tr><th>Mês</th><th class="num">Orgânicos</th><th class="num">Pessoas pagas</th><th class="num">Bruto (MT)</th><th class="num">Descontos</th><th class="num">Bancários</th><th class="num">Líquido</th><th class="num">Bruto em ${anoAnt}</th><th class="num">Variação do bruto</th></tr></thead><tbody>
+      ${meses.map(m => { const g = doAno.filter(x => x.mes === m), ga = doAntMes(m); return `<tr><td><details><summary>${R.esc(R.mesExtenso(m))}</summary>${g.map(x => `<div class="mudo" style="font-size:12px">${R.esc(x.organico)} – ${R.esc(x.unidade)}: ${x.n} pessoas, ${R.num(Math.round(x.bruto))} MT bruto</div>`).join('')}</details></td><td class="num">${g.length}</td><td class="num">${soma(g, 'n')}</td><td class="num">${R.num(soma(g, 'bruto'), 2)}</td><td class="num">${R.num(soma(g, 'descontos'), 2)}</td><td class="num">${R.num(soma(g, 'bancarios'), 2)}</td><td class="num">${R.num(soma(g, 'liquido'), 2)}</td><td class="num">${ga.length ? R.num(soma(ga, 'bruto'), 2) : '—'}</td><td class="num">${ga.length ? varPct(soma(g, 'bruto'), soma(ga, 'bruto')) : '—'}</td></tr>`; }).join('')}
+      <tr class="total"><td>Total de ${ano}${doAnt.length ? ' (com ' + anoAnt + ' ao lado)' : ''}</td><td class="num">${R.uniq(doAno.map(x => x.organico)).length}</td><td class="num">${soma(doAno, 'n')}</td><td class="num">${R.num(soma(doAno, 'bruto'), 2)}</td><td class="num">${R.num(soma(doAno, 'descontos'), 2)}</td><td class="num">${R.num(soma(doAno, 'bancarios'), 2)}</td><td class="num">${R.num(soma(doAno, 'liquido'), 2)}</td><td class="num">${doAnt.length ? R.num(soma(doAnt, 'bruto'), 2) : '—'}</td><td class="num">${doAnt.length ? varPct(soma(doAno, 'bruto'), soma(doAnt, 'bruto')) : '—'}</td></tr></tbody></table></div>
+      <p class="mudo">A coluna «Pessoas pagas» soma as contagens de cada orgânico no mês; ao longo do ano conta cada mês uma vez por pessoa que nessa mês recebeu.</p>`;
     R.iconizar(box);
     box.querySelector('#fh-ano').onchange = e => { R.estado.folhasAno = e.target.value; R.desenharResumoFolhas(box, l); };
-    box.querySelector('#fh-xls').onclick = () => R.exportarExcel('Folhas de salarios ' + ano, [{ nome: 'Por Mês e Orgânico', linhas: [['Mês', 'Orgânico', 'Unidade', 'Pessoas', 'Bruto (MT)', 'Descontos', 'Bancários', 'Líquido']].concat(doAno.slice().sort((a, b) => a.mes.localeCompare(b.mes)).map(x => [x.mes, x.organico, x.unidade, x.n, Math.round(x.bruto * 100) / 100, Math.round(x.descontos * 100) / 100, Math.round(x.bancarios * 100) / 100, Math.round(x.liquido * 100) / 100])) }], { titulo: 'Folhas de salários ' + ano + ' – totais por mês e orgânico' });
+    box.querySelector('#fh-xls').onclick = () => {
+      const linhas = [['Mês', 'Orgânicos', 'Pessoas pagas', 'Bruto (MT)', 'Descontos (MT)', 'Bancários (MT)', 'Líquido (MT)', 'Bruto em ' + anoAnt + ' (MT)', 'Variação do bruto']].concat(meses.map(m => { const g = doAno.filter(x => x.mes === m), ga = doAntMes(m); return [m, g.length, soma(g, 'n'), Math.round(soma(g, 'bruto') * 100) / 100, Math.round(soma(g, 'descontos') * 100) / 100, Math.round(soma(g, 'bancarios') * 100) / 100, Math.round(soma(g, 'liquido') * 100) / 100, ga.length ? Math.round(soma(ga, 'bruto') * 100) / 100 : '', ga.length ? Math.round(100 * (soma(g, 'bruto') - soma(ga, 'bruto')) / soma(ga, 'bruto') * 100) / 100 + '%' : '']; }), [['Total', R.uniq(doAno.map(x => x.organico)).length, soma(doAno, 'n'), Math.round(soma(doAno, 'bruto') * 100) / 100, Math.round(soma(doAno, 'descontos') * 100) / 100, Math.round(soma(doAno, 'bancarios') * 100) / 100, Math.round(soma(doAno, 'liquido') * 100) / 100, doAnt.length ? Math.round(soma(doAnt, 'bruto') * 100) / 100 : '', doAnt.length ? Math.round(100 * (soma(doAno, 'bruto') - soma(doAnt, 'bruto')) / soma(doAnt, 'bruto') * 100) / 100 + '%' : '']]);
+      R.exportarExcel('Folhas de salarios ' + ano, [{ nome: 'Por Mês e Orgânico', linhas }], { titulo: 'Folhas de salários ' + ano + ' – totais por mês, com comparação com ' + anoAnt });
+    };
   };
 })();
 
