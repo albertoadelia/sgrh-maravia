@@ -1,7 +1,16 @@
-/* SGRH-Marávia 2.14.3 – código do serviço de sincronização (script publicado como aplicação Web) */
+/* SGRH-Marávia 2.14.4 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.14.3 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.14.4 – Serviço de sincronização e cópias (Apps Script)
+ * 2.14.4 (S-01): a versão Web já NÃO recebe o segredo («s»). Cada conta recebe uma credencial
+ * própria (HMAC-SHA256 do SEGREDO com «web|<login>|<época>»), e o script recalcula-a, identifica
+ * a conta e o perfil e aplica as permissões DO LADO DO SERVIDOR: leitura de objectos reservados
+ * só para quem tem o acesso; escrita só para quem edita e só nos objectos permitidos; «manifesto»
+ * e «copia» só do programa de computador. A lista de contas e de objectos vem do «contas-web.json»
+ * (publicado pelo programa na mesma pasta, em JSON simples, SEM segredos). A propriedade EPOCA
+ * (por omissão 1) muda quando o segredo muda: a troca de época revoga TODAS as credenciais Web.
+ * Nada disto vê dados: os dados continuam cifrados – o script decide apenas QUEM pode ler ou
+ * gravar cada objecto.
  * 2.14.3 (pedido 99): durante a TRANSIÇÃO dos computadores antigos (2.10, assinatura v1) pode-se
  *       pôr EXIGIR_V2 = false – o script aceita temporariamente os pedidos antigos e conta-os
  *       («legado»); a acção «revisao» diz ao programa o estado (exigirV2 + contagens), para o
@@ -35,7 +44,7 @@ R.codigoAppsScript = () => `/**
  *
  * INSTALAÇÃO
  * 1. Crie uma folha de cálculo (ex.: «SGRH-Marávia – Serviço»); Extensões › Apps Script.
- * 2. Apague o conteúdo, cole este código e altere SEGREDO e NOTIFICAR.
+ * 2. Apague o conteúdo, cole este código e altere SEGREDO e NOTIFICAR (e, se já usou a 2.14.4, confirme a propriedade EPOCA).
  * 3. Implementar › Nova implementação › Aplicação Web · Executar como: Eu ·
  *    Quem tem acesso: Qualquer pessoa. Autorize (Avançadas › Ir para o projecto › Permitir).
  * 4. No SGRH (Configuração › Sincronização) indique: o ID de implementação (AKfycb…),
@@ -66,7 +75,18 @@ function doPost(e) {
     if (d.assinatura2) {
       const c = k => d[k] == null ? '' : String(d[k]);
       const texto2 = ['2', c('accao'), c('nome'), c('sha'), c('ts'), c('pasta'), c('revisaoBase'), c('nonce')].join('|');
-      if (![SEGREDO].concat(SEGREDOS_ANTERIORES).some(sg => igual(hmac(texto2, sg), String(d.assinatura2)))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
+      if (c('u') !== '') {
+        // 2.14.4 (S-01) – pedido da versão Web: credencial PRÓPRIA da conta, não o segredo
+        const ep = Number(c('ep') || '1');
+        const epoca = Number(PropertiesService.getScriptProperties().getProperty('EPOCA') || '1');
+        if (ep !== epoca) return resp({ ok: false, erro: 'credencial revogada (a época mudou) – entre de novo na versão Web' });
+        const cw = hmac('web|' + c('u') + '|' + ep, SEGREDO);
+        if (!igual(hmac(texto2, cw), String(d.assinatura2))) return resp({ ok: false, erro: 'assinatura inválida (credencial diferente)' });
+        const negado = permissoesWeb(d);
+        if (negado) return resp({ ok: false, erro: negado, proibido: true });
+      } else {
+        if (![SEGREDO].concat(SEGREDOS_ANTERIORES).some(sg => igual(hmac(texto2, sg), String(d.assinatura2)))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
+      }
       if (!/^[0-9a-f]{16,64}$/.test(c('nonce'))) return resp({ ok: false, erro: 'pedido sem número único' });
       const cache = CacheService.getScriptCache(), kn = 'n:' + c('pasta').slice(-12) + ':' + d.nonce;
       if (cache.get(kn)) return resp({ ok: false, erro: 'pedido repetido (recusado)' });
@@ -105,6 +125,62 @@ function acessoWeb() {
   const conteudo = f ? Utilities.base64Encode(f.getBlob().getBytes()) : '';
   if (conteudo.length < 90000) cache.put('acesso_web', conteudo, 60);
   return resp({ ok: true, conteudo: conteudo });
+}
+
+// 2.14.4 (S-01) – o registo de contas e de objectos publicado pelo programa (contas-web.json):
+// perfis, acessos reservados, quem edita, e o mapa objecto → colecção/acesso. SEM segredos.
+function registoContasWeb() {
+  const cache = CacheService.getScriptCache(), c = cache.get('contas_web');
+  if (c) { try { return JSON.parse(c); } catch (e) { } }
+  const p = PropertiesService.getScriptProperties().getProperty('PASTA_WEB');
+  if (!p) return null;
+  const f = ficheiro(sub({ pasta: p }, 'Objectos'), 'contas-web.json');
+  if (!f) return null;
+  let reg = null;
+  try { reg = JSON.parse(f.getBlob().getDataAsString()); } catch (e) { return null; }
+  try { cache.put('contas_web', JSON.stringify(reg), 120); } catch (e) { }
+  return reg;
+}
+
+// 2.14.4 (S-01) – o que cada pedido da versão Web pode fazer. Devolve null se for permitido
+// ou o texto do erro. Os dados nunca são vistos: os objectos continuam cifrados.
+function permissoesWeb(d) {
+  const reg = registoContasWeb();
+  if (!reg) return 'a versão Web ainda não está autorizada neste serviço – sincronize uma vez o programa do computador com a versão 2.14.4';
+  if (Number(d.ep) !== Number(reg.epoca || 1)) return 'credencial revogada (a época mudou) – entre de novo na versão Web';
+  const conta = (reg.contas || {})[String(d.u).toLowerCase()];
+  if (!conta || conta.act === false) return 'conta da versão Web desconhecida ou desactivada';
+  const nome = String(d.nome || ''), obj = (reg.obj || {})[nome];
+  const temRes = a => conta.m === true || (conta.res || []).indexOf(a) >= 0;
+  const proprio = nome !== '' && (nome === conta.assist || nome === conta.caixa); // histórico do assistente e caixa DESTE utilizador
+  switch (d.accao) {
+    case 'revisao': case 'ping': case 'versao': case 'sugestao': case 'aviso': case 'assistente':
+      return null;
+    case 'manifesto': // só leitura (o manifesto está cifrado; as permissões aplicam-se aos objectos)
+      return null;
+    case 'obter':
+      if (proprio) return null;
+      if (!obj) return 'objecto não autorizado para a versão Web';
+      if (obj.res && !temRes(obj.res)) return 'sem o acesso necessário a esta informação reservada';
+      return null;
+    case 'guardar':
+      if (proprio) return null;
+      if (!obj) {
+        // objecto novo: o histórico próprio, os pedidos de acesso, e colecções novas de quem edita
+        if (/^assist-[0-9a-f]{24}\\.bin$/.test(nome) || nome === 'pedidos-acesso.bin') return null;
+        if (/^[0-9a-f]{16,32}(\\.[0-9]+)?$/.test(nome) && conta.w === true) return null;
+        return 'escrita não autorizada para a versão Web';
+      }
+      if (obj.w === false) return 'escrita não autorizada para a versão Web';
+      if (obj.res && !temRes(obj.res)) return 'sem o acesso necessário a esta informação reservada';
+      if (obj.c === 'acessoweb' && conta.p !== 'Administrador') return 'só o Administrador publica envelopes';
+      if (obj.c !== 'sistema' && obj.c !== 'pedidos' && conta.w !== true) return 'o seu perfil só permite consultar';
+      return null;
+    case 'manifesto_guardar': case 'copia':
+      return 'acção reservada ao programa de computador';
+    default:
+      return 'acção desconhecida para a versão Web';
+  }
 }
 
 function igual(a, b) { a = String(a); b = String(b); let r = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return r === 0; }

@@ -17,10 +17,10 @@
   const enc = new TextEncoder(), dec = new TextDecoder();
   const MAGIC = enc.encode('SGRHBAK2');
   const PARTE_MAX = 18 << 20;
-  const COLECOES = ['agenda', 'anexos', 'ausencias', 'avaliacoes', 'documentos', 'excepcoes', 'formacoes', 'funcionarios', 'mensagens', 'movimentos', 'planificacao', 'potencial', 'previdencia', 'processos', 'provasVida', 'quadro', 'relatorios', 'remuneracoes', 'requisicoes', 'sugestoes', 'unidades', 'utilizadores'];
-  const PREFIXO = { funcionarios: 'F', unidades: 'U', movimentos: 'M', ausencias: 'A', avaliacoes: 'AV', formacoes: 'FO', requisicoes: 'RQ', quadro: 'Q', documentos: 'D', anexos: 'AX', potencial: 'P', agenda: 'AG', utilizadores: 'UT', planificacao: 'PL', processos: 'PR', excepcoes: 'EX', sugestoes: 'SG', relatorios: 'RL', previdencia: 'PV', provasVida: 'VD', mensagens: 'MS', remuneracoes: 'RM' };
+  const COLECOES = ['agenda', 'anexos', 'ausencias', 'avaliacoes', 'documentos', 'excepcoes', 'formacoes', 'funcionarios', 'mensagens', 'movimentos', 'planificacao', 'potencial', 'previdencia', 'processos', 'provasVida', 'quadro', 'relatorios', 'remuneracoes', 'requisicoes', 'saude', 'sugestoes', 'unidades', 'utilizadores'];
+  const PREFIXO = { funcionarios: 'F', unidades: 'U', movimentos: 'M', ausencias: 'A', avaliacoes: 'AV', formacoes: 'FO', requisicoes: 'RQ', quadro: 'Q', documentos: 'D', anexos: 'AX', potencial: 'P', agenda: 'AG', utilizadores: 'UT', planificacao: 'PL', processos: 'PR', excepcoes: 'EX', sugestoes: 'SG', relatorios: 'RL', previdencia: 'PV', provasVida: 'VD', mensagens: 'MS', remuneracoes: 'RM', saude: 'SD' };
   const NAO_WEB = []; // 2.12 – as mensagens privadas também na Web (continuam cifradas por pessoa)
-  const OBRIG = { funcionarios: ['nome'], unidades: ['nome'], movimentos: ['funcionarioId', 'tipo', 'data'], ausencias: ['funcionarioId', 'tipo', 'inicio'], avaliacoes: ['funcionarioId', 'ano'], formacoes: ['funcionarioId', 'titulo'], requisicoes: ['funcionarioId', 'requisitante', 'dataSaida'], agenda: ['titulo', 'data'], processos: ['especie', 'dataEntrada'], sugestoes: ['titulo', 'descricao'], relatorios: ['titulo', 'de', 'ate'], previdencia: ['funcionarioId', 'tipo'], provasVida: ['funcionarioId', 'ano', 'mes'], remuneracoes: ['funcionarioId', 'mes'], utilizadores: ['utilizador', 'perfil'] };
+  const OBRIG = { funcionarios: ['nome'], unidades: ['nome'], movimentos: ['funcionarioId', 'tipo', 'data'], ausencias: ['funcionarioId', 'tipo', 'inicio'], saude: ['funcionarioId', 'tipo'], avaliacoes: ['funcionarioId', 'ano'], formacoes: ['funcionarioId', 'titulo'], requisicoes: ['funcionarioId', 'requisitante', 'dataSaida'], agenda: ['titulo', 'data'], processos: ['especie', 'dataEntrada'], sugestoes: ['titulo', 'descricao'], relatorios: ['titulo', 'de', 'ate'], previdencia: ['funcionarioId', 'tipo'], provasVida: ['funcionarioId', 'ano', 'mes'], remuneracoes: ['funcionarioId', 'mes'], utilizadores: ['utilizador', 'perfil'] };
   const SENSIVEIS = ['bi', 'biEmissao', 'biValidade', 'biLocal', 'nuit', 'nib', 'banco', 'telefone', 'telefone2', 'email', 'endereco', 'contactoEmergencia', 'nomePai', 'nomeMae', 'estadoCivil', 'observacoes', 'folhaSalario'];
   const SAUDE = ['Licença por doença', 'Junta de saúde'];
   const RESERVADAS = { 'Previdência social': 'previdencia', 'Saúde (confidencial)': 'confidencial', 'Recibo de salário': 'remuneracoes' };
@@ -103,9 +103,11 @@
   const chaveReservadaWeb = ent => {
     if (ent && typeof ent.cif === 'string' && ent.cif.startsWith('res:')) {
       const nome = ent.cif.slice(4);
+      // 2.14.4 (R-01): um objecto reservado só abre com a chave do próprio acesso; se faltar,
+      // não se recorre a outra chave (nem à geral, nem a nada que se derive dela).
       return S.kr && S.kr[nome] ? deB64(S.kr[nome]) : null;
     }
-    return S.chave;
+    return S.chave; // «cg» (ou entradas antigas, durante a transição para «cg»)
   };
   const persistir = col => guardarCifrado('col:' + col, Object.values(S.cols[col] || {}));
   const persistirBase = col => guardarCifrado('base:' + col, Object.values(S.base[col] || {}));
@@ -113,16 +115,21 @@
 
   /* ---------------- nuvem ---------------- */
   const pedidoNuvem = async (corpo) => {
+    if (!S.cw) throw new Error('A sessão é de uma versão antiga da Web (a 2.14.4 traz credenciais próprias por conta). Termine a sessão e volte a entrar.');
     const ts = String(Math.floor(Date.now() / 1000));
     corpo.ts = ts; corpo.pasta = S.lig.p; corpo.sistema = 'SGRH-Maravia'; corpo.versaoSistema = W.versao + '-web';
-    corpo.assinatura = await hmacHex(S.lig.s, [corpo.accao || '', corpo.nome || '', corpo.sha || '', ts].join('|'));
+    /* 2.14.4 (S-01): cada conta assina com a SUA credencial («cw»), nunca com o segredo da
+       nuvem; o serviço recalcula a credencial e aplica as permissões do lado do servidor. */
+    corpo.u = S.sess ? S.sess.login : '';
+    corpo.ep = S.ep || 1;
+    corpo.assinatura = await hmacHex(S.cw, [corpo.accao || '', corpo.nome || '', corpo.sha || '', ts].join('|'));
     const campo = k => corpo[k] == null ? '' : String(corpo[k]);
     let ultimo;
     for (let t = 0; t < 3; t++) {
       if (t) await new Promise(r => setTimeout(r, t * t * 3000));
       // 2.11 – assinatura canónica (v2) com número único por tentativa
       corpo.nonce = aleat(12);
-      corpo.assinatura2 = await hmacHex(S.lig.s, ['2', campo('accao'), campo('nome'), campo('sha'), campo('ts'), campo('pasta'), campo('revisaoBase'), campo('nonce')].join('|'));
+      corpo.assinatura2 = await hmacHex(S.cw, ['2', campo('accao'), campo('nome'), campo('sha'), campo('ts'), campo('pasta'), campo('revisaoBase'), campo('nonce')].join('|'));
       let r; try { r = await fetchOriginal(S.lig.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo), redirect: 'follow' }); }
       catch (e) { ultimo = new Error('Sem ligação à Internet (ou o serviço da nuvem não respondeu).'); continue; }
       const txt = await r.text(); let o;
@@ -225,7 +232,7 @@
   };
   const colecoesDaSessao = () => COLECOES.filter(c => !NAO_WEB.includes(c) && (c !== 'previdencia' || temAcesso('previdencia') || temAcesso('confidencial')) && (c !== 'remuneracoes' || temAcesso('remuneracoes')));
   /* 2.14.3 (54): colecções com chave própria na nuvem */
-  const colecaoReservadaWeb = col => col === 'remuneracoes' || col === 'previdencia' ? col : null;
+  const colecaoReservadaWeb = col => col === 'remuneracoes' || col === 'previdencia' || col === 'saude' ? col : null; // 2.14.4 (R-01): a Saúde também é reservada
   let syncEmCurso = null;
   const sincronizar = (motivo, aoProgresso) => syncEmCurso || (syncEmCurso = (async () => {
     S.sync = { activa: true, fase: 'a ligar', pct: 2, inicio: agora() };
@@ -255,12 +262,13 @@
             if (!kRes) { // 2.14.3 (54): sem a chave do acesso, os dados reservados não são pedidos nem obtidos
               remoto = base;
             } else {
-              remoto = paraMapa(JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes, kRes)))); resumo.recebidos++;
+              try { remoto = paraMapa(JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes, kRes)))); resumo.recebidos++; }
+              catch (x) { /* 2.14.4 (R-01): entradas ainda sem marca (modelo antigo) abrem com a chave-mestra, que a Web já não tem – o programa regrava com a chave geral; fica para a próxima */ remoto = base; }
             }
           }
           if (!ent && !Object.keys(base).length && !Object.keys(local).length) continue;
           const [fundido, cf] = fundir(col, base, local, remoto);
-          const claroTxt = serializar(fundido);
+          let claroTxt = serializar(col === 'ausencias' ? cascasSaude(fundido) : fundido); // 2.14.4 (R-01): a colecção geral nunca leva pormenores de saúde
           if (claroTxt !== serializar(local)) { S.cols[col] = structuredClone(fundido); await persistir(col); }
           if (cf.length) { S.conflitos.push(...cf); await guardarCifrado('conflitos', S.conflitos.slice(-500)); resumo.conflitos += cf.length; }
           const claro = enc.encode(claroTxt), novoSha = await sha256hex(claro);
@@ -273,7 +281,7 @@
             const obj = (ent && ent.obj) || aleat(16);
             const cif = await cifrar(kCol, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
             for (let pi = 0; pi < partes; pi++) { const pedaco = cif.subarray(pi * PARTE_MAX, (pi + 1) * PARTE_MAX); await pedidoNuvem({ accao: 'guardar', nome: partes > 1 ? `${obj}.${pi}` : obj, sha: await sha256hex(pedaco), conteudo: b64(pedaco) }); }
-            man.entradas[k] = Object.assign({ sha: novoSha, obj, partes, tam: claro.length, mod: agora(), disp }, sub ? { cif: 'res:' + sub } : {});
+            man.entradas[k] = Object.assign({ sha: novoSha, obj, partes, tam: claro.length, mod: agora(), disp }, sub ? { cif: 'res:' + sub } : { cif: 'cg' }); // 2.14.4 (R-01): marca «cg»
             mudou = true; resumo.enviados++;
           }
           S.base[col] = structuredClone(fundido); await persistirBase(col);
@@ -576,7 +584,7 @@
     const k = await chaveSessao(false);
     const n = crypto.getRandomValues(new Uint8Array(12));
     // 2.14.3 (54): as chaves reservadas da conta («kr») seguem no mesmo envelope cifrado da sessão
-    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave), kr: S.kr ? Object.fromEntries(Object.entries(S.kr).map(([x, y]) => [x, b64(y)])) : null, mp: S.msgPriv ? b64(S.msgPriv) : '' }))));
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave), kr: S.kr ? Object.fromEntries(Object.entries(S.kr).map(([x, y]) => [x, b64(y)])) : null, cw: S.cw || '', ep: S.ep || 1, cp: S.cp || '', mp: S.msgPriv ? b64(S.msgPriv) : '' })))); // 2.14.4 (S-01)
     sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 2, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada, quando: S.quandoSessao || '' }));
   };
   const restaurarSessao = async () => {
@@ -587,7 +595,8 @@
       catch (e) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
     }
     if (!s.lig || !s.k) return false;
-    S.lig = s.lig; S.chave = deB64(s.k); S.kr = s.kr ? Object.fromEntries(Object.entries(s.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null; S.quandoSessao = s.quando || '';
+    if (!s.cw) { sessionStorage.removeItem('sgrh-web-sessao'); return false; } // 2.14.4 (S-01): sessões antigas (com o segredo) deixam de valer
+    S.lig = s.lig; S.chave = deB64(s.k); S.kr = s.kr ? Object.fromEntries(Object.entries(s.kr).map(([x, y]) => [x, deB64(y)])) : null; S.cw = s.cw; S.ep = s.ep || 1; S.cp = s.cp || ''; S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null; S.quandoSessao = s.quando || '';
     await carregarLocal();
     const u = S.cols.utilizadores[s.uid]; if (!u || u.activo === false) return false;
     // 2.14.3 (69): sessão terminada pelo Administrador (Terminar Sessões) já não volta a entrar
@@ -614,7 +623,11 @@
     if (!p) { envs = await obterEnvelopes(true); p = await abrirEnvelope(envs[id], senha); }
     const falhar = () => { const t = tentativas(); t.push(Date.now()); localStorage.setItem('sgrh-web-tent', JSON.stringify(t)); return [401, { erro: Object.keys(envs).length ? 'Utilizador ou palavra-passe incorrectos. (Se a conta é nova ou mudou a palavra-passe há pouco, entre uma vez no programa do computador.)' : 'Esta versão Web ainda não tem contas com acesso: o Administrador máximo deve preparar a pasta do site no programa do computador.' }]; };
     if (!p || p.u !== login) return falhar();
-    S.lig = { url: p.url, p: p.p, s: p.s }; S.chave = deB64(p.k); S.kr = p.kr ? Object.fromEntries(Object.entries(p.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = (await sha256hex(enc.encode(p.p))).slice(0, 10);
+    if (p.v !== 4) return [409, { erro: 'Este envelope é do modelo antigo (2.14.3). O programa do computador substitui-o pelo novo (v4) na primeira sincronização com a 2.14.4 – depois volte a publicar a versão Web ou entre pela nuvem.' }];
+    // 2.14.4 (R-01/S-01): a Web recebe «kg» (chave geral), «kr» (só os acessos da conta),
+    // «cw» (credencial própria) e «cp» (chave dos pedidos de acesso). NUNCA «k» nem «s».
+    S.lig = { url: p.url, p: p.p }; S.chave = deB64(p.kg); S.kr = p.kr ? Object.fromEntries(Object.entries(p.kr).map(([x, y]) => [x, deB64(y)])) : null;
+    S.cw = String(p.cw || ''); S.ep = +p.ep || 1; S.cp = String(p.cp || ''); S.ns = (await sha256hex(enc.encode(p.p))).slice(0, 10);
     S.quandoSessao = agora();
     const temLocal = await carregarLocal();
     if (!temLocal || !Object.keys(S.cols.utilizadores).length) {
@@ -659,7 +672,7 @@
   };
 
   /* ---------------- 2.13: pedidos de acesso também na versão Web (o mesmo objecto cifrado da nuvem) ---------------- */
-  const chavePedidos = async () => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(S.lig.s + '|pedidos-acesso|v1')));
+  const chavePedidos = async () => { if (S.cp) return new Uint8Array(String(S.cp).match(/../g).map(h => parseInt(h, 16))); return new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(S.lig.s + '|pedidos-acesso|v1'))); }; // 2.14.4 (S-01): a chave vem no envelope («cp»)
   const codigoInstituicao = async () => { const h = await hmacHex(S.lig.s, 'codigo-instituicao|v1'); return String(parseInt(h.slice(0, 8), 16) % 1000000).padStart(6, '0'); };
   // 2.14 – controlo de versão: guarda-se o resumo do que se leu; ao gravar, o script recusa se outro aparelho gravou entretanto
   const lerPedidos = async () => { const o = await pedidoNuvem({ accao: 'obter', nome: 'pedidos-acesso.bin' }); if (!o.conteudo) { S._shaPed = ''; return []; } const b = deB64(o.conteudo); S._shaPed = await sha256hex(b); return JSON.parse(dec.decode(await decifrar(await chavePedidos(), b))) || []; };
@@ -842,11 +855,12 @@
     if (col === 'utilizadores') return S.sess.perfil === 'Administrador';
     if (col === 'mensagens') return false;
     if (col === 'previdencia') return temAcesso('previdencia') || temAcesso('confidencial');
+    if (col === 'saude') return temAcesso('previdencia'); // 2.14.4 (R-01)
     if (col === 'remuneracoes') return temAcesso('remuneracoes');
     if (S.sess.perfil === 'Consulta' && ['avaliacoes', 'requisicoes', 'excepcoes', 'processos', 'relatorios'].includes(col)) return false;
     return true;
   };
-  const acessoDoc = (col, d) => col === 'remuneracoes' ? 'remuneracoes' : col === 'previdencia' ? (d.confidencial === true ? 'confidencial' : 'previdencia') : col === 'anexos' ? (RESERVADAS[d.categoria] || '') : '';
+  const acessoDoc = (col, d) => col === 'remuneracoes' ? 'remuneracoes' : col === 'saude' ? 'previdencia' : col === 'previdencia' ? (d.confidencial === true ? 'confidencial' : 'previdencia') : col === 'anexos' ? (RESERVADAS[d.categoria] || '') : ''; // 2.14.4 (R-01): saude
   const docVisivel = (col, d) => { if (col === 'sugestoes' && S.sess.perfil === 'Consulta') return d.criadoPor === S.sess.login; const a = acessoDoc(col, d); return a ? temAcesso(a) : true; };
   const redigir = (col, d, perfil) => {
     if (col === 'utilizadores') { const o = Object.assign({}, d); ['hash', 'salt', 'chavePrivCif', 'salMsg'].forEach(k => delete o[k]); return o; }
@@ -857,6 +871,35 @@
     const o = redigir(col, d, S.sess.perfil);
     if (col === 'ausencias' && SAUDE.includes(o.tipo) && !temAcesso('previdencia')) { const c = Object.assign({}, o); delete c.observacoes; delete c.documento; delete c.motivo; c.tipo = 'Licença (motivo reservado)'; c.reservado = true; return c; }
     return o;
+  };
+  /* 2.14.4 (R-01): pormenores de saúde na colecção reservada «saude», como no programa */
+  const SAUDE_CASCA = 'Licença (motivo reservado)';
+  const CAMPOS_SAUDE = ['motivo', 'observacoes', 'documento'];
+  const eSaudeWeb = d => !!d && (d.reservado === true || SAUDE.includes(String(d.tipo || '')) || String(d.tipo || '') === SAUDE_CASCA);
+  const separarSaudeWeb = d => {
+    if (!eSaudeWeb(d) || !SAUDE.includes(String(d.tipo || ''))) return [d, null];
+    const casca = Object.assign({}, d); CAMPOS_SAUDE.forEach(k => delete casca[k]);
+    casca.tipo = SAUDE_CASCA; casca.reservado = true;
+    const det = { id: d.id, funcionarioId: d.funcionarioId, tipo: d.tipo };
+    CAMPOS_SAUDE.forEach(k => { if (d[k] != null) det[k] = d[k]; });
+    if (d.criadoEm != null) det.criadoEm = d.criadoEm;
+    if (d.actualizadoEm != null) det.actualizadoEm = d.actualizadoEm;
+    return [casca, det];
+  };
+  const juntarSaudeWeb = (casca, det) => {
+    if (!det) return casca;
+    const o = Object.assign({}, casca); ['tipo'].concat(CAMPOS_SAUDE).forEach(k => { if (det[k] != null && det[k] !== '') o[k] = det[k]; });
+    delete o.reservado; return o;
+  };
+  // a colecção geral nunca leva pormenores de saúde (defesa em profundidade no envio)
+  const cascasSaude = mapa => { const o = {}; Object.entries(mapa || {}).forEach(([id, d]) => { if (eSaudeWeb(d) && SAUDE.includes(String(d.tipo || ''))) { const [c] = separarSaudeWeb(d); o[id] = c; } else o[id] = d; }); return o; };
+  const ausenciasComSaude = () => {
+    const out = Object.values(S.cols.ausencias || {}).map(d => d);
+    if (temAcesso('previdencia')) {
+      out.forEach((d, i) => { const det = (S.cols.saude || {})[d.id]; if (det && eSaudeWeb(d)) out[i] = juntarSaudeWeb(d, det); });
+      Object.entries(S.cols.saude || {}).forEach(([id, det]) => { if (!(S.cols.ausencias || {})[id]) out.push(det); });
+    }
+    return out.sort((a, b) => String(a.id) < String(b.id) ? -1 : 1);
   };
   const publicUser = u => { const o = redigir('utilizadores', u); if (o.mudarSenha === true && o.senhaDefinidaPor !== 'administrador') o.mudarSenha = false; return o; };
   const podeEscrever = col => {
@@ -908,12 +951,16 @@
     const sal = crypto.getRandomValues(new Uint8Array(16));
     return { hash: hex(await pbkdf2(senha, sal, ITER_SENHA)), salt: hex(sal), iteracoes: ITER_SENHA };
   };
+  /* 2.14.4 (R-01): a Web já NÃO deriva chaves reservadas (não tem a chave-mestra). As chaves
+     entregues num envelope novo são só as que a PRÓPRIA conta recebeu («S.kr»), filtradas pelos
+     acessos da conta nova – nunca se concede o que quem criou não tem. */
   const krDeConta = async u => {
     const acessos = Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean);
     const contaTem = a => u.maximo === true || acessos.includes(a);
     const kr = {};
-    if (contaTem('remuneracoes')) kr.remuneracoes = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|remuneracoes'));
-    if (contaTem('previdencia') || contaTem('confidencial')) kr.previdencia = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|previdencia'));
+    if (contaTem('remuneracoes') && S.kr && S.kr.remuneracoes) kr.remuneracoes = S.kr.remuneracoes;
+    if ((contaTem('previdencia') || contaTem('confidencial')) && S.kr && S.kr.previdencia) kr.previdencia = S.kr.previdencia;
+    if (contaTem('previdencia') && S.kr && S.kr.saude) kr.saude = S.kr.saude;
     return Object.keys(kr).length ? kr : null;
   };
   /* envelope com o desenho do ponto 0: fora da cifra só o sal (su) e as iterações (it) da conta;
@@ -922,7 +969,7 @@
     const salWeb = crypto.getRandomValues(new Uint8Array(16)), n = crypto.getRandomValues(new Uint8Array(12));
     const k = await pbkdf2(hashHex, salWeb, 310000);
     const kr = await krDeConta(u);
-    const claro = goJSON({ url: S.lig.url, p: S.lig.p, s: S.lig.s, k: b64(S.chave), u: String(u.utilizador).toLowerCase(), v: 3, kr: kr || undefined });
+    const claro = goJSON({ url: S.lig.url, p: S.lig.p, kg: b64(S.chave), u: String(u.utilizador).toLowerCase(), v: 4, ep: S.ep || 1, cw: S.cw || '', cp: S.cp || undefined, kr: kr || undefined }); // 2.14.4 (R-01/R-04): modelo v4, sem «k» nem «s»
     const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: enc.encode('SGRH-WEB-1') }, await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt']), enc.encode(claro)));
     return { s: b64(salWeb), n: b64(n), c: b64(c), t: agora(), su: String(u.salt), it: iter };
   };
@@ -1074,18 +1121,20 @@
     let m;
     if (cam === '/api/tudo') {
       const out = {};
-      COLECOES.forEach(c => { out[c] = !colVisivel(c) ? [] : Object.values(S.cols[c] || {}).filter(d => !(c === 'anexos' && S.sess.perfil === 'Consulta' && d.categoria !== 'Fotografia') && docVisivel(c, d)).map(d => redigirSessao(c, d)); });
+      COLECOES.forEach(c => { out[c] = !colVisivel(c) ? [] : (c === 'ausencias' ? ausenciasComSaude() : Object.values(S.cols[c] || {})).filter(d => !(c === 'anexos' && S.sess.perfil === 'Consulta' && d.categoria !== 'Fotografia') && docVisivel(c, d)).map(d => c === 'ausencias' ? redigirSessao(c, d) : redigirSessao(c, d)); }); // 2.14.4 (R-01): ausências com os pormenores de saúde para quem tem o acesso
       out.configuracao = cfgSessao(); out.perfil = S.sess.perfil;
       return R200(out);
     }
     if ((m = cam.match(/^\/api\/col\/([A-Za-z]+)$/))) {
       const col = m[1]; if (!PREFIXO[col]) return ERR(404, 'Colecção desconhecida');
-      if (met === 'GET') { if (!colVisivel(col)) return ERR(403, 'Sem permissão'); return R200(Object.values(S.cols[col] || {}).filter(d => docVisivel(col, d)).map(d => redigirSessao(col, d)).sort((a, b) => String(a.id) < String(b.id) ? -1 : 1)); }
+      if (met === 'GET') { if (!colVisivel(col)) return ERR(403, 'Sem permissão'); if (col === 'ausencias') return R200(ausenciasComSaude()); return R200(Object.values(S.cols[col] || {}).filter(d => docVisivel(col, d)).map(d => redigirSessao(col, d)).sort((a, b) => String(a.id) < String(b.id) ? -1 : 1)); } // 2.14.4 (R-01)
       if (!podeEscrever(col)) return ERR(403, 'O seu perfil não permite alterar estes dados.');
       const docs = Array.isArray(corpo) ? corpo : [corpo];
       if (col === 'utilizadores') return await gerirContas(docs); // 2.14.3 (69): gestão de contas na Web
       const anteriores = {}, regs = [], saved = [];
+      let saudeMudou = false; // 2.14.4 (R-01)
       S.cols[col] = S.cols[col] || {};
+      S.cols.saude = S.cols.saude || {};
       try {
         docs.forEach((d, i) => {
           let id = d.id ? String(d.id) : ''; if (id && !/^[A-Za-z0-9_\-]{1,64}$/.test(id)) throw new Error(`Registo ${i + 1}: identificador inválido`);
@@ -1099,8 +1148,14 @@
           validar(col, d);
           if (old && !(id in anteriores)) anteriores[id] = old;
           regs.push([old ? 'actualizar' : 'criar', id, d, old ? diff(old, d) : null]);
-          S.cols[col][id] = d; saved.push(redigir(col, d, S.sess.perfil));
+          if (col === 'ausencias') {
+            // 2.14.4 (R-01): o pormenor de saúde vai para a colecção reservada «saude»
+            const [casca, det] = separarSaudeWeb(d);
+            if (det) { S.cols.saude = S.cols.saude || {}; S.cols.saude[id] = det; saudeMudou = true; } else if ((S.cols.saude || {})[id]) { delete S.cols.saude[id]; saudeMudou = true; }
+            S.cols[col][id] = casca; saved.push(redigir(col, temAcesso('previdencia') && det ? juntarSaudeWeb(casca, det) : casca, S.sess.perfil));
+          } else { S.cols[col][id] = d; saved.push(redigir(col, d, S.sess.perfil)); }
         });
+        if (saudeMudou) await persistir('saude'); // 2.14.4 (R-01): o pormenor de saúde fica cifrado e separado
       } catch (e) {
         regs.forEach(([ac, id]) => { if (ac === 'criar') delete S.cols[col][id]; });
         Object.entries(anteriores).forEach(([id, d]) => { S.cols[col][id] = d; });
@@ -1126,6 +1181,7 @@
       if (!podeEscrever(col)) return ERR(403, 'O seu perfil não permite eliminar dados.');
       const gestor = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior';
       if ((col === 'utilizadores' && S.sess.perfil !== 'Administrador') || (['funcionarios', 'unidades'].includes(col) && !gestor)) return ERR(403, 'Só o Administrador pode eliminar este tipo de registo.');
+      if (col === 'ausencias' && (S.cols.saude || {})[id]) { delete S.cols.saude[id]; await persistir('saude'); } // 2.14.4 (R-01)
       if (col === 'utilizadores') {
         // 2.14.3 (69): eliminar contas na Web, só o Administrador máximo e com confirmação
         if (!S.sess.maximo) return ERR(403, 'Só o Administrador máximo elimina contas.');
