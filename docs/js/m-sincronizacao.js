@@ -167,7 +167,12 @@ R.rota('/sincronizacao', async function (el) {
   el.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => {
     el.querySelectorAll('[data-sy]').forEach(x => x.classList.toggle('prim', x === b));
     ['estado', 'ligacao', 'actualizacoes', 'ajuda'].forEach(t => { const d = R.$('#sy-tab-' + t); if (d) d.classList.toggle('oculto', t !== b.dataset.sy); });
+    try { sessionStorage.setItem('sgrh-sy-tab', b.dataset.sy); } catch (e) { }
   });
+  let tabInicial = 'estado';
+  try { tabInicial = sessionStorage.getItem('sgrh-sy-tab') || 'estado'; } catch (e) { }
+  const botoInicial = el.querySelector(`[data-sy="${tabInicial}"]`);
+  if (botoInicial) botoInicial.click();
   R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
   R.desenharActualizacoes(R.$('#sy-act'), max);
   if (!adm) return;
@@ -189,7 +194,7 @@ R.rota('/sincronizacao', async function (el) {
   };
   R.$('#sy-env').onclick = e => chamar(e.target, '/api/integracao/enviar', x => x.enviadas + ' sugestão(ões) enviada(s).');
   R.$('#sy-copia').onclick = e => chamar(e.target, '/api/integracao/copia', x => 'Cópia cifrada enviada: ' + R.esc(x.ficheiro));
-  R.$('#sy-cod').onclick = () => R.modal({ titulo: 'Código do Script de Sincronização', largura: 'mlargo', corpo: `<p class="mudo" style="margin-top:0">Siga as instruções do ficheiro LEIA-ME. Use o mesmo segredo partilhado aqui e no código.</p><pre class="codigo" style="max-height:55vh;overflow:auto">${R.esc(R.codigoAppsScript())}</pre>`, botoes: [{ l: 'Copiar', acc: async () => { await navigator.clipboard.writeText(R.codigoAppsScript()); R.aviso('Código copiado.', 'ok'); return false; } }, { l: 'Transferir .gs', acc: () => { R.baixar('SGRH-Sincronizacao.gs', R.codigoAppsScript(), 'text/plain;charset=utf-8'); return false; } }, { l: 'Fechar', v: null }] });
+  R.$('#sy-cod').onclick = () => R.modal({ titulo: 'Código do Script de Sincronização', largura: 'mlargo', corpo: '<div class="caixa-info aviso"><b>Antes de colar:</b> abra o editor antigo, Seleccione tudo (Ctrl+A), apague, confirme que ficou vazio e cole uma só vez. Isto evita «SEGREDO already declared».</div>', botoes: [{ l: 'Copiar Código', cls: 'prim', acc: async () => { const r = await R.api('/api/sync/codigo'); await navigator.clipboard.writeText(r.codigo); R.aviso('Código copiado com SEGREDO e NOTIFICAR já preenchidos. O segredo não foi mostrado.', 'ok'); return false; } }, { l: 'Fechar', v: null }] });
   R.$('#sy-chave').onclick = async () => {
     const texto = await R.pedirChave('Importar a chave de outro computador', 'A chave actual fica guardada como «anterior». Depois da importação, a próxima sincronização envia e recebe tudo de novo.');
     if (!texto) return;

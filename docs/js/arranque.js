@@ -15,14 +15,14 @@ R.mostrarEntrada = function (msg) {
   e.innerHTML = `${R.arteEntrada()}<div class="entrada-form"><form class="cartao-entrada" id="f-entrar"><h2>Entrar</h2><p class="mudo" style="margin-top:0">Use as suas credenciais do SGRH.</p>
    ${msg ? `<div class="caixa-info aviso">${R.esc(msg)}</div>` : ''}
    ${R.estadoServidor && R.estadoServidor.https === false && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost' ? '<div class="caixa-info perigo">Ligação sem cifra. Use o endereço https:// indicado pelo Administrador.</div>' : ''}
-   <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" enterkeyhint="go" required></div></div>
+   <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" enterkeyhint="go" required><div id="e-erro" class="erro-campo" role="alert" aria-live="polite"></div></div></div>
    <button class="btn prim" style="width:100%;justify-content:center;margin-top:18px;padding:11px">${R.ic('log-out')} Entrar</button>
    <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div></form></div>`;
   R.$('#e-u').focus();
   R.$('#f-entrar').onsubmit = async ev => {
     ev.preventDefault();
-    try { const r = await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: R.$('#e-u').value, senha: R.$('#e-s').value } }); R.eu = r.eu; try { const em = R.$('#e-emp'); if (em && em.checked) sessionStorage.setItem('sgrh-emprestado', '1'); else sessionStorage.removeItem('sgrh-emprestado'); } catch (e) { } await R.iniciarApp(); }
-    catch (err) { R.aviso(err.message, 'erro'); R.$('#e-s').select(); }
+    try { R.$('#e-erro').textContent = ''; R.$('#e-s').removeAttribute('aria-invalid'); const r = await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: R.$('#e-u').value, senha: R.$('#e-s').value } }); R.eu = r.eu; try { const em = R.$('#e-emp'); if (em && em.checked) sessionStorage.setItem('sgrh-emprestado', '1'); else sessionStorage.removeItem('sgrh-emprestado'); } catch (e) { } await R.iniciarApp(); if (r.tentativasFalhadas) setTimeout(() => R.aviso(`Houve ${r.tentativasFalhadas} tentativa${r.tentativasFalhadas === 1 ? '' : 's'} falhada${r.tentativasFalhadas === 1 ? '' : 's'} às ${R.esc(r.ultimaTentativaFalhada || '--:--')}.`, 'info'), 250); }
+    catch (err) { const erro = R.$('#e-erro'); if (erro) { erro.textContent = err.message; R.$('#e-s').setAttribute('aria-invalid', 'true'); } R.$('#e-s').select(); }
   };
 };
 

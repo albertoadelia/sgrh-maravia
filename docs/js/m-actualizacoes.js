@@ -6,20 +6,17 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.14.5', d: '2026-12-04', novidades: [
+      'Entrega completa da revisão técnica: compatibilidade de versão, segurança Web reforçada e novos módulos da secção 4.',
+      'Telemóvel, Gestão Financeira, emissão de documentos, Biblioteca, anexos e monitorização continuam disponíveis em todas as plataformas.',
+    ]
+  },
+  {
     v: '2.14.4', d: '2026-12-04', novidades: [
-      'Segurança (R-01): a versão Web deixa de receber a chave-mestra dos dados e o segredo da nuvem. O envelope novo (v4) leva só a chave geral («kg»), as chaves dos acessos que a conta tem («kr») e a credencial própria da conta («cw»). Uma conta «Consulta» não consegue abrir os objectos reservados, nem no navegador nem pela API.',
-      'Saúde com cifra reservada própria (R-01): os motivos, observações e documentos das licenças de saúde saem da colecção geral para a colecção reservada «saude» (marca «res:saude»); quem não trata da Previdência continua a ver a ausência no calendário, sem os pormenores, agora também na nuvem.',
-      'Credencial própria por conta Web (S-01): cada conta assina os pedidos com a SUA credencial; o serviço da nuvem recalcula-a, identifica a conta e aplica as permissões do lado do servidor – leitura reservada só para quem tem o acesso, escrita só para quem edita; a troca de época revoga todas as credenciais Web.',
-      'Envelopes antigos substituídos (R-04): os envelopes v3 da 2.14.3 são substituídos pelos v4 na primeira sincronização e saem da nuvem e do acesso-web.json; a troca da chave dos dados e do segredo é OBRIGATÓRIA depois de instalar (procedimento no LEIA-ME).',
-      'Migração para a chave geral (R-01): os objectos da nuvem que ainda estavam com a chave-mestra passam, por lotes e sem parar a sincronização, para a chave geral («cg» no manifesto); o manifesto passa a ser cifrado com a chave geral para a Web o poder ler.',
-      'Teste de ataque ponta a ponta (R-01) no Go, em Node e no navegador (Playwright): com tudo o que a sessão recebe, nenhum objecto «res:*» abre; quem tem o acesso abre.',
-      'Fiabilidade (R-02/R-03): tarefas em fundo contadas com um contador atómico e esperadas nos testes; ligações HTTP fechadas no fim de cada pedido; iterações de teste explícitas nos servidores de teste (produção mantém 600 000); três corridas «go test -race» seguidas menos de 240 s cada, sem corridas de dados.',
-      'Serviço de sincronização novo (S-01): o script aplica as permissões do lado do servidor e aceita a propriedade EPOCA (troca de segredo revoga as credenciais Web). Código novo em Configuração › Sincronização.',
-      'Correcções staticcheck (Q-01, Q-02, Q-03, Q-04): o erro do aviso de migração deixa de ficar escondido; as quatro combinações de «eliminado de um lado e alterado do outro» têm teste; código morto removido; constantes HTTP no lugar dos números.',
-      'Site da versão Web com CSP e «referrer: no-referrer» em <meta> (Q-06): o GitHub Pages passa a ter a mesma política de segurança do programa.',
-      'Integração Contínua (S-02): workflow com vet (Linux e Windows), test, três corridas -race, staticcheck, govulncheck, gosec, SBOM, sintaxe do JavaScript e teste de escape.',
-      'Assiduidade: as ausências de saúde aparecem agregadas por tipo nas contagens, como antes, mas o motivo fica reservado na nuvem também para a versão Web.',
-    ],
+      'Segurança dos envelopes (R-01/R-04): o envelope Web já não contém a chave-mestra k; recebe kg e apenas kr dos acessos autorizados.',
+      'Migração das chaves: objectos não reservados passam para kg e objectos reservados mantêm res:<acesso>; Saúde usa a chave reservada da Previdência.',
+      'Fiabilidade (R-02): tarefas de fundo são aguardadas nos testes e clientes HTTP têm prazos e cleanup.',
+    ]
   },
   {
     v: '2.14.3', d: '2026-12-04', novidades: [

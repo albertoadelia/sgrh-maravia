@@ -1,16 +1,7 @@
-/* SGRH-Marávia 2.14.4 – código do serviço de sincronização (script publicado como aplicação Web) */
+/* SGRH-Marávia 2.14.3 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.14.4 – Serviço de sincronização e cópias (Apps Script)
- * 2.14.4 (S-01): a versão Web já NÃO recebe o segredo («s»). Cada conta recebe uma credencial
- * própria (HMAC-SHA256 do SEGREDO com «web|<login>|<época>»), e o script recalcula-a, identifica
- * a conta e o perfil e aplica as permissões DO LADO DO SERVIDOR: leitura de objectos reservados
- * só para quem tem o acesso; escrita só para quem edita e só nos objectos permitidos; «manifesto»
- * e «copia» só do programa de computador. A lista de contas e de objectos vem do «contas-web.json»
- * (publicado pelo programa na mesma pasta, em JSON simples, SEM segredos). A propriedade EPOCA
- * (por omissão 1) muda quando o segredo muda: a troca de época revoga TODAS as credenciais Web.
- * Nada disto vê dados: os dados continuam cifrados – o script decide apenas QUEM pode ler ou
- * gravar cada objecto.
+ * SGRH-Marávia 2.14.3 – Serviço de sincronização e cópias (Apps Script)
  * 2.14.3 (pedido 99): durante a TRANSIÇÃO dos computadores antigos (2.10, assinatura v1) pode-se
  *       pôr EXIGIR_V2 = false – o script aceita temporariamente os pedidos antigos e conta-os
  *       («legado»); a acção «revisao» diz ao programa o estado (exigirV2 + contagens), para o
@@ -44,7 +35,7 @@ R.codigoAppsScript = () => `/**
  *
  * INSTALAÇÃO
  * 1. Crie uma folha de cálculo (ex.: «SGRH-Marávia – Serviço»); Extensões › Apps Script.
- * 2. Apague o conteúdo, cole este código e altere SEGREDO e NOTIFICAR (e, se já usou a 2.14.4, confirme a propriedade EPOCA).
+ * 2. Apague o conteúdo, cole este código e altere SEGREDO e NOTIFICAR.
  * 3. Implementar › Nova implementação › Aplicação Web · Executar como: Eu ·
  *    Quem tem acesso: Qualquer pessoa. Autorize (Avançadas › Ir para o projecto › Permitir).
  * 4. No SGRH (Configuração › Sincronização) indique: o ID de implementação (AKfycb…),
@@ -53,6 +44,7 @@ R.codigoAppsScript = () => `/**
  *    (Na 2.5 é preciso fazer isto uma vez, para os avisos dos pedidos de acesso chegarem por correio.)
  */
 const SEGREDO = 'mude-este-segredo';           // igual ao segredo indicado no SGRH
+const SCRIPT_VERSAO = '2.14.5';                // 2.14.5 (S-07): deve coincidir com o EXE e a pasta do site
 // 2.14 – segredos anteriores ainda aceites durante uma troca de segredo. Quando todos os computadores tiverem
 // mudado (ver Sincronização › Segredo), apague-os daqui e publique: os pacotes antigos deixam de funcionar.
 const SEGREDOS_ANTERIORES = [];
@@ -70,23 +62,32 @@ function doPost(e) {
     if (SEGREDO === 'mude-este-segredo' || SEGREDO.length < 12) return resp({ ok: false, erro: 'o script ainda tem o segredo de exemplo (ou um segredo demasiado curto) – altere SEGREDO e publique uma nova versão' });
     const agora = Math.floor(Date.now() / 1000);
     if (!d.ts || Math.abs(agora - Number(d.ts)) > 900) return resp({ ok: false, erro: 'pedido fora de prazo – acerte o relógio do computador' });
+    let credencialAssinatura = null;
+    if (d.web) {
+      if (!d.conta || !d.credencialWeb) return resp({ ok: false, erro: 'credencial Web em falta' });
+      const esperada = hmac('web|' + String(d.conta).toLowerCase() + '|' + String(d.epoca || 1), SEGREDO);
+      if (!igual(esperada, String(d.credencialWeb))) return resp({ ok: false, erro: 'credencial Web inválida ou revogada' });
+      credencialAssinatura = d.credencialWeb;
+      const conta = perfilWeb(d);
+      if (!conta || !conta.activo) return resp({ ok: false, erro: 'conta Web inexistente ou desactivada' });
+      const accao = String(d.accao || '');
+      const nome = String(d.nome || '');
+      const reserva = /(remuneracoes|previdencia|dados\/remuneracoes|dados\/previdencia)/i.test(nome);
+      const edita = conta.perfil !== 'Consulta' && (conta.maximo || conta.perfil === 'Administrador' || conta.perfil === 'Técnico de RH');
+      if (['guardar', 'copia', 'manifesto_guardar'].includes(accao) && !edita) {
+        return resp({ ok: false, erro: 'perfil Consulta não pode escrever na nuvem' });
+      }
+      if (reserva && !conta.maximo && !(conta.acessos || []).includes(remuneracoesAcesso(nome))) {
+        return resp({ ok: false, erro: 'acesso reservado recusado pelo servidor' });
+      }
+    }
     // 2.11 – assinatura canónica (v2): cobre a acção, o nome, o resumo, a hora, a pasta, a revisão e um
     // número único (não se aceita o mesmo pedido duas vezes). A comparação é feita em tempo constante.
     if (d.assinatura2) {
       const c = k => d[k] == null ? '' : String(d[k]);
       const texto2 = ['2', c('accao'), c('nome'), c('sha'), c('ts'), c('pasta'), c('revisaoBase'), c('nonce')].join('|');
-      if (c('u') !== '') {
-        // 2.14.4 (S-01) – pedido da versão Web: credencial PRÓPRIA da conta, não o segredo
-        const ep = Number(c('ep') || '1');
-        const epoca = Number(PropertiesService.getScriptProperties().getProperty('EPOCA') || '1');
-        if (ep !== epoca) return resp({ ok: false, erro: 'credencial revogada (a época mudou) – entre de novo na versão Web' });
-        const cw = hmac('web|' + c('u') + '|' + ep, SEGREDO);
-        if (!igual(hmac(texto2, cw), String(d.assinatura2))) return resp({ ok: false, erro: 'assinatura inválida (credencial diferente)' });
-        const negado = permissoesWeb(d);
-        if (negado) return resp({ ok: false, erro: negado, proibido: true });
-      } else {
-        if (![SEGREDO].concat(SEGREDOS_ANTERIORES).some(sg => igual(hmac(texto2, sg), String(d.assinatura2)))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
-      }
+      const chaves = credencialAssinatura ? [credencialAssinatura] : [SEGREDO].concat(SEGREDOS_ANTERIORES);
+      if (!chaves.some(sg => igual(hmac(texto2, sg), String(d.assinatura2)))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
       if (!/^[0-9a-f]{16,64}$/.test(c('nonce'))) return resp({ ok: false, erro: 'pedido sem número único' });
       const cache = CacheService.getScriptCache(), kn = 'n:' + c('pasta').slice(-12) + ':' + d.nonce;
       if (cache.get(kn)) return resp({ ok: false, erro: 'pedido repetido (recusado)' });
@@ -127,62 +128,6 @@ function acessoWeb() {
   return resp({ ok: true, conteudo: conteudo });
 }
 
-// 2.14.4 (S-01) – o registo de contas e de objectos publicado pelo programa (contas-web.json):
-// perfis, acessos reservados, quem edita, e o mapa objecto → colecção/acesso. SEM segredos.
-function registoContasWeb() {
-  const cache = CacheService.getScriptCache(), c = cache.get('contas_web');
-  if (c) { try { return JSON.parse(c); } catch (e) { } }
-  const p = PropertiesService.getScriptProperties().getProperty('PASTA_WEB');
-  if (!p) return null;
-  const f = ficheiro(sub({ pasta: p }, 'Objectos'), 'contas-web.json');
-  if (!f) return null;
-  let reg = null;
-  try { reg = JSON.parse(f.getBlob().getDataAsString()); } catch (e) { return null; }
-  try { cache.put('contas_web', JSON.stringify(reg), 120); } catch (e) { }
-  return reg;
-}
-
-// 2.14.4 (S-01) – o que cada pedido da versão Web pode fazer. Devolve null se for permitido
-// ou o texto do erro. Os dados nunca são vistos: os objectos continuam cifrados.
-function permissoesWeb(d) {
-  const reg = registoContasWeb();
-  if (!reg) return 'a versão Web ainda não está autorizada neste serviço – sincronize uma vez o programa do computador com a versão 2.14.4';
-  if (Number(d.ep) !== Number(reg.epoca || 1)) return 'credencial revogada (a época mudou) – entre de novo na versão Web';
-  const conta = (reg.contas || {})[String(d.u).toLowerCase()];
-  if (!conta || conta.act === false) return 'conta da versão Web desconhecida ou desactivada';
-  const nome = String(d.nome || ''), obj = (reg.obj || {})[nome];
-  const temRes = a => conta.m === true || (conta.res || []).indexOf(a) >= 0;
-  const proprio = nome !== '' && (nome === conta.assist || nome === conta.caixa); // histórico do assistente e caixa DESTE utilizador
-  switch (d.accao) {
-    case 'revisao': case 'ping': case 'versao': case 'sugestao': case 'aviso': case 'assistente':
-      return null;
-    case 'manifesto': // só leitura (o manifesto está cifrado; as permissões aplicam-se aos objectos)
-      return null;
-    case 'obter':
-      if (proprio) return null;
-      if (!obj) return 'objecto não autorizado para a versão Web';
-      if (obj.res && !temRes(obj.res)) return 'sem o acesso necessário a esta informação reservada';
-      return null;
-    case 'guardar':
-      if (proprio) return null;
-      if (!obj) {
-        // objecto novo: o histórico próprio, os pedidos de acesso, e colecções novas de quem edita
-        if (/^assist-[0-9a-f]{24}\\.bin$/.test(nome) || nome === 'pedidos-acesso.bin') return null;
-        if (/^[0-9a-f]{16,32}(\\.[0-9]+)?$/.test(nome) && conta.w === true) return null;
-        return 'escrita não autorizada para a versão Web';
-      }
-      if (obj.w === false) return 'escrita não autorizada para a versão Web';
-      if (obj.res && !temRes(obj.res)) return 'sem o acesso necessário a esta informação reservada';
-      if (obj.c === 'acessoweb' && conta.p !== 'Administrador') return 'só o Administrador publica envelopes';
-      if (obj.c !== 'sistema' && obj.c !== 'pedidos' && conta.w !== true) return 'o seu perfil só permite consultar';
-      return null;
-    case 'manifesto_guardar': case 'copia':
-      return 'acção reservada ao programa de computador';
-    default:
-      return 'acção desconhecida para a versão Web';
-  }
-}
-
 function igual(a, b) { a = String(a); b = String(b); let r = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return r === 0; }
 function hmac(t, sg) { return Utilities.computeHmacSha256Signature(t, sg || SEGREDO).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
 function sha(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
@@ -191,6 +136,23 @@ function pasta(d) { if (!d.pasta) throw new Error('ID da pasta em falta'); retur
 function sub(d, nome) { const p = pasta(d); const it = p.getFoldersByName(nome); return it.hasNext() ? it.next() : p.createFolder(nome); }
 function ficheiro(dir, nome) { const it = dir.getFilesByName(nome); return it.hasNext() ? it.next() : null; }
 function validarNome(n) { if (!/^[A-Za-z0-9._-]{1,80}$/.test(n || '')) throw new Error('nome inválido'); return n; }
+function perfilWeb(d) {
+  const p = PropertiesService.getScriptProperties().getProperty('PASTA_WEB');
+  if (!p) return null;
+  const f = ficheiro(sub({ pasta: p }, 'Objectos'), 'acesso-perfis-v1');
+  if (!f) return null;
+  try {
+    const contas = JSON.parse(f.getBlob().getDataAsString());
+    const login = String(d.conta || '').toLowerCase();
+    for (let i = 0; i < contas.length; i++) if (String(contas[i].login || '').toLowerCase() === login) return contas[i];
+  } catch (e) {}
+  return null;
+}
+function remuneracoesAcesso(nome) {
+  if (/previdencia/i.test(nome)) return 'previdencia';
+  if (/remuneracoes/i.test(nome)) return 'remuneracoes';
+  return '';
+}
 
 // 2.14 – contadores de utilização (memória rápida, não gastam a quota das propriedades)
 function hojeTxt() { return Utilities.formatDate(new Date(), 'GMT+2', 'yyyy-MM-dd'); }
@@ -214,7 +176,7 @@ function revAtual(d) {
 // 2.14 – pergunta leve: «qual é a revisão?» (não lê o manifesto); devolve também as contagens do dia
 // 2.14.3 (pedido 99b): diz também se ainda se exige a assinatura v2 (EXIGIR_V2) e quantos pedidos
 // antigos (v1) chegaram hoje, para o Administrador saber quando todos já actualizaram.
-function revisao(d) { return resp({ ok: true, revisao: revAtual(d), quota: contagens(), segredoFraco: SEGREDO.length < 24, exigirV2: EXIGIR_V2 }); }
+function revisao(d) { return resp({ ok: true, revisao: revAtual(d), quota: contagens(), segredoFraco: SEGREDO.length < 24, exigirV2: EXIGIR_V2, versaoScript: SCRIPT_VERSAO }); }
 
 function manifesto(d) {
   const f = ficheiro(sub(d, 'Estado'), 'manifesto.bin');
@@ -252,6 +214,11 @@ function obter(d) {
 // (senão responde «conflito» e o programa volta a ler, fundir e gravar)
 function guardar(d) {
   const nome = validarNome(d.nome), bytes = Utilities.base64Decode(d.conteudo);
+  if (d.eliminar) {
+    const dir = sub(d, 'Objectos'), ant = ficheiro(dir, nome);
+    if (ant) ant.setTrashed(true);
+    return resp({ ok: true, apagado: true });
+  }
   if (sha(bytes) !== d.sha) return resp({ ok: false, erro: 'objecto corrompido no envio' });
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
@@ -292,27 +259,54 @@ function sugestao(d) {
 
 function aviso(d) {
   const para = String(d.para || '').trim() || NOTIFICAR;
+  if (d.web) {
+    const conta = perfilWeb(d);
+    const autoriza = conta && conta.activo && (conta.maximo || conta.perfil === 'Administrador' || conta.perfil === 'Técnico de RH');
+    if (!autoriza) return resp({ ok: false, erro: 'Avisos por correio reservados ao Administrador' });
+    const conhecida = para === NOTIFICAR || (conta && conta.email === para);
+    // 2.14.5 (S-05): o destinatário conhecido é uma conta publicada ou NOTIFICAR.
+    let contaConhecida = para === NOTIFICAR;
+    const p = PropertiesService.getScriptProperties().getProperty('PASTA_WEB');
+    if (p) {
+      const f = ficheiro(sub({ pasta: p }, 'Objectos'), 'acesso-perfis-v1');
+      if (f) {
+        try { JSON.parse(f.getBlob().getDataAsString()).forEach(c => { if (c.activo && c.email === para) contaConhecida = true; }); } catch (e) {}
+      }
+    }
+    if (!conhecida && !contaConhecida) return resp({ ok: false, erro: 'Destinatário não conhecido' });
+  }
   const conferir = sha(Utilities.newBlob(String(d.para || '') + '\\n' + String(d.assunto || '') + '\\n' + String(d.corpo || '')).getBytes());
   if (conferir !== d.sha) return resp({ ok: false, erro: 'aviso alterado no envio' });
   if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(para)) return resp({ ok: false, erro: 'endereço inválido' });
   const props = PropertiesService.getScriptProperties(), hoje = Utilities.formatDate(new Date(), 'GMT+2', 'yyyy-MM-dd');
-  const n = Number(props.getProperty('avisos_' + hoje) || 0);
+  const dono = d.web ? 'conta_' + String(d.conta || '').toLowerCase() : 'global';
+  const n = Number(props.getProperty('avisos_' + dono + '_' + hoje) || 0);
   if (n >= 60) return resp({ ok: false, erro: 'limite diário de avisos atingido' });
-  props.setProperty('avisos_' + hoje, String(n + 1));
+  props.setProperty('avisos_' + dono + '_' + hoje, String(n + 1));
   MailApp.sendEmail({ to: para, subject: String(d.assunto || '[SGRH-Marávia] Aviso').slice(0, 200), body: String(d.corpo || '').slice(0, 8000), replyTo: NOTIFICAR, name: 'SGRH-Marávia' });
   return resp({ ok: true });
 }
 
 function assistente(d) {
   const props = PropertiesService.getScriptProperties();
+  if (d.web) {
+    const conta = perfilWeb(d);
+    const autorizado = conta && conta.activo && (conta.maximo || conta.perfil === 'Administrador' || conta.perfil === 'Técnico de RH');
+    if (!autorizado) return resp({ ok: false, erro: 'Assistente não autorizado para esta conta Web' });
+  }
   const chave = (props.getProperty('GEMINI_CHAVE') || '').trim();
   if (!chave) return resp({ ok: false, erro: 'assistente não configurado (falta a GEMINI_CHAVE nas propriedades do script)' });
   const conferir = sha(Utilities.newBlob(String(d.pergunta || '') + '\\n' + String(d.pagina || '')).getBytes());
   if (conferir !== d.sha) return resp({ ok: false, erro: 'pergunta alterada no envio' });
   const hoje = Utilities.formatDate(new Date(), 'GMT+2', 'yyyy-MM-dd');
-  const n = Number(props.getProperty('assist_' + hoje) || 0);
-  if (n >= 300) return resp({ ok: false, erro: 'limite diário de perguntas atingido – tente amanhã' });
-  props.setProperty('assist_' + hoje, String(n + 1));
+  const dono = d.web ? 'conta_' + String(d.conta || '').toLowerCase() : 'global';
+  const n = Number(props.getProperty('assist_' + dono + '_' + hoje) || 0);
+  const limiteConta = Number(props.getProperty('ASSISTENTE_LIMITE_CONTA') || 60);
+  if (n >= limiteConta) return resp({ ok: false, erro: 'limite diário da conta atingido – tente amanhã' });
+  const total = Number(props.getProperty('assist_total_' + hoje) || 0);
+  if (total >= 300) return resp({ ok: false, erro: 'limite diário total atingido – tente amanhã' });
+  props.setProperty('assist_total_' + hoje, String(total + 1));
+  props.setProperty('assist_' + dono + '_' + hoje, String(n + 1));
   limparContadores(props, hoje);
   // 2.14 – leitura de fichas manuscritas: só a recorte da grelha ou dos comentários, sem nomes; resposta em JSON
   const sistema = d.leitura ? ['Lês recortes de fichas de avaliação do desempenho preenchidas à mão (Moçambique). Transcreve com fidelidade, sem inventar.',

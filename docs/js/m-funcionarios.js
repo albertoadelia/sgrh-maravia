@@ -198,6 +198,15 @@ R.fichaFuncionario = function (el, id, sep) {
   if (fi) fi.onchange = async () => { const fic = fi.files[0]; if (!fic) return; try { await R.carregarFotoFuncionario(f, fic); R.encaminhar(); } catch (e) { R.erro(e); } };
   const c = R.$('#sep-corpo');
   (R.sepFicha[sep] || R.sepFicha.resumo)(c, f);
+  // 2.14.4 (118): o deslocamento é guardado por separador da ficha no telemóvel.
+  const chave = 'ficha-' + id + '-' + sep;
+  const guardarPos = () => { try { sessionStorage.setItem('sgrh-pos-' + chave, String(el.scrollTop)); } catch (e) { } };
+  el.onscroll = guardarPos;
+  if (R.eTelemovel && R.eTelemovel()) {
+    let pos = 0;
+    try { pos = +sessionStorage.getItem('sgrh-pos-' + chave) || 0; } catch (e) { }
+    requestAnimationFrame(() => { el.scrollTop = pos; });
+  }
 };
 R.carregarFotoFuncionario = async function (f, fic) {
   const img = await R.redimensionarImagem(fic, 600);
