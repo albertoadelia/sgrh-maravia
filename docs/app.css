@@ -56,6 +56,8 @@ svg.ic.p{width:15px;height:15px}svg.ic.g{width:22px;height:22px}
 .cartao-entrada.largo{width:640px}
 .cartao-entrada h2{margin-bottom:4px}
 .cartao-entrada .rodape{margin-top:16px;font-size:12px;color:var(--tinta-3);text-align:center}
+.erro-campo{min-height:18px;margin-top:6px;color:var(--perigo,#b42318);font-size:12.5px;font-weight:600}
+.erro-campo:empty{display:none}
 @media(max-width:900px){.ecra-entrada{grid-template-columns:1fr}.entrada-arte{display:none}}
 
 /* Estrutura */
@@ -731,7 +733,7 @@ html[data-tema="fluent-escuro"] .ed-folha-env{background:#1d2422}
 @media (max-width:760px){
   .app>.topo{height:56px;padding:0 6px}
   .marca-topo .marca-txt{display:none}.marca-topo{padding:2px}
-  .lateral{position:absolute;top:0;bottom:0;left:0;z-index:640;height:auto;margin-left:0!important;transform:translateX(-105%);box-shadow:none;width:min(300px,86vw)}
+  .lateral{position:absolute;top:0;bottom:0;left:0;z-index:640;height:auto;margin-left:0!important;transform:translateX(-105%);box-shadow:none;width:min(300px,86vw);overflow:hidden}
   .app.menu-aberto .lateral{transform:none;box-shadow:0 12px 40px rgba(0,0,0,.35)}
   .veu-lateral{display:block;position:absolute;inset:0;z-index:630;background:rgba(8,20,35,.45);opacity:0;pointer-events:none;transition:opacity .25s}
   .app.menu-aberto .veu-lateral{opacity:1;pointer-events:auto}
@@ -944,7 +946,10 @@ html.tema-esvai{opacity:0}
   .nav-baixo a, .nav-baixo button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; min-height: 56px; font-size: 11px; color: var(--tinta-2, #556); background: none; border: 0; text-decoration: none; }
   .nav-baixo a.activo, .nav-baixo button.activo { color: var(--destaque, #0f6cbd); font-weight: 600; }
   .nav-baixo svg { width: 22px; height: 22px; }
+  #assist-fab { bottom: calc(72px + env(safe-area-inset-bottom, 0)); right: 12px; }
+  #assist-painel { bottom: calc(72px + env(safe-area-inset-bottom, 0)); }
   body.tem-nav-baixo #menu { display: none; }
+  body.tem-nav-baixo .app.menu-aberto #menu { display: block; overflow-y: auto; min-height: 0; }
   body.tem-nav-baixo .conteudo { padding-bottom: 76px; }
 
   /* janelas em ecrã inteiro */

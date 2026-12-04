@@ -3,13 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 2.14.4 (Q-06): o GitHub Pages não envia os cabeçalhos do programa; a mesma política de
-     segurança vai em <meta http-equiv>, mais o referrer, para o site publicado ter a mesma
-     protecção que o programa no computador. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://server.arcgisonline.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self' blob:; font-src 'self' data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'">
-<meta name="referrer" content="no-referrer">
 <meta name="author" content="Alberto Adélia Manhice">
 <meta name="description" content="SGRH-Marávia – Sistema de Gestão de Recursos Humanos do Serviço Distrital de Educação, Juventude e Tecnologia de Marávia">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://script.google.com https://tile.openstreetmap.org https://server.arcgisonline.com; worker-src 'self' blob:; frame-src 'self' blob:">
+<meta name="referrer" content="no-referrer">
 <title>SGRH-Marávia – Gestão de Recursos Humanos</title>
 <link rel="icon" href="icone.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -129,5 +126,6 @@
 <script src="js/v214-ocr.js"></script>
 <script src="js/v214-scanner.js"></script>
 <script src="js/v214-emissao.js"></script>
+<script src="js/m-novos.js"></script>
 </body>
 </html>
