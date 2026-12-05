@@ -1,25 +1,71 @@
-/* SGRH-Marávia – versão Web: guarda as páginas do programa para abrir mesmo sem Internet.
-   Os dados não passam por aqui (ficam cifrados no IndexedDB). Autor: Alberto Adélia Manhice */
-const CACHE = 'sgrh-web-v2.14.5';
-// 2.14.5 (auditoria A): shell mínimo pré-guardado, para abrir offline mesmo à primeira
-const SHELL = ['./', 'app.css', 'icones.svg', 'icone-192.png', 'icone-512.png', 'js/nucleo.js', 'js/datas.js', 'js/arranque.js'];
-self.addEventListener('install', e => {
-  // a versão antiga CONTINUA a servir até a nova estar íntegra (shell guardado sem falhas)
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => { }));
+/* SGRH-Marávia – cache offline da aplicação, nunca dos pedidos /api/ nem dos envelopes de acesso. */
+'use strict';
+
+const CACHE = 'sgrh-web-v2.14.5-fix2';
+const SHELL = new URL('./index.html', self.registration.scope).href;
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const response = await fetch(SHELL, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Não foi possível obter o HTML da aplicação.');
+    const html = await response.clone().text();
+    const urls = new Set([SHELL]);
+    const refs = html.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/gi);
+    for (const match of refs) {
+      const url = new URL(match[1], SHELL);
+      url.hash = '';
+      if (url.origin === self.location.origin && !url.pathname.endsWith('acesso-web.json')) urls.add(url.href);
+    }
+    const cache = await caches.open(CACHE);
+    await cache.put(SHELL, response);
+    for (const url of urls) {
+      if (url === SHELL) continue;
+      const asset = await fetch(url, { cache: 'no-store' });
+      if (!asset.ok || asset.status !== 200 || asset.type === 'opaque') {
+        throw new Error('Um recurso necessário para a aplicação não foi carregado.');
+      }
+      await cache.put(url, asset);
+    }
+    if (!self.registration.active) await self.skipWaiting();
+  })());
 });
-self.addEventListener('message', e => { if (e.data === 'sgrh-actualizar') self.skipWaiting(); });
-self.addEventListener('activate', e => {
-  // 2.14.5 (119 + auditoria A): as caches antigas só saem quando a nova tem o shell; as páginas
-  // abertas recebem o aviso acessível «Nova versão disponível – Actualizar»
-  e.waitUntil(caches.open(CACHE).then(c => c.keys()).then(ks => {
-    if (!ks.length) return; // shell não ficou íntegro: mantém a versão anterior a servir
-    return caches.keys().then(ks2 => Promise.all(ks2.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(() => self.clients.matchAll()).then(cs => cs.forEach(c => { try { c.postMessage({ tipo: 'versao-nova', versao: CACHE.replace('sgrh-web-v', '') }); } catch (x) { } }));
-  }));
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name => name.startsWith('sgrh-web-') && name !== CACHE).map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  // só GET do mesmo destino, sem dados (api/ e envelopes ficam de fora da cache)
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/') || u.pathname.endsWith('acesso-web.json') || u.pathname.endsWith('config-web.js')) return;
-  // rede primeiro (versão sempre actual); sem rede, a cópia guardada
-  e.respondWith(fetch(e.request).then(r => { if (r && r.ok && (r.type === 'basic' || r.type === 'cors')) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.tipo === 'ATIVAR_VERSAO') self.skipWaiting();
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname.includes('/api/') || url.pathname.endsWith('acesso-web.json')) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
+    try {
+      const response = await fetch(request);
+      if (response.ok && response.status === 200 && response.type !== 'opaque') {
+        await cache.put(request, response.clone());
+      }
+      if (response.ok) return response;
+      if (cached) return cached;
+      return response;
+    } catch (error) {
+      if (cached) return cached;
+      if (request.mode === 'navigate') {
+        const shell = await cache.match(SHELL);
+        if (shell) return shell;
+      }
+      throw error;
+    }
+  })());
 });
