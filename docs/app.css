@@ -31,7 +31,6 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:14px;color:var(--tinta);background:var(--fundo);-webkit-font-smoothing:antialiased}
-:focus-visible{outline:3px solid var(--p3);outline-offset:2px}
 a{color:var(--p2)}
 .oculto{display:none!important}
 h1,h2,h3,h4{margin:0 0 .5em;font-weight:650;color:var(--tinta);letter-spacing:-.01em}
@@ -57,9 +56,6 @@ svg.ic.p{width:15px;height:15px}svg.ic.g{width:22px;height:22px}
 .cartao-entrada.largo{width:640px}
 .cartao-entrada h2{margin-bottom:4px}
 .cartao-entrada .rodape{margin-top:16px;font-size:12px;color:var(--tinta-3);text-align:center}
-.erro-campo{min-height:18px;margin-top:6px;color:var(--perigo,#b42318);font-size:12.5px;font-weight:600}
-.erro-campo:empty{display:none}
-.erro-campo:not(:empty){padding:8px 10px;border-left:3px solid var(--verm);border-radius:8px;background:var(--verm-c);line-height:1.45}
 @media(max-width:900px){.ecra-entrada{grid-template-columns:1fr}.entrada-arte{display:none}}
 
 /* Estrutura */
@@ -718,9 +714,6 @@ html[data-tema="fluent-escuro"] .ed-folha-env{background:#1d2422}
 .corpo-app{flex:1;display:flex;min-height:0;position:relative}
 .lateral{transition:margin-left .28s cubic-bezier(.2,.8,.2,1),transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s;overflow:hidden}
 .lateral #menu{flex:1;overflow:auto;padding-top:8px}
-.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.skip-link{position:fixed;top:8px;left:8px;z-index:10001;padding:10px 14px;border-radius:8px;background:var(--cartao,#fff);color:var(--tinta,#17212b);box-shadow:0 2px 12px rgba(0,0,0,.25);transform:translateY(-160%);transition:transform .15s}
-.skip-link:focus{transform:translateY(0)}
 .marca-topo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--tinta);padding:4px 10px 4px 4px;border-radius:12px;flex-shrink:0;min-width:0}
 .marca-topo:hover{background:var(--sup2)}
 .marca-topo .marca-emb{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f3efe0);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--a1,#c9a227),0 3px 8px rgba(0,0,0,.18)}
@@ -732,16 +725,13 @@ html[data-tema="fluent-escuro"] .ed-folha-env{background:#1d2422}
 .app.recolhido .lateral{margin-left:-264px}
 .veu-lateral{display:none}
 .topo .btn-icone{flex-shrink:0}
-.topo .btn-icone,.topo .utilizador{min-width:44px;min-height:44px}
-.topo .utilizador{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;border:0;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer}
-.topo .utilizador:focus-visible{outline:2px solid var(--p2,#0d4a36);outline-offset:2px}
 /* tablet */
 @media (max-width:1100px){.marca-topo small{display:none}.pesquisa-global{max-width:none}}
 /* telemóvel: o menu passa a gaveta por cima do conteúdo */
 @media (max-width:760px){
   .app>.topo{height:56px;padding:0 6px}
   .marca-topo .marca-txt{display:none}.marca-topo{padding:2px}
-  .lateral{position:absolute;top:0;bottom:0;left:0;z-index:640;height:auto;margin-left:0!important;transform:translateX(-105%);box-shadow:none;width:min(300px,86vw);overflow:hidden}
+  .lateral{position:absolute;top:0;bottom:0;left:0;z-index:640;height:auto;margin-left:0!important;transform:translateX(-105%);box-shadow:none;width:min(300px,86vw)}
   .app.menu-aberto .lateral{transform:none;box-shadow:0 12px 40px rgba(0,0,0,.35)}
   .veu-lateral{display:block;position:absolute;inset:0;z-index:630;background:rgba(8,20,35,.45);opacity:0;pointer-events:none;transition:opacity .25s}
   .app.menu-aberto .veu-lateral{opacity:1;pointer-events:auto}
@@ -952,16 +942,21 @@ html.tema-esvai{opacity:0}
   /* navegação rápida em baixo (Painel, Funcionários, Mensagens, Menu) */
   .nav-baixo { position: fixed; inset: auto 0 0 0; z-index: 950; display: flex; background: var(--cartao, #fff); border-top: 1px solid var(--borda, #dde3ea); box-shadow: 0 -4px 14px rgba(10, 25, 45, .12); padding-bottom: env(safe-area-inset-bottom, 0); }
   .nav-baixo a, .nav-baixo button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; min-height: 56px; font-size: 11px; color: var(--tinta-2, #556); background: none; border: 0; text-decoration: none; }
-  .pwa-actualizacao{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0));z-index:9990;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:720px;margin:auto;padding:12px 14px;box-shadow:0 8px 26px rgba(0,0,0,.2)}
-  .pwa-actualizacao .btn{flex:0 0 auto}
-  @media(max-width:760px){.pwa-actualizacao{bottom:calc(72px + env(safe-area-inset-bottom, 0));flex-wrap:wrap}}
   .nav-baixo a.activo, .nav-baixo button.activo { color: var(--destaque, #0f6cbd); font-weight: 600; }
   .nav-baixo svg { width: 22px; height: 22px; }
-  #assist-fab { bottom: calc(72px + env(safe-area-inset-bottom, 0)); right: 12px; }
-  #assist-painel { bottom: calc(72px + env(safe-area-inset-bottom, 0)); }
   body.tem-nav-baixo #menu { display: none; }
-  body.tem-nav-baixo .app.menu-aberto #menu { display: block; overflow-y: auto; min-height: 0; }
   body.tem-nav-baixo .conteudo { padding-bottom: 76px; }
+
+  /* 2.14.5 (117): o assistente flutuante fica ACIMA da barra de baixo, com a margem do ecrã
+     (env(safe-area-inset-bottom)) – antes ficava tapado pela barra */
+  body.tem-nav-baixo #assist-fab { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 960; }
+  body.tem-nav-baixo #assist-painel { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); max-height: calc(100vh - 90px - env(safe-area-inset-bottom, 0px)); }
+
+  /* 2.14.5 (116): os ícones deixam de desaparecer nas páginas do telemóvel – não encolhem nem
+     saem do sítio quando o cartão é estreito; ficam com o tamanho e a cor que têm no computador */
+  .ic, .ic svg, .kpi .ic-kpi svg, .cartao h3 svg, .btn svg, .nav-baixo svg, .separadores svg, .chip svg { flex: 0 0 auto; max-width: none; min-width: 14px; color: inherit; }
+  .cartao h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cartao h3 > svg { flex: 0 0 auto; }
 
   /* janelas em ecrã inteiro */
   .fundo-modal { padding: 0; }
@@ -984,3 +979,23 @@ html.tema-esvai{opacity:0}
   .aparelhos { grid-template-columns: 1fr !important; }
 }
 body.tamanho-letra-110 .btn { min-height: 46px; }
+
+/* 2.14.6 (126) – Pesquisa global: barra, filtros por fonte e lista de resultados */
+.pesq-barra { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pesq-barra input[type="search"] { flex: 1 1 260px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--linha, #dde3ea); border-radius: 10px; background: var(--sup, #fff); color: var(--tinta, #17222c); font-size: 15px; }
+.pesq-fontes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pesq-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linha, #dde3ea); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; background: var(--sup2, #f7faf9); user-select: none; }
+.pesq-chip input[type="checkbox"] { accent-color: var(--p2, #2563eb); margin: 0; }
+.pesq-chip svg { flex: 0 0 auto; }
+.pesq-resultados { margin-top: 14px; }
+.pesq-lista { display: flex; flex-direction: column; }
+.pesq-linha { display: flex; align-items: baseline; gap: 8px; padding: 8px 6px; border-top: 1px solid var(--linha, #dde3ea); text-decoration: none; color: var(--tinta, #17222c); }
+.pesq-linha:first-child { border-top: 0; }
+.pesq-linha:hover, .pesq-linha:focus-visible { background: var(--pc, rgba(37, 99, 235, .08)); outline: none; }
+.pesq-linha svg { flex: 0 0 auto; transform: translateY(2px); }
+.pesq-tudo { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pesq-campo { color: var(--tinta-2, #46545f); overflow-wrap: anywhere; text-align: right; max-width: 45%; }
+@media (max-width: 640px) {
+  .pesq-campo { max-width: 100%; text-align: left; }
+  .pesq-linha { flex-wrap: wrap; }
+}

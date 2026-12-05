@@ -1,4 +1,4 @@
-SGRH-Marávia – Versão Web (2.14.5)
+SGRH-Marávia – Versão Web (2.14.6)
 Autor: Alberto Adélia Manhice
 
 Esta pasta é o site do SGRH-Marávia. Não leva dados: os dados continuam cifrados na nuvem da Repartição
@@ -19,9 +19,6 @@ O site da Repartição está em  https://albertoadelia.github.io/sgrh-maravia/
 3. Settings › Pages › Source: «Deploy from a branch», Branch: main, pasta /docs › Save (só da primeira vez).
 4. Em 1 a 2 minutos a versão nova abre em  https://albertoadelia.github.io/sgrh-maravia/
    (se aparecer a anterior, recarregue a página com Ctrl+F5).
-5. Depois de actualizar o programa, sincronize os dados e gere/publice novamente este pacote Web.
-   Envelopes antigos são recusados por segurança; se aparecer «acesso Web desactualizado», não
-   apague dados do navegador: publique a pasta Web recém-gerada e recarregue com Ctrl+F5.
 O código-fonte NÃO vai para o repositório: só o conteúdo deste .zip.
 
 NO TELEMÓVEL OU NO COMPUTADOR
