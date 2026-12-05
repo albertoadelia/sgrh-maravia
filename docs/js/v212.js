@@ -169,7 +169,7 @@
         else if (['xlsx', 'xls', 'ods', 'csv'].includes(ext) && window.XLSX) {
           const wb = XLSX.read(buf, { type: 'array' });
           area.innerHTML = `<div class="vis2-papel largo"><div class="vis-abas">${wb.SheetNames.map((n, i) => `<button type="button" class="btn peq ${i ? '' : 'prim'}" data-aba="${i}">${R.esc(n)}</button>`).join('')}</div><div class="vis-tab"></div></div>`;
-          const mostrar = i => { area.querySelector('.vis-tab').innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false }).replace(/<table/, '<table class="simples"'); area.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('prim', +b.dataset.aba === i)); };
+          const mostrar = i => { area.querySelector('.vis-tab').innerHTML = R.sanitizarHTML(XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false })).replace(/<table/, '<table class="simples"'); area.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('prim', +b.dataset.aba === i)); }; // 2.14.5 (auditoria B): HTML da biblioteca externa passa sempre pela sanitização central
           area.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => mostrar(+b.dataset.aba)); mostrar(0);
         } else if (['txt', 'md', 'json', 'log', 'xml'].includes(ext) || /^text\/plain/.test(tipo || '')) area.innerHTML = `<div class="vis2-papel"><pre class="vis-txt">${R.esc(new TextDecoder().decode(buf).slice(0, 400000))}</pre></div>`;
         else area.innerHTML = `<div class="vis2-esp">${R.ic('file', 'g')}<p>Este tipo de ficheiro (.${R.esc(ext || '?')}) não tem pré-visualização.<br>Use «Guardar uma Cópia» para o abrir no programa próprio.</p></div>`;

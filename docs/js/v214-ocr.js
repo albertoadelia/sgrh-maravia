@@ -79,7 +79,6 @@
     } catch (e) { return ''; }
   };
 
-  /* 2.14.5 (130): leitura usa todas as páginas e Escolher o Modelo da Ficha; consulta em modo inteiro. */
   R.ocrFicheiro = async function (blob, prog) {
     const pdf = /pdf/.test(blob.type || '') || /\.pdf$/i.test(blob.name || '');
     if (pdf) { const t = await textoPdfDirecto(blob); if (t.replace(/\s/g, '').length > 150) return { texto: t, origem: 'texto do PDF' }; }

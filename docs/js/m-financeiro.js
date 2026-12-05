@@ -33,13 +33,10 @@ R.rota('/financeiro', function (el) {
   setTimeout(() => {
     const D = calc();
     if (!D.length) { c.innerHTML = '<div class="caixa-info">Ainda não há folhas guardadas. Carregue as subfolhas do e-CAF em <a href="#/folhas">Folhas de Salários</a>.</div>'; return; }
-    const anosExistentes = R.uniq(D.map(x => x.ano)).sort();
-    const anos = R.uniq(Array.from({ length: new Date().getFullYear() - 2000 + 1 }, (_, i) => String(2000 + i)).concat(anosExistentes)).sort().reverse();
+    const anos = R.uniq(D.map(x => x.ano)).sort().reverse();
     const ano = st.ano = st.ano || anos[0];
     const anoAnt = String(+ano - 1);
-    let doAno = D.filter(x => x.ano === ano), doAnt = D.filter(x => x.ano === anoAnt);
-    if (st.periodo === '1') doAno = doAno.filter(x => +x.mes.slice(5, 7) <= 6);
-    if (st.periodo === '2') doAno = doAno.filter(x => +x.mes.slice(5, 7) > 6);
+    const doAno = D.filter(x => x.ano === ano), doAnt = D.filter(x => x.ano === anoAnt);
     const antMes = m => doAnt.filter(x => x.mes.slice(5, 7) === m).reduce((s, x) => s + x.bruto, 0);
     let acum = 0, acumAnt = 0;
     const lin = doAno.map(x => { acum += x.bruto; const a = antMes(x.mes.slice(5, 7)); acumAnt += a; return { x, a, acum, varAbs: a ? x.bruto - a : null, varPct: a ? 100 * (x.bruto - a) / a : null, acumAnt }; });
@@ -48,8 +45,7 @@ R.rota('/financeiro', function (el) {
     const porLocal = {}, porGrupo = {}, porDesc = {};
     doAno.forEach(x => { Object.entries(x.local).forEach(([k, v]) => { const d = porLocal[k] = porLocal[k] || { n: 0, bruto: 0, liq: 0 }; d.n += v.n; d.bruto += v.bruto; d.liq += v.liq; }); Object.entries(x.grupo).forEach(([k, v]) => { const d = porGrupo[k] = porGrupo[k] || { n: 0, bruto: 0, liq: 0 }; d.n += v.n; d.bruto += v.bruto; d.liq += v.liq; }); Object.entries(x.descTipo || {}).forEach(([k, v]) => { const d = porDesc[k] = porDesc[k] || Object.assign({}, v); d.n += v.n; d.v += v.v; }); });
     const tab = (cols, rows) => `<div class="tabela-env"><table class="tab"><thead><tr>${cols.map(([t, num]) => `<th${num ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-    c.innerHTML = `<div class="barra-filtros" id="gf-filtros"><label>Ano<select id="gf-ano">${anos.map(a => `<option value="${a}"${a === ano ? ' selected' : ''}>${a}</option>`).join('')}</select></label><label>Período<select id="gf-periodo"><option value="ano"${st.periodo === 'ano' || !st.periodo ? ' selected' : ''}>Ano inteiro</option><option value="1"${st.periodo === '1' ? ' selected' : ''}>Janeiro–Junho</option><option value="2"${st.periodo === '2' ? ' selected' : ''}>Julho–Dezembro</option></select></label></div>
-      <div class="grelha g4">
+    c.innerHTML = `<div class="grelha g4">
       <div class="kpi"><span class="rot">Gasto bruto de ${ano}</span><span class="val">${R.num(totB)}</span><span class="sub">MT em ${nMeses} mês(es) · média ${nMeses ? R.num(totB / nMeses) : '—'} MT/mês</span></div>
       <div class="kpi"><span class="rot">Pessoas pagas (pagamentos no ano)</span><span class="val">${doAno.reduce((s, x) => s + x.n, 0)}</span><span class="sub">média ${nMeses ? Math.round(doAno.reduce((s, x) => s + x.n, 0) / nMeses) : '—'} por mês</span></div>
       <div class="kpi"><span class="rot">Descontos totais</span><span class="val">${R.num(doAno.reduce((s, x) => s + x.desc, 0))}</span><span class="sub">MT · bancários ${R.num(doAno.reduce((s, x) => s + x.banc, 0))}</span></div>
@@ -62,8 +58,6 @@ R.rota('/financeiro', function (el) {
       <div class="cartao"><h3>Gasto por Grupo (${ano})</h3>${tab([['Grupo', 0], ['Pagamentos', 1], ['Bruto (MT)', 1], ['Líquido (MT)', 1], ['% do bruto', 1]], Object.entries(porGrupo).sort((a, b) => b[1].bruto - a[1].bruto).map(([k, v]) => `<tr><td>${R.esc(k)}</td><td class="num">${v.n}</td><td class="num">${R.num(v.bruto, 2)}</td><td class="num">${R.num(v.liq, 2)}</td><td class="num">${R.pct(v.bruto, totB)}</td></tr>`).join(''))}</div></div>
       <div class="cartao" style="margin-top:14px"><h3>Descontos por Tipo (${ano})</h3>${tab([['Código – Desconto', 0], ['Natureza', 0], ['Pagamentos', 1], ['Total (MT)', 1], ['% do bruto', 1]], Object.entries(porDesc).sort((a, b) => b[1].v - a[1].v).map(([k, v]) => `<tr><td>${R.esc(v.k)}</td><td>${v.b ? '<span class="etiqueta azul">bancário / crédito</span>' : '<span class="etiqueta">legal / social</span>'}</td><td class="num">${v.n}</td><td class="num">${R.num(v.v, 2)}</td><td class="num">${R.pct(v.v, totB)}</td></tr>`).join(''))}</div>`;
     R.iconizar(c);
-    R.$('#gf-ano').onchange = e => { st.ano = e.target.value; R.encaminhar(); };
-    R.$('#gf-periodo').onchange = e => { st.periodo = e.target.value; R.encaminhar(); };
     R.$('#gf-xls').onclick = () => {
       const linhas = [['Mês', 'Pessoas pagas', 'Bruto (MT)', 'Acumulado (MT)', 'Bruto ' + anoAnt + ' (MT)', 'Variação (MT)', 'Variação (%)', 'Líquido (MT)']].concat(lin.map(({ x, a, acum, varAbs, varPct }) => [R.mesExtenso(x.mes), x.n, Math.round(x.bruto * 100) / 100, Math.round(acum * 100) / 100, a ? Math.round(a * 100) / 100 : '', varAbs == null ? '' : Math.round(varAbs * 100) / 100, varPct == null ? '' : Math.round(varPct * 10) / 10, Math.round(x.liq * 100) / 100]));
       const loc = [['Escola / Sector', 'Pagamentos', 'Bruto (MT)', 'Líquido (MT)', '% do bruto']].concat(Object.entries(porLocal).sort((a, b) => b[1].bruto - a[1].bruto).map(([k, v]) => [k, v.n, Math.round(v.bruto * 100) / 100, Math.round(v.liq * 100) / 100, Math.round(100 * v.bruto / totB * 10) / 10]));

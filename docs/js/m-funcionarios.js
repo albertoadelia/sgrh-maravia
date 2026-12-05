@@ -184,7 +184,14 @@ R.fichaFuncionario = function (el, id, sep) {
       <div class="chips"><span class="chip">${R.ic('briefcase', 'p')}${R.esc(f.carreira || 'Carreira não indicada')}${R.nivelEsc(f) ? ' · nível ' + R.nivelEsc(f) : ''}</span><span class="chip">${R.ic('map-pin', 'p')}${R.esc(R.local(f) || '–')}</span><span class="chip">${R.ic('user', 'p')}${R.esc(f.funcao || '–')}</span></div>
       <div class="chips">${R.etiquetaSituacao(f)} <span class="etiqueta ${R.eQuadro(f) ? 'verde' : 'lar'}">${R.esc(f.tipoProvimento || 'Provimento não indicado')}</span>${f.relacaoQuadro ? ` <span class="etiqueta cinza">${R.esc(f.relacaoQuadro)}</span>` : ''} <span class="mudo" style="font-size:12px">Proc. n.º ${R.esc(f.nProcesso || '–')} · Crachá ${R.esc(f.cracha || '–')}</span></div></div>
      <div class="numeros"><div><b>${idade ?? '–'}</b><small>anos de idade</small></div><div><b>${ts != null ? Math.floor(ts) : '–'}</b><small>anos de serviço</small></div><div><b>${faltaApos != null ? (faltaApos > 0 ? R.tempoTexto(faltaApos) : 'atingido') : '–'}</b><small>p/ limite de idade</small></div></div></div></div>
-   <div class="separadores">${seps.map(([k, ic, l]) => `<a href="#/funcionario/${id}/${k}" class="${k === sep ? 'activo' : ''}">${R.ic(ic, 'p')}${l}</a>`).join('')}</div><div id="sep-corpo"></div>`;
+   <div class="separadores">${seps.map(([k, ic, l]) => `<a href="#/funcionario/${id}/${k}" data-sep="${k}" class="${k === sep ? 'activo' : ''}">${R.ic(ic, 'p')}${l}</a>`).join('')}</div><div id="sep-corpo"></div>`;
+  // 2.14.5 (118): ao trocar de separador a página não salta para o topo – a posição de
+  // deslocamento guarda-se POR SEPARADOR: ao clicar num separador grava-se a posição do separador
+  // ACTUAL, e ao entrar num separador repõe-se a posição dele (se existir); sem posição guardada,
+  // a página fica onde está, em vez de saltar para o topo (no telemóvel era onde mais se sentia)
+  const chaveScrollSep = k => 'sgrh-scroll-ficha-' + id + '-' + k;
+  el.querySelectorAll('.separadores a[data-sep]').forEach(a => { a.addEventListener('click', () => { try { sessionStorage.setItem(chaveScrollSep(sep), String(Math.round(window.scrollY || 0))); } catch (e) { } }); });
+  const voltarAoPonto = () => { let y = null; try { const v = sessionStorage.getItem(chaveScrollSep(sep)); if (v !== null) y = +v; } catch (e) { } if (y != null && y >= 0) window.scrollTo(0, y); };
   const b = (s, fn) => { const x = R.$(s); if (x) x.onclick = fn; };
   b('#b-mov', () => R.editarMovimento({ funcionarioId: id }));
   b('#b-aus', () => R.editarAusencia({ funcionarioId: id }));
@@ -198,15 +205,7 @@ R.fichaFuncionario = function (el, id, sep) {
   if (fi) fi.onchange = async () => { const fic = fi.files[0]; if (!fic) return; try { await R.carregarFotoFuncionario(f, fic); R.encaminhar(); } catch (e) { R.erro(e); } };
   const c = R.$('#sep-corpo');
   (R.sepFicha[sep] || R.sepFicha.resumo)(c, f);
-  // 2.14.4 (118): o deslocamento é guardado por separador da ficha no telemóvel.
-  const chave = 'ficha-' + id + '-' + sep;
-  const guardarPos = () => { try { sessionStorage.setItem('sgrh-pos-' + chave, String(el.scrollTop)); } catch (e) { } };
-  el.onscroll = guardarPos;
-  if (R.eTelemovel && R.eTelemovel()) {
-    let pos = 0;
-    try { pos = +sessionStorage.getItem('sgrh-pos-' + chave) || 0; } catch (e) { }
-    requestAnimationFrame(() => { el.scrollTop = pos; });
-  }
+  voltarAoPonto();
 };
 R.carregarFotoFuncionario = async function (f, fic) {
   const img = await R.redimensionarImagem(fic, 600);

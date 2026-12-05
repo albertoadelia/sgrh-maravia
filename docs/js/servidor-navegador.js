@@ -92,7 +92,8 @@
   const idbDel = async k => { const d = await db(); return new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); };
 
   /* ---------------- estado ---------------- */
-  const S = { man: null, sess: null, lig: null, chave: null, kr: null, ns: '', cols: {}, base: {}, cfg: {}, est: null, aud: [], conflitos: [], carregado: false, sync: { activa: false, fase: '', pct: 0 } };
+  // 2.14.5 (S-01): cs = credencial própria da conta; kp/ci = chave dos pedidos e código da instituição (só Administradores); kr = chaves dos acessos
+  const S = { man: null, sess: null, lig: null, chave: null, cs: '', kp: null, ci: '', ns: '', cols: {}, base: {}, cfg: {}, est: null, aud: [], conflitos: [], carregado: false, sync: { activa: false, fase: '', pct: 0 } };
   const disp = (() => { let d = localStorage.getItem('sgrh-web-disp'); if (!d) { d = 'W' + aleat(6); localStorage.setItem('sgrh-web-disp', d); } return d; })();
   const kNS = k => S.ns + ':' + k;
   const guardarCifrado = async (k, obj) => idbSet(kNS(k), await cifrar(S.chave, enc.encode(JSON.stringify(obj))));
@@ -115,24 +116,29 @@
   const pedidoNuvem = async (corpo) => {
     const ts = String(Math.floor(Date.now() / 1000));
     corpo.ts = ts; corpo.pasta = S.lig.p; corpo.sistema = 'SGRH-Maravia'; corpo.versaoSistema = W.versao + '-web';
-    corpo.web = true;
-    corpo.conta = S.sess ? S.sess.login : '';
-    corpo.epoca = S.lig.ep || 1;
-    corpo.credencialWeb = S.lig.s;
-    corpo.assinatura = await hmacHex(S.lig.s, [corpo.accao || '', corpo.nome || '', corpo.sha || '', ts].join('|'));
+    // 2.14.5 (S-01): os pedidos da Web são assinados com a CREDENCIAL PRÓPRIA da conta (cs do
+    // envelope), nunca com o segredo partilhado; a credencial vai no pedido para o script a
+    // confirmar na tabela «contas-web-v1» e saber quem pergunta (perfil e acessos)
+    corpo.cs = S.cs || '';
+    corpo.assinatura = await hmacHex(S.cs || '', [corpo.accao || '', corpo.nome || '', corpo.sha || '', ts].join('|'));
     const campo = k => corpo[k] == null ? '' : String(corpo[k]);
     let ultimo;
     for (let t = 0; t < 3; t++) {
       if (t) await new Promise(r => setTimeout(r, t * t * 3000));
       // 2.11 – assinatura canónica (v2) com número único por tentativa
       corpo.nonce = aleat(12);
-      corpo.assinatura2 = await hmacHex(S.lig.s, ['2', campo('accao'), campo('nome'), campo('sha'), campo('ts'), campo('pasta'), campo('revisaoBase'), campo('nonce')].join('|'));
+      corpo.assinatura2 = await hmacHex(S.cs || '', ['2', campo('accao'), campo('nome'), campo('sha'), campo('ts'), campo('pasta'), campo('revisaoBase'), campo('nonce')].join('|'));
       let r; try { r = await fetchOriginal(S.lig.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo), redirect: 'follow' }); }
       catch (e) { ultimo = new Error('Sem ligação à Internet (ou o serviço da nuvem não respondeu).'); continue; }
       const txt = await r.text(); let o;
       try { o = JSON.parse(txt); } catch (e) { ultimo = new Error('O serviço da nuvem está ocupado ou atingiu o limite diário; o programa tenta de novo.'); continue; }
+      // 2.14.5 (S-07): pacote coerente – o script declara a versão em TODAS as respostas; se for
+      // outra, a Web explica o passo a dar e não tenta mais nada contra esta nuvem
+      if (o.versao && o.versao !== W.versao) {
+        const e = new Error('O script da nuvem é de outra versão (' + o.versao + ') – peça ao Administrador para o actualizar com o código da versão ' + W.versao + ' (Sincronização › Código do Script › Copiar Código).');
+        e.versaoIncompativel = true; throw e;
+      }
       if (!o.ok) { const e = new Error('Pedido recusado pela nuvem: ' + String(o.erro || '').replace(/https?:\/\/\S+/g, '[…]')); e.recusado = true; throw e; }
-      if (o.versaoScript && o.versaoScript !== W.versao) throw new Error('O script da nuvem é de outra versão – actualize-o com o código desta versão');
       return o;
     }
     throw ultimo;
@@ -230,7 +236,7 @@
   };
   const colecoesDaSessao = () => COLECOES.filter(c => !NAO_WEB.includes(c) && (c !== 'previdencia' || temAcesso('previdencia') || temAcesso('confidencial')) && (c !== 'remuneracoes' || temAcesso('remuneracoes')));
   /* 2.14.3 (54): colecções com chave própria na nuvem */
-  const colecaoReservadaWeb = col => col === 'remuneracoes' || col === 'previdencia' || col === 'ausencias' ? (col === 'ausencias' ? 'previdencia' : col) : null;
+  const colecaoReservadaWeb = col => col === 'remuneracoes' || col === 'previdencia' ? col : null;
   let syncEmCurso = null;
   const sincronizar = (motivo, aoProgresso) => syncEmCurso || (syncEmCurso = (async () => {
     S.sync = { activa: true, fase: 'a ligar', pct: 2, inicio: agora() };
@@ -278,7 +284,8 @@
             const obj = (ent && ent.obj) || aleat(16);
             const cif = await cifrar(kCol, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
             for (let pi = 0; pi < partes; pi++) { const pedaco = cif.subarray(pi * PARTE_MAX, (pi + 1) * PARTE_MAX); await pedidoNuvem({ accao: 'guardar', nome: partes > 1 ? `${obj}.${pi}` : obj, sha: await sha256hex(pedaco), conteudo: b64(pedaco) }); }
-            man.entradas[k] = Object.assign({ sha: novoSha, obj, partes, tam: claro.length, mod: agora(), disp }, sub ? { cif: 'res:' + sub } : {});
+            // 2.14.5 (R-01): os envios não reservados levam a marca «ger» (cifrados com a chave geral)
+            man.entradas[k] = Object.assign({ sha: novoSha, obj, partes, tam: claro.length, mod: agora(), disp }, sub ? { cif: 'res:' + sub } : { cif: 'ger' });
             mudou = true; resumo.enviados++;
           }
           S.base[col] = structuredClone(fundido); await persistirBase(col);
@@ -289,7 +296,7 @@
         {
           const k = 'configuracao.json', cfg = Object.assign({}, S.cfg); delete cfg.integracao;
           const claro = enc.encode(goJSON(cfg)), ls = await sha256hex(claro), bs = S.est.base[k], ent = man.entradas[k];
-          const enviar = async d => { const cl = enc.encode(goJSON(d)), obj = (ent && ent.obj) || aleat(16), partes = await guardarObjecto(obj, cl), sh = await sha256hex(cl); man.entradas[k] = { sha: sh, obj, partes, tam: cl.length, mod: agora(), disp }; S.est.base[k] = sh; mudou = true; resumo.enviados++; };
+          const enviar = async d => { const cl = enc.encode(goJSON(d)), obj = (ent && ent.obj) || aleat(16), partes = await guardarObjecto(obj, cl), sh = await sha256hex(cl); man.entradas[k] = { sha: sh, obj, partes, tam: cl.length, mod: agora(), disp, cif: 'ger' }; S.est.base[k] = sh; mudou = true; resumo.enviados++; };
           const aplicar = async d => { const integ = S.cfg.integracao; S.cfg = Object.assign({}, d); if (integ) S.cfg.integracao = integ; await guardarCifrado('cfg', S.cfg); };
           if (ent && !ent.apagado && ent.sha === ls) { S.est.base[k] = ls; await guardarCifrado('base-cfg', cfg); }
           else if (!ent || ent.apagado) { if (Object.keys(cfg).length) { await enviar(cfg); await guardarCifrado('base-cfg', cfg); } }
@@ -307,7 +314,7 @@
         // registo de actividades deste navegador (só envio)
         if (S.aud.length) {
           const k = 'auditoria/' + disp + '.jsonl', b = enc.encode(S.aud.map(x => goJSON(x)).join('\n') + '\n'), s = await sha256hex(b);
-          if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp }; mudou = true; }
+          if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp, cif: 'ger' }; mudou = true; }
         }
         // 2.14 – H2: o catálogo da Biblioteca (catalogoBibWeb) passou para o nível do módulo
         // (pedido 1 – «catalogoBibWeb is not defined» no /api/biblioteca).
@@ -324,7 +331,7 @@
           const meus = ((await lerCifrado('reciclagem').catch(() => null)) || []).filter(x => String(x.data) >= lim && x.colecao !== 'utilizadores');
           if (meus.length) {
             const k = 'reciclagem/' + disp + '.jsonl', b = enc.encode(meus.map(x => goJSON(x)).join('\n') + '\n'), sh = await sha256hex(b);
-            if (!man.entradas[k] || man.entradas[k].sha !== sh) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: sh, obj, partes, tam: b.length, mod: agora(), disp }; mudou = true; }
+            if (!man.entradas[k] || man.entradas[k].sha !== sh) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: sh, obj, partes, tam: b.length, mod: agora(), disp, cif: 'ger' }; mudou = true; }
           }
           const rem = (await lerCifrado('recic-remota').catch(() => null)) || {}; let mudouRem = false;
           for (const [k, e] of Object.entries(man.entradas)) {
@@ -335,7 +342,7 @@
         } catch (e) { /* a reciclagem não impede a sincronização */ }
         // 2.13 – anexos enviados nesta versão Web: o ficheiro já está na nuvem; falta só a entrada no manifesto
         const pendF = (await lerCifrado('pend-fich').catch(() => null)) || [];
-        pendF.forEach(pf => { const e = man.entradas[pf.k]; if (!e || e.sha !== pf.sha) { man.entradas[pf.k] = { sha: pf.sha, obj: pf.obj, partes: pf.partes, tam: pf.tam, mod: pf.mod, disp }; mudou = true; } });
+        pendF.forEach(pf => { const e = man.entradas[pf.k]; if (!e || e.sha !== pf.sha) { man.entradas[pf.k] = { sha: pf.sha, obj: pf.obj, partes: pf.partes, tam: pf.tam, mod: pf.mod, disp, cif: 'ger' }; mudou = true; } });
         if (mudou || rev === 0) {
           prog('a confirmar', 96);
           man.esquema = 1; man.sistema = 'SGRH-Maravia';
@@ -581,18 +588,20 @@
     const k = await chaveSessao(false);
     const n = crypto.getRandomValues(new Uint8Array(12));
     // 2.14.3 (54): as chaves reservadas da conta («kr») seguem no mesmo envelope cifrado da sessão
-    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, kg: b64(S.chave), kr: S.kr ? Object.fromEntries(Object.entries(S.kr).map(([x, y]) => [x, b64(y)])) : null, mp: S.msgPriv ? b64(S.msgPriv) : '' }))));
-    sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 2, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada, quando: S.quandoSessao || '' }));
+    // 2.14.5 (S-01/R-01): cs (credencial da conta), kp/ci (pedidos e código da instituição) e a
+    // chave GERAL substituem o segredo e a chave-mestra, que já não existem na Web
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n }, k, enc.encode(JSON.stringify({ lig: S.lig, k: b64(S.chave), kr: S.kr ? Object.fromEntries(Object.entries(S.kr).map(([x, y]) => [x, b64(y)])) : null, mp: S.msgPriv ? b64(S.msgPriv) : '', cs: S.cs, kp: S.kp ? b64(S.kp) : '', ci: S.ci || '' }))));
+    sessionStorage.setItem('sgrh-web-sessao', JSON.stringify({ v: 3, n: b64(n), c: b64(c), ns: S.ns, uid: S.sess.uid, bloqueada: S.sess.bloqueada, quando: S.quandoSessao || '' }));
   };
   const restaurarSessao = async () => {
     let s; try { s = JSON.parse(sessionStorage.getItem('sgrh-web-sessao') || 'null'); } catch (e) { }
     if (!s) return false;
-    if (s.v === 2) {
-      try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.kg = o.kg; s.kr = o.kr; s.mp = o.mp; }
-      catch (e) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
-    }
-    if (!s.lig || !s.kg) return false;
-    S.lig = s.lig; S.chave = deB64(s.kg); S.kr = s.kr ? Object.fromEntries(Object.entries(s.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null; S.quandoSessao = s.quando || '';
+    // 2.14.5 (S-01): sessões do modelo antigo (v2, com segredo e chave-mestra) não servem – entram de novo
+    if (s.v !== 3) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
+    try { const k = await chaveSessao(false); const o = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(s.n) }, k, deB64(s.c)))); s.lig = o.lig; s.k = o.k; s.kr = o.kr; s.mp = o.mp; s.cs = o.cs; s.kp = o.kp; s.ci = o.ci; }
+    catch (e) { sessionStorage.removeItem('sgrh-web-sessao'); return false; }
+    if (!s.lig || !s.k || !s.cs) return false;
+    S.lig = s.lig; S.chave = deB64(s.k); S.cs = s.cs; S.kp = s.kp ? deB64(s.kp) : null; S.ci = s.ci || ''; S.kr = s.kr ? Object.fromEntries(Object.entries(s.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = s.ns; S.msgPriv = s.mp ? deB64(s.mp) : null; S._msgKey = null; S.quandoSessao = s.quando || '';
     await carregarLocal();
     const u = S.cols.utilizadores[s.uid]; if (!u || u.activo === false) return false;
     // 2.14.3 (69): sessão terminada pelo Administrador (Terminar Sessões) já não volta a entrar
@@ -619,10 +628,11 @@
     if (!p) { envs = await obterEnvelopes(true); p = await abrirEnvelope(envs[id], senha); }
     const falhar = () => { const t = tentativas(); t.push(Date.now()); localStorage.setItem('sgrh-web-tent', JSON.stringify(t)); return [401, { erro: Object.keys(envs).length ? 'Utilizador ou palavra-passe incorrectos. (Se a conta é nova ou mudou a palavra-passe há pouco, entre uma vez no programa do computador.)' : 'Esta versão Web ainda não tem contas com acesso: o Administrador máximo deve preparar a pasta do site no programa do computador.' }]; };
     if (!p || p.u !== login) return falhar();
-    // 2.14.4 (R-01): o envelope traz kg, nunca k. kr só contém acessos reservados autorizados.
-    if (!p.kg) { throw new Error('Envelope Web 2.14.4 inválido: falta a chave geral kg.'); }
-    if (p.k) { throw new Error('Envelope Web 2.14.4 inválido: contém a chave-mestra k.'); }
-    S.lig = { url: p.url, p: p.p, s: p.wc, ep: p.ep || 1 }; S.chave = deB64(p.kg); S.kr = p.kr ? Object.fromEntries(Object.entries(p.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = (await sha256hex(enc.encode(p.p))).slice(0, 10);
+    // 2.14.5 (S-07): pacote coerente – um envelope do modelo antigo (v3, publicado por um programa
+    // anterior à 2.14.5) não serve: a Web explica o passo a dar
+    if (p.v !== 4) return [409, { erro: 'O pacote da Web é de outra versão – o Administrador deve preparar a Pasta do Site outra vez no programa ' + W.versao + ' (Sincronização › Versão Web) e publicá-la.' }];
+    if (!p.cs) return falhar();
+    S.lig = { url: p.url, p: p.p }; S.chave = deB64(p.kg); S.cs = p.cs; S.kp = p.kp ? deB64(p.kp) : null; S.ci = p.ci || ''; S.kr = p.kr ? Object.fromEntries(Object.entries(p.kr).map(([x, y]) => [x, deB64(y)])) : null; S.ns = (await sha256hex(enc.encode(p.p))).slice(0, 10);
     S.quandoSessao = agora();
     const temLocal = await carregarLocal();
     if (!temLocal || !Object.keys(S.cols.utilizadores).length) {
@@ -667,8 +677,10 @@
   };
 
   /* ---------------- 2.13: pedidos de acesso também na versão Web (o mesmo objecto cifrado da nuvem) ---------------- */
-  const chavePedidos = async () => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(S.lig.s + '|pedidos-acesso|v1')));
-  const codigoInstituicao = async () => { const h = await hmacHex(S.lig.s, 'codigo-instituicao|v1'); return String(parseInt(h.slice(0, 8), 16) % 1000000).padStart(6, '0'); };
+  // 2.14.5 (S-01/R-01): a chave dos pedidos de acesso e o código da instituição vêm no envelope
+  // dos Administradores («kp» e «ci») – a Web deixou de ter o segredo de que derivavam
+  const chavePedidos = async () => { if (!S.kp) throw new Error('Sem a chave dos pedidos de acesso: entre uma vez pelo programa de computador com a conta de Administrador.'); return S.kp; };
+  const codigoInstituicao = async () => S.ci || '';
   // 2.14 – controlo de versão: guarda-se o resumo do que se leu; ao gravar, o script recusa se outro aparelho gravou entretanto
   const lerPedidos = async () => { const o = await pedidoNuvem({ accao: 'obter', nome: 'pedidos-acesso.bin' }); if (!o.conteudo) { S._shaPed = ''; return []; } const b = deB64(o.conteudo); S._shaPed = await sha256hex(b); return JSON.parse(dec.decode(await decifrar(await chavePedidos(), b))) || []; };
   const gravarPedidos = async l => {
@@ -917,8 +929,12 @@
     return { hash: hex(await pbkdf2(senha, sal, ITER_SENHA)), salt: hex(sal), iteracoes: ITER_SENHA };
   };
   const krDeConta = async u => {
-    // 2.14.4 (R-01): a Web não deriva kr a partir de kg.
-    return null;
+    const acessos = Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean);
+    const contaTem = a => u.maximo === true || acessos.includes(a);
+    const kr = {};
+    if (contaTem('remuneracoes')) kr.remuneracoes = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|remuneracoes'));
+    if (contaTem('previdencia') || contaTem('confidencial')) kr.previdencia = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|previdencia'));
+    return Object.keys(kr).length ? kr : null;
   };
   /* envelope com o desenho do ponto 0: fora da cifra só o sal (su) e as iterações (it) da conta;
      a chave deriva do hash GUARDADO (que nunca sai do computador/navegador) com PBKDF2 310 000. */
@@ -926,9 +942,15 @@
     const salWeb = crypto.getRandomValues(new Uint8Array(16)), n = crypto.getRandomValues(new Uint8Array(12));
     const k = await pbkdf2(hashHex, salWeb, 310000);
     const kr = await krDeConta(u);
-    const claro = goJSON({ url: S.lig.url, p: S.lig.p, wc: S.lig.s, ep: S.lig.ep || 1, kg: b64(S.chave), u: String(u.utilizador).toLowerCase(), v: 4, kr: kr || undefined });
+    // 2.14.5 (S-01/R-01): claro v4 – a chave GERAL (não a mestra) e uma credencial NOVA da conta.
+    // A credencial não pode ser registada na nuvem pela Web (a tabela «contas-web-v1» é do
+    // programa): a conta criada ou alterada aqui sincroniza após a primeira sincronização do
+    // programa de computador, que re-publica o envelope com a credencial registada.
+    const cs = b64(crypto.getRandomValues(new Uint8Array(32)));
+    const kpAdministrador = S.kp && (u.perfil === 'Administrador') ? b64(S.kp) : undefined;
+    const claro = goJSON({ url: S.lig.url, p: S.lig.p, kg: b64(S.chave), cs: cs, u: String(u.utilizador).toLowerCase(), v: 4, kr: kr || undefined, kp: kpAdministrador, ci: u.perfil === 'Administrador' ? (S.ci || undefined) : undefined });
     const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: n, additionalData: enc.encode('SGRH-WEB-1') }, await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt']), enc.encode(claro)));
-    return { s: b64(salWeb), n: b64(n), c: b64(c), t: agora(), su: String(u.salt), it: iter };
+    return { s: b64(salWeb), n: b64(n), c: b64(c), t: agora(), su: String(u.salt), it: iter, ver: 4 };
   };
   /* publica os envelopes novos/apagados na nuvem (objecto acesso-web-v1, como o programa);
      sem Internet fica pendente e segue na sincronização seguinte. */
@@ -1306,22 +1328,26 @@
   window.SGRH_MOSAICOS = { osm: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', satelite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' };
   /* aplicação instalável */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
-    navigator.serviceWorker.register('sw.js').then(reg => {
-      reg.addEventListener('updatefound', () => {
-        const worker = reg.installing;
-        if (!worker) return;
-        worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-            R.aviso('Nova versão disponível – Actualizar', 'info');
-            const atualizar = document.createElement('button');
-            atualizar.className = 'btn prim'; atualizar.textContent = 'Actualizar';
-            atualizar.onclick = () => worker.postMessage({ tipo: 'ATIVAR_VERSAO' });
-            document.body.appendChild(atualizar);
-          }
-        });
-      });
-    }).catch(() => { });
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+    // 2.14.5 (119 + auditoria A): aviso ACESSÍVEL de nova versão, com «Actualizar»; a versão
+    // anterior continua a servir até a pessoa aceitar (o worker novo só assume depois do toque)
+    const pedirActivacao = () => { try { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('sgrh-actualizar'); } catch (e) { } };
+    const avisoVersao = v => {
+      try { if (sessionStorage.getItem('sgrh-aviso-versao') === v) return; sessionStorage.setItem('sgrh-aviso-versao', v); } catch (e) { }
+      if (document.querySelector('#sgrh-aviso-nova-versao')) return;
+      const n = document.createElement('div');
+      n.id = 'sgrh-aviso-nova-versao';
+      n.setAttribute('role', 'status'); n.setAttribute('aria-live', 'polite'); n.setAttribute('aria-label', 'Nova versão disponível');
+      n.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0d4a36;color:#fff;border-radius:999px;padding:12px 18px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:14px';
+      n.innerHTML = '<span>Nova versão disponível (' + String(v || '').replace(/[^0-9a-zA-Z.]/g, '') + ')</span>';
+      const b = document.createElement('button');
+      b.textContent = 'Actualizar'; b.style.cssText = 'border:0;border-radius:999px;padding:8px 16px;background:#fff;color:#0d4a36;font-weight:600;cursor:pointer';
+      b.onclick = () => { pedirActivacao(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); setTimeout(() => location.reload(), 3000); };
+      n.appendChild(b); document.body.appendChild(n);
+      setTimeout(() => n.remove(), 120000);
+    };
+    navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.tipo === 'versao-nova' && ev.data.versao) avisoVersao(ev.data.versao); });
+    try { navigator.serviceWorker.getRegistration().then(reg => { if (reg && reg.waiting && navigator.serviceWorker.controller) avisoVersao(R.versao); }); } catch (e) { }
   }
   /* sincronização periódica e ao fechar */
   /* 2.14 – B2–B5: procura de novidades com uma pergunta mínima ao script («qual é a revisão?»).
@@ -1357,11 +1383,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { ultimaActividade = Date.now(); ultimaConsulta = 0; consultar(); } });
   window.addEventListener('online', () => { S.semInternet = false; if (S.sess) sincronizar('Internet de volta').catch(() => { }); });
   window.addEventListener('offline', () => { S.semInternet = true; });
-  // 2.14 – D3: segredo novo da instituição (aviso cifrado com a chave dos dados)
-  const verificarSegredoNovo = async () => {
-    const o = await pedidoNuvem({ accao: 'obter', nome: 'segredo.bin' }); if (!o.conteudo) return;
-    const a = JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo))));
-    if (a && a.segredo && a.segredo.length >= 24 && a.segredo !== S.lig.s) { S.lig.s = a.segredo; await guardarSessao(); auditar('rodar segredo', 'sistema', '', 'Esta versão Web passou a usar o segredo novo da instituição'); }
-  };
+  // 2.14 – D3: segredo novo da instituição. 2.14.5 (S-01): a Web já não usa o segredo – os seus
+  // pedidos vão assinados com a credencial de cada conta, que não muda com a troca de segredo;
+  // nada há a adoptar aqui (o aviso cifrado segue a servir ao programa de computador).
+  const verificarSegredoNovo = async () => { };
   window.SGRH_WEB_INTERNO = { S, sincronizar, goJSON, serializar };
 })();

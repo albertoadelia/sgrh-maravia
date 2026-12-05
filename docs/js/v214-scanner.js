@@ -16,32 +16,31 @@
 (function () {
 
   /* ---------------- geometria: perspectiva ---------------- */
-  // 2.14.5 (132/9–16): mapeia o quadrilátero por homografia projectiva inversa com bilinear.
+  // mapeia o quadrilátero (canto sup-esq, sup-dir, inf-dir, inf-esq) para o rectângulo W×H,
+  // dividindo em duas metades triangulares com transformação afim (padrão de mapeamento de textura)
   const mapearQuad = (src, W, H, c) => {
+    const [p0, p1, p2, p3] = c; // TL, TR, BR, BL (em coordenadas do src)
     const out = document.createElement('canvas'); out.width = W; out.height = H;
-    const sctx = src.getContext('2d', { willReadFrequently: true });
-    const si = sctx.getImageData(0, 0, src.width, src.height);
-    const od = out.getContext('2d', { willReadFrequently: true }).createImageData(W, H);
-    const dest = [{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}];
-    // sistema 8×8 completo: x e y dependem dos oito coeficientes.
-    const rows=[];
-    for(let i=0;i<4;i++){
-      const d=dest[i], p=c[i];
-      rows.push([d.x,d.y,1,0,0,0,-d.x*p.x,-d.y*p.x,p.x]);
-      rows.push([0,0,0,d.x,d.y,1,-d.x*p.y,-d.y*p.y,p.y]);
-    }
-    for(let k=0;k<8;k++){ let z=k; for(let i=k+1;i<8;i++) if(Math.abs(rows[i][k])>Math.abs(rows[z][k])) z=i; [rows[k],rows[z]]= [rows[z],rows[k]]; const dv=rows[k][k]||1e-9; for(let j=k;j<9;j++) rows[k][j]/=dv; for(let i=0;i<8;i++) if(i!==k){const f=rows[i][k]; for(let j=k;j<9;j++) rows[i][j]-=f*rows[k][j];} }
-    const h=rows.map(r=>r[8]);
-    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-      const den=h[6]*x+h[7]*y+1;
-      if(Math.abs(den)<1e-8) continue;
-      const sx=(h[0]*x+h[1]*y+h[2])/den, sy=(h[3]*x+h[4]*y+h[5])/den;
-      if(sx<0||sy<0||sx>=src.width-1||sy>=src.height-1) continue;
-      const x0=Math.floor(sx), y0=Math.floor(sy), fx=sx-x0, fy=sy-y0;
-      const am=(x0+y0*src.width)*4,bm=(x0+1+y0*src.width)*4,cm=(x0+(y0+1)*src.width)*4,dm=(x0+1+(y0+1)*src.width)*4,q=(x+y*W)*4;
-      for(let k=0;k<4;k++) od.data[q+k]=k===3?255:(si.data[am+k]*(1-fx)*(1-fy)+si.data[bm+k]*fx*(1-fy)+si.data[cm+k]*(1-fx)*fy+si.data[dm+k]*fx*fy);
-    }
-    out.getContext('2d',{willReadFrequently:true}).putImageData(od,0,0);
+    const ctx = out.getContext('2d', { willReadFrequently: true });
+    const tri = (pA, pB, pC, dA, dB, dC) => {
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(dA.x, dA.y); ctx.lineTo(dB.x, dB.y); ctx.lineTo(dC.x, dC.y); ctx.closePath(); ctx.clip();
+      const r = (pB.x - pA.x) * (pC.y - pA.y) - (pC.x - pA.x) * (pB.y - pA.y);
+      if (!r) { ctx.restore(); return; }
+      const m11 = ((dB.x - dA.x) * (pC.y - pA.y) - (dC.x - dA.x) * (pB.y - pA.y)) / r;
+      const m12 = ((dC.x - dA.x) * (pB.x - pA.x) - (dB.x - dA.x) * (pC.x - pA.x)) / r;
+      const m21 = ((dB.y - dA.y) * (pC.y - pA.y) - (dC.y - dA.y) * (pB.y - pA.y)) / r;
+      const m22 = ((dC.y - dA.y) * (pB.x - pA.x) - (dB.y - dA.y) * (pC.x - pA.x)) / r;
+      const dx = dA.x - m11 * pA.x - m12 * pA.y, dy = dA.y - m21 * pA.x - m22 * pA.y;
+      ctx.transform(m11, m21, m12, m22, dx, dy);
+      ctx.drawImage(src, 0, 0);
+      ctx.restore();
+    };
+    const meioX = W / 2, meioY = H / 2, centro = { x: (p0.x + p1.x + p2.x + p3.x) / 4, y: (p0.y + p1.y + p2.y + p3.y) / 4 };
+    tri(p0, p1, centro, { x: 0, y: 0 }, { x: W, y: 0 }, { x: meioX, y: meioY });
+    tri(p1, p2, centro, { x: W, y: 0 }, { x: W, y: H }, { x: meioX, y: meioY });
+    tri(p2, p3, centro, { x: W, y: H }, { x: 0, y: H }, { x: meioX, y: meioY });
+    tri(p3, p0, centro, { x: 0, y: H }, { x: 0, y: 0 }, { x: meioX, y: meioY });
     return out;
   };
 
