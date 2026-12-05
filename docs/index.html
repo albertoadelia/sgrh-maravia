@@ -2,11 +2,29 @@
 <html lang="pt" data-tema="floresta">
 <head>
 <meta charset="utf-8">
+<!-- 2.14.5 (Q-06): o site publicado (GitHub Pages) não recebe os cabeçalhos do programa; o CSP
+     equivalente e o referrer vão em <meta> para valer também na Web publicada -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b5cab">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SGRH-Marávia">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta property="og:title" content="SGRH-Marávia – Gestão de Recursos Humanos">
+<meta property="og:description" content="Sistema de Gestão de Recursos Humanos do Serviço Distrital de Educação, Juventude e Tecnologia de Marávia (SDEJT, Tete)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://albertoadelia.github.io/sgrh-maravia/">
+<meta property="og:image" content="https://albertoadelia.github.io/sgrh-maravia/icone-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="SGRH-Marávia – Gestão de Recursos Humanos">
+<meta name="twitter:description" content="Sistema de Gestão de Recursos Humanos do SDEJT de Marávia">
+<meta name="twitter:image" content="https://albertoadelia.github.io/sgrh-maravia/icone-512.png">
+<link rel="canonical" href="https://albertoadelia.github.io/sgrh-maravia/">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="Alberto Adélia Manhice">
 <meta name="description" content="SGRH-Marávia – Sistema de Gestão de Recursos Humanos do Serviço Distrital de Educação, Juventude e Tecnologia de Marávia">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://script.google.com https://tile.openstreetmap.org https://server.arcgisonline.com; worker-src 'self' blob:; frame-src 'self' blob:">
-<meta name="referrer" content="no-referrer">
 <title>SGRH-Marávia – Gestão de Recursos Humanos</title>
 <link rel="icon" href="icone.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -126,6 +144,5 @@
 <script src="js/v214-ocr.js"></script>
 <script src="js/v214-scanner.js"></script>
 <script src="js/v214-emissao.js"></script>
-<script src="js/m-novos.js"></script>
 </body>
 </html>
