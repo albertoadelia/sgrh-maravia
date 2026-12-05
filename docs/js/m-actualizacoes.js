@@ -6,16 +6,21 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
-    v: '2.14.5', d: '2026-12-04', novidades: [
-      'Entrega completa da revisão técnica: compatibilidade de versão, segurança Web reforçada e novos módulos da secção 4.',
-      'Telemóvel, Gestão Financeira, emissão de documentos, Biblioteca, anexos e monitorização continuam disponíveis em todas as plataformas.',
+    v: '2.14.6', d: '2026-12-05', novidades: [
+      'Pesquisa global (126): nova página «Pesquisa Global» no menu Geral que procura por nome, NUIT, número de processo, assunto, título ou texto em funcionários, unidades, movimentos, documentos, mensagens, avaliações, formação, biblioteca e sugestões de uma só vez, respeitando SEMPRE os acessos reservados: Remunerações, Previdência Social e Saúde só aparecem a quem tem autorização, e a Consulta não vê dados de escrita.',
+      'Manifesto de release verificável: o pacote passa a trazer o manifesto-release-2.14.6.json com versão, data, plataforma, comandos e hashes SHA-256 reais do EXE, do script da nuvem, da Web, do SBOM e do ZIP; o teste TestManifestoReleaseHashes confere os hashes contra os ficheiros e o TestVersaoCoerente continua a garantir a mesma versão em todas as fontes.',
+      'Pacote à prova de falhas: o script que cria o ZIP do código-fonte (scripts/criar_zip_release.py) verifica ANTES de compactar que a árvore está completa (recursos de versão, manifesto, SBOM, script da nuvem igual à Web, LEIA-ME, logs preenchidos) e falha sem compactar se faltar um artefacto obrigatório.',
+      'Script da nuvem em passo único: o código entregue (SGRH-Sincronizacao-2.14.6.gs) é gerado da MESMA fonte que a cópia embutida na Web (web/js/apps-script.js), declara a versão em todas as respostas e o programa recusa script de outra versão com a orientação do passo a dar.',
+      'Logs de verificação completos: cada log em results/ traz comando exacto, versão, data, hash da árvore, sistema, arquitectura, versão do Go e do Node, duração e exit code; o Google real e o restauro remoto ficam marcados como NÃO EXECUTADO quando não há pasta de ensaio autorizada, sem confundir o simulador com produção.',
     ]
   },
   {
-    v: '2.14.4', d: '2026-12-04', novidades: [
-      'Segurança dos envelopes (R-01/R-04): o envelope Web já não contém a chave-mestra k; recebe kg e apenas kr dos acessos autorizados.',
-      'Migração das chaves: objectos não reservados passam para kg e objectos reservados mantêm res:<acesso>; Saúde usa a chave reservada da Previdência.',
-      'Fiabilidade (R-02): tarefas de fundo são aguardadas nos testes e clientes HTTP têm prazos e cleanup.',
+    v: '2.14.5', d: '2026-12-04', novidades: [
+      'Segurança (S-05/S-06): na Web, os avisos por correio são só para o Administrador e para endereços conhecidos, com limite próprio por conta; o assistente passa a ter limite diário por conta e perfis autorizados configuráveis pelo Administrador máximo.',
+      'Pacote coerente (S-07): o programa recusa um script da nuvem de outra versão e explica o passo a dar; a Web publicada mostra a sua versão e confere o envelope e o script.',
+      'Script sem erros de colagem (S-08): «Copiar Código» traz o SEGREDO e o NOTIFICAR já preenchidos, sem os mostrar no ecrã, e as instruções dizem como evitar o erro «SEGREDO already declared».',
+      'Envelope Web reforçado (R-01/R-04): o envelope das contas Web deixa de levar a chave-mestra nem o segredo; leva a chave geral e a credencial própria de cada conta; os envelopes antigos (v3) são substituídos na primeira sincronização.',
+      'Telemóvel (116–119, 121): ícones e páginas revistas, assistente acima da barra de baixo, posição de deslocamento guardada por separador da ficha, aviso de nova versão no service worker e Sincronização com separadores distintos.',
     ]
   },
   {

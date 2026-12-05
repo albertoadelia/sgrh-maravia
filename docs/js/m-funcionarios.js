@@ -143,8 +143,8 @@ R.editarFuncionario = function (el, id) {
   if (!f) { el.innerHTML = '<div class="vazio">Funcionário não encontrado.</div>'; return; }
   if (!R.pode('editar')) { el.innerHTML = '<div class="caixa-info aviso">O seu perfil é apenas de consulta.</div>'; return; }
   el.innerHTML = R.cabPagina(id ? 'Editar Ficha – ' + R.esc(f.nome) : 'Novo Funcionário', 'Os campos marcados com * são obrigatórios. Os dados alimentam o e-SIP, a avaliação de potencial e os relatórios.',
-    `<a class="btn" href="${id ? '#/funcionario/' + id : '#/funcionarios'}">Cancelar</a><button class="btn prim" id="gravar-f">${R.ic('file-check-2', 'p')} Gravar</button>`) +
-    `<div class="cartao" id="form-f">${R.form(R.camposFuncionario(), f)}</div><div class="accoes" style="justify-content:flex-end"><button class="btn prim" id="gravar-f2">${R.ic('file-check-2', 'p')} Gravar</button></div>`;
+    `<a class="btn" href="${id ? '#/funcionario/' + id : '#/funcionarios'}">Cancelar</a><button class="btn prim" id="gravar-f">💾 Gravar</button>`) +
+    `<div class="cartao" id="form-f">${R.form(R.camposFuncionario(), f)}</div><div class="accoes" style="justify-content:flex-end"><button class="btn prim" id="gravar-f2">💾 Gravar</button></div>`;
   const fm = R.$('#form-f');
   // sugestões automáticas
   const car = fm.querySelector('[data-k=carreira]');
@@ -176,7 +176,7 @@ R.fichaFuncionario = function (el, id, sep) {
   const nAnexos = R.dados.anexos.filter(a => a.funcionarioId === id).length;
   const seps = [['resumo', 'user', 'Dados da Ficha'], ['percurso', 'history', 'Percurso'], ['carreira', 'trending-up', 'Carreira e TSU'], ['movimentos', 'repeat', 'Movimentos'], ['assiduidade', 'clock', 'Assiduidade'], ['avaliacoes', 'star', 'Avaliações'], ['formacao', 'graduation-cap', 'Formação']].concat(R.pode('remuneracoes') ? [['remuneracao', 'wallet', 'Remunerações']] : []).concat([['processo', 'folder-open', 'Processo Individual'], ['anexos', 'paperclip', 'Anexos (' + nAnexos + ')'], ['historico', 'scroll-text', 'Histórico']]);
   const podeFoto = R.pode('editar');
-  el.innerHTML = R.cabPagina('', '', `${R.pode('editar') ? `<a class="btn" href="#/funcionario/${id}/editar">${R.ic('pencil', 'p')} Editar Ficha</a><button class="btn" id="b-mov">${R.ic('repeat', 'p')} Registar Movimento</button><button class="btn" id="b-aus">${R.ic('clock', 'p')} Registar Ausência</button>` : ''}
+  el.innerHTML = R.cabPagina('', '', `${R.pode('editar') ? `<a class="btn" href="#/funcionario/${id}/editar">✏️ Editar Ficha</a><button class="btn" id="b-mov">🔁 Registar Movimento</button><button class="btn" id="b-aus">🕒 Registar Ausência</button>` : ''}
     <button class="btn" id="b-doc">📝 Emitir Documento</button><button class="btn prim" id="b-imp">🖨 Ficha Individual</button>${R.pode('admin') ? '<button class="btn perigo" id="b-del">Eliminar</button>' : ''}`, [['#/funcionarios', 'Funcionários']]).replace('<h1></h1>', '') +
    `<div class="ficha-hero"><div class="faixa"></div><div class="corpo">
      <div class="foto-perfil">${f.foto ? `<img src="/anexos/${R.esc(f.foto)}" alt="Fotografia">` : R.iniciais(f.nome)}${podeFoto ? `<label class="mudar" title="Carregar fotografia de perfil">${R.ic('camera', 'p')} ${f.foto ? 'Mudar' : 'Carregar'}<input type="file" id="foto-in" accept="image/*" style="display:none"></label>` : ''}</div>
@@ -184,7 +184,14 @@ R.fichaFuncionario = function (el, id, sep) {
       <div class="chips"><span class="chip">${R.ic('briefcase', 'p')}${R.esc(f.carreira || 'Carreira não indicada')}${R.nivelEsc(f) ? ' · nível ' + R.nivelEsc(f) : ''}</span><span class="chip">${R.ic('map-pin', 'p')}${R.esc(R.local(f) || '–')}</span><span class="chip">${R.ic('user', 'p')}${R.esc(f.funcao || '–')}</span></div>
       <div class="chips">${R.etiquetaSituacao(f)} <span class="etiqueta ${R.eQuadro(f) ? 'verde' : 'lar'}">${R.esc(f.tipoProvimento || 'Provimento não indicado')}</span>${f.relacaoQuadro ? ` <span class="etiqueta cinza">${R.esc(f.relacaoQuadro)}</span>` : ''} <span class="mudo" style="font-size:12px">Proc. n.º ${R.esc(f.nProcesso || '–')} · Crachá ${R.esc(f.cracha || '–')}</span></div></div>
      <div class="numeros"><div><b>${idade ?? '–'}</b><small>anos de idade</small></div><div><b>${ts != null ? Math.floor(ts) : '–'}</b><small>anos de serviço</small></div><div><b>${faltaApos != null ? (faltaApos > 0 ? R.tempoTexto(faltaApos) : 'atingido') : '–'}</b><small>p/ limite de idade</small></div></div></div></div>
-   <div class="separadores">${seps.map(([k, ic, l]) => `<a href="#/funcionario/${id}/${k}" class="${k === sep ? 'activo' : ''}">${R.ic(ic, 'p')}${l}</a>`).join('')}</div><div id="sep-corpo"></div>`;
+   <div class="separadores">${seps.map(([k, ic, l]) => `<a href="#/funcionario/${id}/${k}" data-sep="${k}" class="${k === sep ? 'activo' : ''}">${R.ic(ic, 'p')}${l}</a>`).join('')}</div><div id="sep-corpo"></div>`;
+  // 2.14.5 (118): ao trocar de separador a página não salta para o topo – a posição de
+  // deslocamento guarda-se POR SEPARADOR: ao clicar num separador grava-se a posição do separador
+  // ACTUAL, e ao entrar num separador repõe-se a posição dele (se existir); sem posição guardada,
+  // a página fica onde está, em vez de saltar para o topo (no telemóvel era onde mais se sentia)
+  const chaveScrollSep = k => 'sgrh-scroll-ficha-' + id + '-' + k;
+  el.querySelectorAll('.separadores a[data-sep]').forEach(a => { a.addEventListener('click', () => { try { sessionStorage.setItem(chaveScrollSep(sep), String(Math.round(window.scrollY || 0))); } catch (e) { } }); });
+  const voltarAoPonto = () => { let y = null; try { const v = sessionStorage.getItem(chaveScrollSep(sep)); if (v !== null) y = +v; } catch (e) { } if (y != null && y >= 0) window.scrollTo(0, y); };
   const b = (s, fn) => { const x = R.$(s); if (x) x.onclick = fn; };
   b('#b-mov', () => R.editarMovimento({ funcionarioId: id }));
   b('#b-aus', () => R.editarAusencia({ funcionarioId: id }));
@@ -198,15 +205,7 @@ R.fichaFuncionario = function (el, id, sep) {
   if (fi) fi.onchange = async () => { const fic = fi.files[0]; if (!fic) return; try { await R.carregarFotoFuncionario(f, fic); R.encaminhar(); } catch (e) { R.erro(e); } };
   const c = R.$('#sep-corpo');
   (R.sepFicha[sep] || R.sepFicha.resumo)(c, f);
-  // 2.14.4 (118): o deslocamento é guardado por separador da ficha no telemóvel.
-  const chave = 'ficha-' + id + '-' + sep;
-  const guardarPos = () => { try { sessionStorage.setItem('sgrh-pos-' + chave, String(el.scrollTop)); } catch (e) { } };
-  el.onscroll = guardarPos;
-  if (R.eTelemovel && R.eTelemovel()) {
-    let pos = 0;
-    try { pos = +sessionStorage.getItem('sgrh-pos-' + chave) || 0; } catch (e) { }
-    requestAnimationFrame(() => { el.scrollTop = pos; });
-  }
+  voltarAoPonto();
 };
 R.carregarFotoFuncionario = async function (f, fic) {
   const img = await R.redimensionarImagem(fic, 600);

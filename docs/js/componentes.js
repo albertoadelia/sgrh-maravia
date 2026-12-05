@@ -256,12 +256,12 @@ R.gradiente = (canvas, cor) => { const x = canvas.getContext('2d'); const g = x.
 
 /* ---------------- Menu e encaminhamento ---------------- */
 R.MENU = [
-  ['Geral', [['#/painel', 'layout-dashboard', 'Painel'], ['#/funcionarios', 'users', 'Funcionários'], ['#/unidades', 'school', 'Escolas e Sectores'], ['#/mapa', 'map', 'Mapa do Distrito'], ['#/agenda', 'calendar-days', 'Agenda e Alertas'], ['#/mensagens', 'message-circle', 'Mensagens']]],
+  ['Geral', [['#/painel', 'layout-dashboard', 'Painel'], ['#/funcionarios', 'users', 'Funcionários'], ['#/pesquisa', 'search', 'Pesquisa Global'], ['#/unidades', 'school', 'Escolas e Sectores'], ['#/mapa', 'map', 'Mapa do Distrito'], ['#/agenda', 'calendar-days', 'Agenda e Alertas'], ['#/mensagens', 'message-circle', 'Mensagens']]],
   ['Gestão de Pessoal', [['#/movimentos', 'repeat', 'Movimentos e Actos'], ['#/tramitacao', 'clipboard-list', 'Expediente e Tramitação'], ['#/assiduidade', 'clock', 'Férias, Faltas e Licenças'], ['#/processos', 'folder-open', 'Processos Individuais'], ['#/prova-vida', 'user-check', 'Prova de Vida'], ['#/previdencia', 'shield-plus', 'Previdência Social'], ['#/formacao', 'graduation-cap', 'Formação e Capacitação']]],
   ['Carreira e Desempenho', [['#/avaliacao', 'star', 'Avaliação do Desempenho'], ['#/carreira', 'trending-up', 'Progressão e Promoção'], ['#/aposentacoes', 'hourglass', 'Aposentações']]],
   ['Planificação e Relatórios', [['#/relatorios', 'chart-column', 'Relatórios e Estatísticas'], ['#/relatorio-rep', 'notebook-pen', 'Relatório Periódico', 'editar'], ['#/documentos', 'file-text', 'Documentos e Modelos'], ['#/verificar', 'qr-code', 'Verificar Documento'], ['#/evolucao', 'chart-line', 'Evolução do Efectivo'], ['#/planificacao', 'calculator', 'Planificação de Efectivos'], ['#/previsoes', 'telescope', 'Previsões e Necessidades'], ['#/qualidade', 'badge-check', 'Qualidade dos Dados']]],
   ['Conhecimento', [['#/biblioteca', 'library', 'Biblioteca'], ['#/regras', 'scale', 'Regras e Fontes Legais'], ['#/carreiras-historia', 'landmark', 'Carreiras: Antes e Agora'], ['#/glossario', 'book-open', 'Glossário e Ajuda'], ['#/sugestoes', 'message-square-plus', 'Sugestões']]],
-  ['Administração', [['#/utilizadores', 'key-round', 'Utilizadores', 'maximo'], ['#/pedidos-acesso', 'user-plus', 'Pedidos de Acesso', 'admin'], ['#/auditoria', 'activity', 'Auditoria', 'maximo'], ['#/importar', 'download', 'Importar e Exportar', 'editar'], ['#/folhas', 'banknote', 'Folhas de Salários', 'editar'], ['#/remuneracoes', 'wallet', 'Remunerações', 'remuneracoes'], ['#/emitir', 'file-output', 'Emitir Documentos de Remuneração', 'remuneracoes'], ['#/salarios', 'piggy-bank', 'Gestão de Salários', 'editar'], ['#/financeiro', 'chart-line', 'Gestão Financeira', 'remuneracoes'], ['#/quadro', 'table-2', 'Quadro do Pessoal', 'maximo'], ['#/seguranca', 'shield-check', 'Monitorização de Segurança', 'maximo'], ['#/entrada-segura', 'fingerprint', 'Entrada Segura', 'editar'], ['#/copias', 'hard-drive-download', 'Cópias de Segurança', 'editar'], ['#/sincronizacao', 'refresh-ccw-dot', 'Sincronização', 'admin'], ['#/conferir', 'git-compare', 'Conferir Dados entre Aparelhos', 'admin'], ['#/configuracao', 'settings', 'Configuração', 'admin']]],
+  ['Administração', [['#/utilizadores', 'key-round', 'Utilizadores', 'maximo'], ['#/pedidos-acesso', 'user-plus', 'Pedidos de Acesso', 'admin'], ['#/auditoria', 'activity', 'Auditoria', 'editar'], ['#/importar', 'download', 'Importar e Exportar', 'editar'], ['#/folhas', 'banknote', 'Folhas de Salários', 'editar'], ['#/remuneracoes', 'wallet', 'Remunerações', 'remuneracoes'], ['#/emitir', 'file-output', 'Emitir Documentos de Remuneração', 'remuneracoes'], ['#/salarios', 'piggy-bank', 'Gestão de Salários', 'editar'], ['#/financeiro', 'chart-line', 'Gestão Financeira', 'remuneracoes'], ['#/copias', 'hard-drive-download', 'Cópias de Segurança', 'editar'], ['#/sincronizacao', 'refresh-ccw-dot', 'Sincronização', 'admin'], ['#/conferir', 'git-compare', 'Conferir Dados entre Aparelhos', 'admin'], ['#/configuracao', 'settings', 'Configuração', 'admin']]],
 ];
 R.desenharMenu = function () {
   let fechados = {}; try { fechados = JSON.parse(localStorage.getItem('sgrh-menu') || '{}'); } catch (e) { }
@@ -277,36 +277,13 @@ R.desenharMenu = function () {
   rod.style.cursor = 'pointer'; rod.title = 'Sobre o SGRH-Marávia'; rod.onclick = () => R.sobreMaravia();
 };
 // 2.14.1 (pedido 44) – «Sobre o SGRH-Marávia» para todos os utilizadores
-R.partilharAplicacao = async function () {
-  const url = 'https://albertoadelia.github.io/sgrh-maravia/';
-  const dados = { title: 'SGRH-Marávia', text: 'Sistema de Gestão de Recursos Humanos do SDEJT de Marávia.', url };
-  if (window.isSecureContext && navigator.share) {
-    try { await navigator.share(dados); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  let copiou = false;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try { await navigator.clipboard.writeText(url); copiou = true; } catch (e) { }
-  }
-  if (!copiou) {
-    const campo = document.createElement('textarea');
-    campo.value = url; campo.setAttribute('readonly', ''); campo.style.position = 'fixed'; campo.style.opacity = '0';
-    document.body.appendChild(campo); campo.select();
-    try { copiou = document.execCommand('copy'); } catch (e) { }
-    campo.remove();
-  }
-  if (copiou) R.aviso('Ligação pública do SGRH-Marávia copiada.', 'ok');
-  else R.modal({ titulo: 'Partilhar o SGRH-Marávia', largura: 'estreito',
-    corpo: `<p>Não foi possível copiar automaticamente. Pode seleccionar esta ligação pública:</p><input readonly value="${url}">`,
-    botoes: [{ l: 'Fechar', v: null }] });
-};
 R.sobreMaravia = function () {
   const corpo = `<p style="margin-top:0"><b>SGRH-Marávia</b> — Sistema de Gestão de Recursos Humanos do Serviço Distrital de Educação, Juventude e Tecnologia (SDEJT) de Marávia, província de Tete, Moçambique.</p>
   <p><b>Finalidade.</b> Manter o cadastro do pessoal docente e não docente, a carreira, a assiduidade, as remunerações, o processo individual e os documentos oficiais de cada funcionário, com os dados no computador da própria repartição e sincronização entre computadores — mesmo sem Internet.</p>
   <p><b>Missão.</b> Dar à direcção e às escolas informação do pessoal rigorosa, actual e segura, no computador de quem trabalha. <b>Visão.</b> Ser a referência de gestão de pessoal ao nível distrital, simples de usar e sem serviços pagos. <b>Valores.</b> Rigor legal, privacidade e reserva, trabalho sem Internet, segurança, simplicidade.</p>
   <p class="mudo">Pilares: os dados ficam nesta repartição; cifra local dos ficheiros; auditoria das operações; cópias diárias cifradas e verificadas; actualizações assinadas (Ed25519) com retorno à versão anterior se a nova não arrancar; acessos reservados (Previdência Social, Saúde e Remunerações) com contagens para quem não tem o acesso.</p>
   <p>Autor e programação: <b>Alberto Adélia Manhice</b>. Versão ${R.versao} — «O Que Há de Novo» no menu do utilizador. Bibliotecas gratuitas embutidas (Chart.js, ExcelJS, JSZip, Leaflet, PDF.js, SheetJS, Tesseract.js): nomes, versões e licenças no SBOM.txt que acompanha o código-fonte; janela própria com Wails (MIT).</p>`;
-  return R.modal({ titulo: 'Sobre o SGRH-Marávia', largura: 'estreito', corpo, botoes: [{ l: 'Fechar', v: null }, { l: 'Partilhar Ligação Pública', acc: () => R.partilharAplicacao() }, { l: 'O Que Há de Novo', acc: () => setTimeout(() => R.mostrarNovidades(), 60) }] });
+  return R.modal({ titulo: 'Sobre o SGRH-Marávia', largura: 'estreito', corpo, botoes: [{ l: 'Fechar', v: null }, { l: 'O Que Há de Novo', acc: () => setTimeout(() => R.mostrarNovidades(), 60) }] });
 };
 R.rota = function (padrao, fn) { R.rotas.push({ re: new RegExp('^' + padrao.replace(/:(\w+)/g, '([^/]+)') + '$'), fn }); };
 R.irPara = h => { if (location.hash === h) R.encaminhar(); else location.hash = h; };

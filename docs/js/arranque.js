@@ -15,14 +15,15 @@ R.mostrarEntrada = function (msg) {
   e.innerHTML = `${R.arteEntrada()}<div class="entrada-form"><form class="cartao-entrada" id="f-entrar"><h2>Entrar</h2><p class="mudo" style="margin-top:0">Use as suas credenciais do SGRH.</p>
    ${msg ? `<div class="caixa-info aviso">${R.esc(msg)}</div>` : ''}
    ${R.estadoServidor && R.estadoServidor.https === false && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost' ? '<div class="caixa-info perigo">Ligação sem cifra. Use o endereço https:// indicado pelo Administrador.</div>' : ''}
-   <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" enterkeyhint="go" required><div id="e-erro" class="erro-campo" role="alert" aria-live="polite"></div></div></div>
+   <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" enterkeyhint="go" required></div></div>
    <button class="btn prim" style="width:100%;justify-content:center;margin-top:18px;padding:11px">${R.ic('log-out')} Entrar</button>
-   <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div></form></div>`;
+   <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div>
+   <p class="mudo" style="margin:10px 0 0;text-align:center;font-size:.85em">Entrada alternativa (chaves de acesso e «Iniciar Sessão com o Google»): <b>não disponível nesta versão</b> – use a palavra-passe, que também funciona sem Internet.</p></form></div>`;
   R.$('#e-u').focus();
   R.$('#f-entrar').onsubmit = async ev => {
     ev.preventDefault();
-    try { R.$('#e-erro').textContent = ''; R.$('#e-s').removeAttribute('aria-invalid'); const r = await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: R.$('#e-u').value, senha: R.$('#e-s').value } }); R.eu = r.eu; try { const em = R.$('#e-emp'); if (em && em.checked) sessionStorage.setItem('sgrh-emprestado', '1'); else sessionStorage.removeItem('sgrh-emprestado'); } catch (e) { } await R.iniciarApp(); if (r.tentativasFalhadas) setTimeout(() => R.aviso(`Houve ${r.tentativasFalhadas} tentativa${r.tentativasFalhadas === 1 ? '' : 's'} falhada${r.tentativasFalhadas === 1 ? '' : 's'} às ${R.esc(r.ultimaTentativaFalhada || '--:--')}.`, 'info'), 250); }
-    catch (err) { const erro = R.$('#e-erro'); if (erro) { erro.textContent = err.message; R.$('#e-s').setAttribute('aria-invalid', 'true'); } R.$('#e-s').select(); }
+    try { const r = await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: R.$('#e-u').value, senha: R.$('#e-s').value } }); R.eu = r.eu; try { const em = R.$('#e-emp'); if (em && em.checked) sessionStorage.setItem('sgrh-emprestado', '1'); else sessionStorage.removeItem('sgrh-emprestado'); } catch (e) { } await R.iniciarApp(); }
+    catch (err) { R.aviso(err.message, 'erro'); R.$('#e-s').select(); }
   };
 };
 
@@ -143,13 +144,13 @@ R.iniciarApp = async function () {
       titulo: 'Sessão', largura: 'estreito', fecharFora: true,
       corpo: `<div style="display:flex;gap:14px;align-items:center">${R.fotoUtilizador(R.eu, 64)}<div><b>${R.esc(R.eu.nome || '')}</b><br><small>${R.esc(R.eu.utilizador)} · ${R.esc(R.eu.perfil)}</small></div></div>`,
       botoes: [
-        { l: R.ic('settings', 'p') + ' Preferências', cls: 'prim', v: 'prefs' },
-        { l: R.ic('lock-keyhole', 'p') + ' Bloquear' + (tele ? '' : ' (Ctrl+L)'), v: 'bloquear' },
+        { l: '⚙️ Preferências', cls: 'prim', v: 'prefs' },
+        { l: '🔒 Bloquear' + (tele ? '' : ' (Ctrl+L)'), v: 'bloquear' },
         web || tele
           ? { l: '🚪 Terminar Sessão', v: 'sair', nota: web || tele ? 'Na versão Web o perfil sai deste navegador; os dados ficam cifrados na nuvem da Repartição.' : '' }
           : { l: '↩ Trocar de Utilizador', v: 'sair' },
         !web && !tele ? { l: '🔌 Desligar Este Computador', v: 'desligar' } : null,
-        (!web && (R.pode('admin') || !(R.estadoServidor || {}).modoRede)) ? { l: R.ic('power', 'p') + ' Encerrar o Programa', cls: 'perigo', v: 'encerrar' } : null
+        (!web && (R.pode('admin') || !(R.estadoServidor || {}).modoRede)) ? { l: '⏻ Encerrar o Programa', cls: 'perigo', v: 'encerrar' } : null
       ].filter(Boolean)
     });
     if (r === 'prefs') {
@@ -157,8 +158,8 @@ R.iniciarApp = async function () {
         titulo: 'Preferências', largura: 'estreito', fecharFora: true,
         corpo: `<p class="mudo" style="margin-top:0">Tudo o que é configuração pessoal, guardado na sua conta (segue com você na Web e no telemóvel).</p>`,
         botoes: [
-          { l: R.ic('user', 'p') + ' Meu Perfil', v: 'perfil' },
-          { l: R.ic('key-round', 'p') + ' Alterar Palavra-passe', v: 'senha' },
+          { l: '👤 Meu Perfil', v: 'perfil' },
+          { l: '🔑 Alterar Palavra-passe', v: 'senha' },
           { l: '🎨 Tema e Cores', v: 'tema' },
           { l: '🔔 Sons dos Avisos', v: 'sons' },
           { l: '🔠 Leitura e Acessibilidade (letra e animações)', v: 'acess' },
@@ -195,48 +196,17 @@ R.iniciarApp = async function () {
   };
   // 2.11 – um clique esconde ou mostra o menu; no telemóvel o menu abre como gaveta por cima da página
   const telemovel = () => window.matchMedia && matchMedia('(max-width:760px)').matches;
-  const app = R.$('#app'), bm = R.$('#btn-menu'), lateral = R.$('#lateral'), veu = R.$('#veu-lateral');
+  const app = R.$('#app'), bm = R.$('#btn-menu');
   try { if (localStorage.getItem('sgrh-menu-recolhido') === '1') app.classList.add('recolhido'); } catch (e) { }
-  const estadoMenuAcessivel = () => {
-    const mob = telemovel(), aberto = app.classList.contains('menu-aberto');
-    bm.setAttribute('aria-expanded', mob ? String(aberto) : String(!app.classList.contains('recolhido')));
-    lateral.setAttribute('aria-hidden', mob ? String(!aberto) : 'false');
-    veu.setAttribute('aria-hidden', mob ? String(!aberto) : 'true');
-    if ('inert' in lateral) lateral.inert = mob && !aberto;
-  };
-  const fecharGaveta = devolverFoco => {
-    const estavaAberta = app.classList.contains('menu-aberto');
-    app.classList.remove('menu-aberto');
-    estadoMenuAcessivel();
-    if (devolverFoco && estavaAberta) bm.focus();
-  };
   const alternarMenu = () => {
-    if (telemovel()) {
-      app.classList.toggle('menu-aberto');
-      estadoMenuAcessivel();
-      if (app.classList.contains('menu-aberto')) {
-        const primeiro = lateral.querySelector('a[href],button');
-        if (primeiro) primeiro.focus();
-      } else bm.focus();
-    }
+    if (telemovel()) app.classList.toggle('menu-aberto');
     else { app.classList.toggle('recolhido'); try { localStorage.setItem('sgrh-menu-recolhido', app.classList.contains('recolhido') ? '1' : '0'); } catch (e) { } }
-    estadoMenuAcessivel();
+    bm.setAttribute('aria-expanded', telemovel() ? String(app.classList.contains('menu-aberto')) : String(!app.classList.contains('recolhido')));
   };
-  estadoMenuAcessivel();
-  if (window.matchMedia) {
-    const mediaMenu = matchMedia('(max-width:760px)');
-    if (mediaMenu.addEventListener) mediaMenu.addEventListener('change', estadoMenuAcessivel);
-    else if (mediaMenu.addListener) mediaMenu.addListener(estadoMenuAcessivel);
-  }
   bm.onclick = alternarMenu;
-  veu.onclick = () => fecharGaveta(true);
-  if (!R._menuTeclas) { R._menuTeclas = true; document.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B') && R.eu) { e.preventDefault(); alternarMenu(); } if (e.key === 'Escape') fecharGaveta(true); }); }
-  R.$('#menu').addEventListener('click', e => {
-    if (e.target.closest('a[href]') && telemovel()) {
-      fecharGaveta(false);
-      setTimeout(() => R.$('#conteudo').focus({ preventScroll: true }), 0);
-    }
-  });
+  R.$('#veu-lateral').onclick = () => app.classList.remove('menu-aberto');
+  if (!R._menuTeclas) { R._menuTeclas = true; document.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B') && R.eu) { e.preventDefault(); alternarMenu(); } if (e.key === 'Escape') app.classList.remove('menu-aberto'); }); }
+  R.$('#menu').addEventListener('click', e => { if (e.target.closest('a[href]') && telemovel()) app.classList.remove('menu-aberto'); });
   R.$('#btn-tema').onclick = () => R.escolherTema();
   R.$('#btn-bloquear').onclick = () => R.bloquear('Bloqueada pelo utilizador');
   R._ultimaActividade = Date.now();

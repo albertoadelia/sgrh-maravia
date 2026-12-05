@@ -8,7 +8,7 @@ R.rota('/sugestoes', function (el) {
   const minhas = R.pode('editar') ? R.dados.sugestoes : R.dados.sugestoes.filter(s => s.criadoPor === (R.eu || {}).utilizador);
   const pend = R.dados.sugestoes.filter(s => !s.enviada).length;
   el.innerHTML = R.cabPagina('Sugestões', 'Proponha melhorias, comunique erros ou peça novos relatórios. As sugestões ficam registadas no sistema e, quando a ligação remota está activa, são enviadas para a folha de registo da Repartição e o responsável é notificado por correio electrónico.',
-    `${R.pode('editar') && integ.activo ? `<button class="btn" id="sg-env">${R.ic('cloud-upload', 'p')} Enviar Pendentes (${pend})</button>` : ''}<button class="btn prim" id="sg-nova">${R.ic('lightbulb', 'p')} Nova Sugestão</button>`) +
+    `${R.pode('editar') && integ.activo ? `<button class="btn" id="sg-env">☁️ Enviar Pendentes (${pend})</button>` : ''}<button class="btn prim" id="sg-nova">💡 Nova Sugestão</button>`) +
     `<div class="grelha g4"><div class="kpi"><span class="ic-kpi">${R.ic('message-square-plus')}</span><span class="rot">Sugestões</span><span class="val">${minhas.length}</span><span class="sub">${R.pode('editar') ? 'de todos os utilizadores' : 'submetidas por si'}</span></div>
       <div class="kpi"><span class="ic-kpi">${R.ic('send')}</span><span class="rot">Enviadas</span><span class="val">${minhas.filter(s => s.enviada).length}</span><span class="sub">${integ.activo ? 'ligação activa' : 'ligação desactivada'}</span></div>
       <div class="kpi ${pend ? 'alerta' : ''}"><span class="ic-kpi">${R.ic('clock')}</span><span class="rot">Por enviar</span><span class="val">${minhas.filter(s => !s.enviada).length}</span><span class="sub">reenvio automático a cada 15 min</span></div>
