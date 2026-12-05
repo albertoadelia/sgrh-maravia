@@ -428,7 +428,7 @@
     };
     const refrescaMes = () => {
       const a = R.$('#ed-ano').value, ms = mesesDe(a);
-      const opt = ms.map(m => `<option value="${m}">${R.esc(R.mesExtenso(m))}</option>`).join('');
+      const opt = Array.from({ length: 12 }, (_, i) => a + '-' + String(i + 1).padStart(2, '0')).map(m => `<option value="${m}"${ms.includes(m) ? '' : ' disabled'}>${R.esc(R.mesExtenso(m))}${ms.includes(m) ? '' : ' – mês em falta'}</option>`).join('');
       R.$('#ed-mes').innerHTML = opt;
       R.$('#ed-de').innerHTML = '<option value="">—</option>' + R.uniq((R.dados.remuneracoes || []).map(r => r.mes)).sort().map(m => `<option value="${m}">${R.esc(R.mesExtenso(m))}</option>`).join('');
       R.$('#ed-ate').innerHTML = R.$('#ed-de').innerHTML;

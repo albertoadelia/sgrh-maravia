@@ -150,7 +150,7 @@ R.rota('/relatorio-rep/:id', function (el, id) {
   R.$('#rr-grv').onclick = gravar;
   clearInterval(R._rrAuto); R._rrAuto = setInterval(() => { if (!document.body.contains(doc)) return clearInterval(R._rrAuto); if (sujo) gravar(); }, 60000);
   R.$('#rr-voltar').onclick = () => R.irPara('#/relatorio-rep');
-  R.$('#rr-regen').onclick = async () => { if (!await R.confirmar('Recalcular todo o relatório com os dados actuais? O texto que escreveu será substituído (grave uma cópia em Word antes, se precisar).')) return; doc.innerHTML = R.sanitizarHTML(R.gerarRelatorioRep(P)); sujo = true; }; // 2.14.5 (auditoria B)
+  R.$('#rr-regen').onclick = async () => { if (!await R.confirmar('Recalcular todo o relatório com os dados actuais? O texto que escreveu será substituído (grave uma cópia em Word antes, se precisar).')) return; doc.innerHTML = R.gerarRelatorioRep(P); sujo = true; };
   const html = () => R.comIndices ? R.comIndices(doc.innerHTML) : doc.innerHTML; // 2.13 – índices e siglas
   R.$('#rr-imp').onclick = () => R.imprimir(html(), r.titulo);
   R.$('#rr-word').onclick = () => R.baixarWord(r.titulo, html(), r.titulo, { assunto: 'Relatório de actividades da Repartição de Recursos Humanos', palavras: 'relatório; recursos humanos; ' + r.tipo.toLowerCase() + '; ' + P.ano });

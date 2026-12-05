@@ -139,18 +139,6 @@ R.MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 
 R.hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 R.data = s => { if (!s) return null; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 R.iso = d => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
-/* 2.14.5 (114): a data de aposentação por limite de idade era USADA (Relatório Periódico,
-   Previsão de Aposentações, assistente de redacção) mas nunca estava DEFINIDA – por isso o
-   rascunho do Relatório Periódico aparecia vazio (o gerador falhava ao meio). Lei n.º 10/2026
-   (altera o art. 176 do EGFAE): o limite é «idadeAposentacao» (65 anos, ambos os sexos) e o
-   efeito dá-se no aniversário em que o limite se completa. */
-R.dataAposentacao = f => {
-  if (!f || !f.dataNasc) return '';
-  const d = R.data(f.dataNasc);
-  if (!d) return '';
-  const lim = +(R.cfg && R.cfg.idadeAposentacao) || 65;
-  return R.iso(new Date(d.getFullYear() + lim, d.getMonth(), d.getDate()));
-};
 R.agoraISO = () => { const d = new Date(), p = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }; // 2.14.1 (pedido 37): uma única forma de guardar horas, na hora do aparelho
 R.dataISODeslocada = dias => { const d = new Date(Date.now() + dias * 864e5); return R.iso(d); };
 /* 2.14.1 (pedido 60, R-05) – construtor único de HTML com escape obrigatório:
@@ -190,7 +178,8 @@ R.diasUteis = (ini, fim) => {
 R.diasCorridos = (ini, fim) => { const a = R.data(ini), b = R.data(fim); if (!a || !b || b < a) return 0; return Math.round((b - a) / 864e5) + 1; };
 
 /* ---------------- Ícones (Lucide, ISC) ---------------- */
-R.ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="icones.svg#i-${n}"></use></svg>`;
+R.ICONE_EXTRA = new Set(['alert-triangle', 'clipboard', 'scan', 'user-x']);
+R.ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="${R.ICONE_EXTRA.has(n) ? 'icones-extra.svg' : 'icones.svg'}#i-${n}"></use></svg>`;
 R.EMOJI_IC = { '🪪': 'user-check', '📅': 'calendar-days', '🛡️': 'shield-plus', '📊': 'layout-dashboard', '👥': 'users', '🏫': 'school', '🗓️': 'calendar-days', '🗓': 'calendar-days', '🔁': 'repeat', '🕒': 'clock', '🗂️': 'folder-open', '🎓': 'graduation-cap', '⭐': 'star', '📈': 'trending-up', '🧓': 'hourglass', '🧮': 'calculator', '📑': 'chart-column', '📝': 'file-text', '📚': 'library', '📖': 'book-open', '📥': 'download', '🔐': 'key-round', '🧾': 'scroll-text', '💾': 'hard-drive-download', '⚙️': 'settings', '＋': 'plus', '✏️': 'pencil', '🖨': 'printer', '⬇': 'file-down', '⬆': 'upload', '📎': 'paperclip', '📄': 'file-text', '🏛️': 'building-2', '🔚': 'log-out', '🔄': 'refresh-cw', '➕': 'plus', '↗️': 'arrow-right', '🧭': 'map-pin', '📍': 'map-pin', '🏖️': 'sun', '✉️': 'mail', '📋': 'clipboard-list', '👶': 'users', '🚪': 'log-out', '🧹': 'badge-check', '📕': 'book-open', '📗': 'file-spreadsheet', '📘': 'file-text', '⇄': 'git-merge', '↻': 'refresh-cw', 'ℹ': 'info', '🔑': 'key-round', '↩': 'log-out', '⏻': 'power', '⏰': 'triangle-alert', '⏳': 'hourglass', '📌': 'info', '🏥': 'clock', '📅': 'calendar-days', '🔔': 'bell', '📦': 'download', '📤': 'upload', '🗺️': 'map', '💡': 'message-square-plus', '✔': 'check', '🔒': 'lock', '☁️': 'cloud-upload', '🎨': 'palette', '💼': 'briefcase', '👤': 'user' };
 R.iconizar = function (raiz = document) {
   const re = /^\s*(🗓️|🗂️|⚙️|✏️|🏛️|↗️|🏖️|✉️|🗺️|☁️|[←-⯿\u{1F300}-\u{1FAFF}＋]️?)\s*/u;
@@ -380,16 +369,3 @@ R.embutirImagens = async function (html) {
 /* Pulso para o servidor saber que a janela está aberta */
 setInterval(() => { fetch('/api/pulso', { method: 'POST' }).catch(() => { }); }, 20000);
 fetch('/api/pulso', { method: 'POST' }).catch(() => { });
-
-/* 2.14.5 (auditoria E): partilha com o sistema, só quando existe; sem Internet cai para
-   copiar a ligação, com confirmação acessível. NUNCA partilha dados de funcionários,
-   tokens nem identificadores privados – só o texto e a ligação pública que lhe derem. */
-R.partilhar = async function (titulo, texto, url) {
-  const alvo = url || (location.origin.startsWith('https://') ? location.origin + location.pathname : 'https://albertoadelia.github.io/sgrh-maravia/');
-  const dados = { title: String(titulo || 'SGRH-Marávia'), text: String(texto || titulo || 'SGRH-Marávia'), url: alvo };
-  try {
-    if (navigator.share) { await navigator.share(dados); return; }
-  } catch (e) { if (e && e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(alvo); R.aviso('Ligação copiada: ' + alvo, 'ok'); }
-  catch (e) { R.modal({ titulo: 'Ligação para partilhar', largura: 'medio', corpo: '<p class="mudo" style="margin-top:0">Copie a ligação abaixo:</p><pre class="codigo">' + R.esc(alvo) + '</pre>', botoes: [{ l: 'Fechar', v: null }] }); }
-};

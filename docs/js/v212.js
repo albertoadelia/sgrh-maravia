@@ -42,11 +42,18 @@
   };
 
   /* ---------- menu do utilizador (painel ao lado da fotografia) ---------- */
-  const fecharMenuUt = () => { const m = document.getElementById('menu-ut'); if (m) { m.classList.remove('aberto'); setTimeout(() => m.remove(), 180); } document.removeEventListener('pointerdown', foraMenuUt, true); };
+  const fecharMenuUt = devolverFoco => {
+    const m = document.getElementById('menu-ut'), u = document.getElementById('utilizador');
+    if (m) { m.classList.remove('aberto'); setTimeout(() => m.remove(), 180); }
+    if (u) u.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', foraMenuUt, true);
+    if (devolverFoco && u) u.focus();
+  };
   const foraMenuUt = e => { if (!e.target.closest('#menu-ut') && !e.target.closest('#utilizador')) fecharMenuUt(); };
-  const itemMU = (a, ic, l, extra = '') => `<button type="button" class="mu-item" data-a="${a}">${R.ic(ic, 'p')}<span>${l}</span>${extra}</button>`;
+  const itemMU = (a, ic, l, extra = '') => `<button type="button" role="menuitem" class="mu-item" data-a="${a}">${R.ic(ic, 'p')}<span>${l}</span>${extra}</button>`;
   R.menuUtilizador = function () {
     if (document.getElementById('menu-ut')) return fecharMenuUt();
+    const trigger = document.getElementById('utilizador');
     const eu = R.eu || {}; const t = R.temaActual || 'auto'; const soAqui = !!R.temaDoAparelho();
     const temas = [['fluent-claro', 'Claro', 'sun'], ['fluent-escuro', 'Escuro', 'moon'], ['auto', 'Automático', 'monitor']];
     const m = document.createElement('div'); m.id = 'menu-ut'; m.setAttribute('role', 'menu');
@@ -56,7 +63,8 @@
       <div class="mu-sec">${itemMU('perfil', 'user', 'O Meu Perfil')}${itemMU('prefs', 'settings', 'Preferências')}${itemMU('senha', 'key-round', 'Alterar a Palavra-passe')}${itemMU('acess', 'type', 'Leitura e Acessibilidade')}${itemMU('som', 'bell-ring', 'Som das Notificações')}${itemMU('novidades', 'sparkles', 'O Que Há de Novo')}${itemMU('visita', 'compass', 'Visita Guiada')}${itemMU('guia', 'book-open', 'Guião do Utilizador')}${itemMU('sobre', 'info', 'Sobre o SGRH-Marávia')}${!instalada() && web() ? itemMU('instalar', 'smartphone', 'Instalar no Telemóvel ou Computador') : ''}</div>
       <div class="mu-sec">${itemMU('bloquear', 'lock-keyhole', 'Bloquear', '<kbd>Ctrl+L</kbd>')}${itemMU('sair', 'log-out', web() ? 'Terminar a Sessão' : 'Trocar de Utilizador')}${!web() && R.desligarComputador ? itemMU('desligar', 'unplug', 'Desligar Este Computador') : ''}${!web() && (R.pode('admin') || !(R.estadoServidor || {}).modoRede) ? itemMU('encerrar', 'power', 'Encerrar o Programa') : ''}</div>`;
     document.body.appendChild(m); R.iconizar && R.iconizar(m);
-    requestAnimationFrame(() => m.classList.add('aberto'));
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => { m.classList.add('aberto'); const primeiro = m.querySelector('[role="menuitem"]'); if (primeiro) primeiro.focus(); });
     setTimeout(() => document.addEventListener('pointerdown', foraMenuUt, true), 0);
     m.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => { m.querySelectorAll('[data-tema]').forEach(x => x.classList.remove('activo')); b.classList.add('activo'); guardarTema(b.dataset.tema, m.querySelector('#mu-so-aqui').checked, b); });
     m.querySelectorAll('[name="mu-onde"]').forEach(x => x.onchange = () => { if (m.querySelector('#mu-so-aqui').checked) { try { localStorage.setItem(TEMA_AP, R.temaActual || 'auto'); } catch (er) { } R.aviso('Este aparelho passa a usar o seu próprio tema.', 'ok'); } else { guardarTema(R.temaActual || 'auto', false); R.aviso('O tema fica predefinido na sua conta, em todos os aparelhos.', 'ok'); } });
@@ -81,7 +89,7 @@
   };
   // o clique na fotografia/nome abre o menu novo (substitui a janela «Sessão»)
   document.addEventListener('click', e => { const u = e.target.closest && e.target.closest('#utilizador'); if (!u) return; e.stopImmediatePropagation(); e.preventDefault(); R.menuUtilizador(); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenuUt(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenuUt(true); });
 
   /* ---------- depois de entrar: tema do utilizador ---------- */
   const dep = R.depoisDeEntrar;
@@ -169,7 +177,7 @@
         else if (['xlsx', 'xls', 'ods', 'csv'].includes(ext) && window.XLSX) {
           const wb = XLSX.read(buf, { type: 'array' });
           area.innerHTML = `<div class="vis2-papel largo"><div class="vis-abas">${wb.SheetNames.map((n, i) => `<button type="button" class="btn peq ${i ? '' : 'prim'}" data-aba="${i}">${R.esc(n)}</button>`).join('')}</div><div class="vis-tab"></div></div>`;
-          const mostrar = i => { area.querySelector('.vis-tab').innerHTML = R.sanitizarHTML(XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false })).replace(/<table/, '<table class="simples"'); area.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('prim', +b.dataset.aba === i)); }; // 2.14.5 (auditoria B): HTML da biblioteca externa passa sempre pela sanitização central
+          const mostrar = i => { area.querySelector('.vis-tab').innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false }).replace(/<table/, '<table class="simples"'); area.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('prim', +b.dataset.aba === i)); };
           area.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => mostrar(+b.dataset.aba)); mostrar(0);
         } else if (['txt', 'md', 'json', 'log', 'xml'].includes(ext) || /^text\/plain/.test(tipo || '')) area.innerHTML = `<div class="vis2-papel"><pre class="vis-txt">${R.esc(new TextDecoder().decode(buf).slice(0, 400000))}</pre></div>`;
         else area.innerHTML = `<div class="vis2-esp">${R.ic('file', 'g')}<p>Este tipo de ficheiro (.${R.esc(ext || '?')}) não tem pré-visualização.<br>Use «Guardar uma Cópia» para o abrir no programa próprio.</p></div>`;

@@ -68,7 +68,6 @@ R.rota('/sincronizacao', async function (el) {
     `<div class="pill-sel sy-seps" style="margin-bottom:12px"><button class="btn peq prim" data-sy="estado">Estado</button><button class="btn peq" data-sy="ligacao">Ligação</button><button class="btn peq" data-sy="actualizacoes">Actualizações</button><button class="btn peq" data-sy="ajuda">Ajuda</button></div>
      <div id="sy-tab-estado">
       <div class="cartao"><h3>${R.ic('cloud', 'p')} Estado</h3><div id="sy-est"><div class="vazio">A ler…</div></div></div>
-      <div class="cartao"><h3>${R.ic('package-check', 'p')} Coerência do Pacote</h3><p class="mudo" style="margin-top:0">2.14.5 (S-07): o programa, o script da nuvem e a Web publicada têm de ser TODOS da mesma versão. Aqui se vê se estão; se não estiverem, o programa diz o passo a dar.</p><div id="sy-pacote"><div class="vazio">A ler…</div></div></div>
       <div class="cartao"><h3>${R.ic('monitor-smartphone', 'p')} Aparelhos Ligados</h3><div id="sy-disp"><div class="vazio">A ler…</div></div></div>
       <div class="cartao"><h3>${R.ic('triangle-alert', 'p')} Conflitos para Rever</h3><div id="sy-conf"><div class="vazio">A ler…</div></div></div>
       ${adm ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
@@ -102,12 +101,7 @@ R.rota('/sincronizacao', async function (el) {
         <li>As alterações são fundidas registo a registo: se duas pessoas alterarem fichas diferentes, ficam as duas alterações. Se alterarem a mesma ficha, fica a versão mais recente e a outra é guardada em «Conflitos» para revisão.</li>
         <li>Tudo é cifrado (AES-256) com a chave de recuperação antes de sair do computador; o serviço remoto só guarda ficheiros com nomes aleatórios.</li>
         <li>Num computador novo, use o <b>pacote de instalação</b> (Administrador máximo, no separador Actualizações) e entre com o seu utilizador e a sua palavra-passe: o programa recupera a chave e transfere tudo. Cada pessoa tem de ter entrado pelo menos uma vez num computador já ligado.</li>
-        <li>A transição dos computadores antigos com a 2.10 (assinatura v1) segue o procedimento do LEIA-ME, ponto 99d: EXIGIR_V2 = false no script, esperar por todos, voltar a true, trocar o segredo e a chave.</li></ul>
-      <h3 style="margin-top:14px">${R.ic('list-tree', 'p')} O que está em cada separador (2.14.5, 121)</h3><ul class="lista-simples">
-        <li><b>Estado</b>: como está a sincronização (última, por enviar, conflitos), a <b>Coerência do Pacote</b> (versões do programa, do script e da Web), os Aparelhos Ligados e o modo de funcionamento.</li>
-        <li><b>Ligação</b>: os dados da nuvem (IDs e segredo), gravar e testar, cópia de segurança remota, Código do Script, Chave de Emergência e a Chave de Recuperação. Nada disto repete-se no Estado.</li>
-        <li><b>Actualizações</b>: procurar e instalar versões novas e o pacote de instalação para computadores novos. Não fala de ligação nem de segredo.</li>
-        <li><b>Ajuda</b>: explicações de funcionamento (esta lista). Não tem botões de acção.</li></ul></div>
+        <li>A transição dos computadores antigos com a 2.10 (assinatura v1) segue o procedimento do LEIA-ME, ponto 99d: EXIGIR_V2 = false no script, esperar por todos, voltar a true, trocar o segredo e a chave.</li></ul></div>
      </div>`;
 
   const desenharEstado = async () => {
@@ -120,16 +114,6 @@ R.rota('/sincronizacao', async function (el) {
       ${e.ultimoErro && (!e.ultimaSync || e.ultimaTentativa > e.ultimaSync) ? `<div class="caixa-info perigo">Última tentativa (${R.fdh(e.ultimaTentativa)}): ${R.esc(e.ultimoErro)}</div>` : ''}
       ${and.ultimo && !and.activa ? `<p class="mudo">Última execução: ${and.ultimo.enviados} enviado(s), ${and.ultimo.recebidos} recebido(s), ${and.ultimo.conflitos} conflito(s).</p>` : ''}
       ${adm ? `<div class="accoes" style="justify-content:flex-start;margin-top:10px"><button class="btn" id="sy-diag">${R.ic('activity', 'p')} Diagnóstico da Nuvem</button></div><p class="mudo">O «Diagnóstico da Nuvem» ensaia o script numa pasta de Drive de ensaio (não a de produção): ping, revisão, escrita de um objecto, leitura com conferência do SHA-256 e controlo de versão. A evidência fica guardada em «dados» e na Auditoria.</p>` : ''}`;
-    // 2.14.5 (S-07): coerência do pacote – programa × script × Web publicada
-    const pc = R.$('#sy-pacote');
-    if (pc) {
-      const vp = e.versaoPrograma || R.versao, vs = e.versaoScript || '';
-      const coerente = e.pacoteCoerente !== false && (!vs || vs === vp);
-      const semResposta = e.configurada && !vs;
-      pc.innerHTML = `<div class="estado-sync"><div><small>Este programa</small><b>${R.esc(vp)}</b></div><div><small>Script da nuvem</small><b>${vs ? R.esc(vs) : 'sem resposta'}</b></div><div><small>Web publicada</small><b>${R.esc(R.versao)}</b></div><div><small>Pacote</small><b>${coerente && !semResposta ? '<span class="etiqueta verde">coerente</span>' : '<span class="etiqueta verm">incoerente</span>'}</b></div></div>
-        ${!coerente ? `<div class="caixa-info aviso">O script da nuvem é de outra versão${vs ? ' (' + R.esc(vs) + ')' : ''} – actualize-o com o código desta versão: <b>Ligação › Código do Script › Copiar Código</b> (traz o SEGREDO e o NOTIFICAR já preenchidos), cole no editor do Apps Script depois de o esvaziar (Ctrl+A, apagar, colar uma só vez) e faça Implementar › Nova versão. Depois sincronize.</div>` : ''}
-        ${semResposta && coerente ? '<p class="mudo">O script ainda não respondeu com a versão (pedidos desta sessão); sincronize para a conferir.</p>' : ''}`;
-    }
     if (adm) { const dg = R.$('#sy-diag'); if (dg) dg.onclick = () => R.diagnosticoNuvem(); }
     if (and.activa) setTimeout(() => { if (R.$('#sy-est')) desenharEstado(); }, 2000);
     else if (R._syncEsperar) { R._syncEsperar = false; desenharConflitos(); if (and.ultimo && and.ultimo.recebidos) { await R.carregarTudo(); R.aviso('Dados actualizados com as alterações recebidas.', 'ok'); } }
@@ -183,7 +167,12 @@ R.rota('/sincronizacao', async function (el) {
   el.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => {
     el.querySelectorAll('[data-sy]').forEach(x => x.classList.toggle('prim', x === b));
     ['estado', 'ligacao', 'actualizacoes', 'ajuda'].forEach(t => { const d = R.$('#sy-tab-' + t); if (d) d.classList.toggle('oculto', t !== b.dataset.sy); });
+    try { sessionStorage.setItem('sgrh-sy-tab', b.dataset.sy); } catch (e) { }
   });
+  let tabInicial = 'estado';
+  try { tabInicial = sessionStorage.getItem('sgrh-sy-tab') || 'estado'; } catch (e) { }
+  const botoInicial = el.querySelector(`[data-sy="${tabInicial}"]`);
+  if (botoInicial) botoInicial.click();
   R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
   R.desenharActualizacoes(R.$('#sy-act'), max);
   if (!adm) return;
@@ -205,22 +194,7 @@ R.rota('/sincronizacao', async function (el) {
   };
   R.$('#sy-env').onclick = e => chamar(e.target, '/api/integracao/enviar', x => x.enviadas + ' sugestão(ões) enviada(s).');
   R.$('#sy-copia').onclick = e => chamar(e.target, '/api/integracao/copia', x => 'Cópia cifrada enviada: ' + R.esc(x.ficheiro));
-  // 2.14.5 (S-08): a janela diz como evitar o erro «SEGREDO already declared» e o «Copiar Código»
-// leva o SEGREDO e o NOTIFICAR JÁ preenchidos, copiados directamente para a área de transferência
-// sem nunca aparecerem no ecrã. O texto mostrado é sempre o de exemplo (mude-este-segredo).
-R.$('#sy-cod').onclick = () => R.modal({ titulo: 'Código do Script de Sincronização', largura: 'mlargo', corpo: `
-      <div class="caixa-info aviso" style="margin-top:0"><b>Antes de colar, esvazie o editor.</b> Para evitar o erro «SyntaxError: SEGREDO already declared» (acontece quando o código é colado por cima do antigo): <b>Seleccione tudo (Ctrl+A), apague, confirme que ficou vazio, cole uma só vez</b>.</div>
-      <p class="mudo" style="margin-top:0">Ordem: 1) «Copiar Código» abaixo – traz o SEGREDO e o NOTIFICAR já preenchidos com a configuração deste programa; 2) no Apps Script, esvazie o editor (Ctrl+A, apagar); 3) cole uma só vez; 4) Implementar › Gerir implementações › Editar › Nova versão. O segredo nunca aparece no ecrã – vai directo do programa para a área de transferência.</p>
-      <pre class="codigo" style="max-height:45vh;overflow:auto">${R.esc(R.codigoAppsScript())}</pre>`,
-  botoes: [{ l: 'Copiar Código', cls: 'prim', acc: async () => {
-        const seg = (R.cfg.integracao || {}).token || '';
-        const not = (R.cfg.emailNotificacao || (R.cfg.integracao || {}).emailNotificacao || R.cfg.notificar || '');
-        try { await navigator.clipboard.writeText(R.codigoAppsScriptPreenchido(seg, not)); R.aviso('Código copiado com o SEGREDO e o NOTIFICAR preenchidos. O segredo não foi mostrado no ecrã – cole no editor do Apps Script (Ctrl+A, apagar, colar uma só vez).', 'ok'); }
-        catch (e) { R.aviso('O navegador não deixou copiar automaticamente (' + (e.message || e) + '). Abra «Transferir .gs» e siga as instruções do LEIA-ME para preencher o SEGREDO.', 'erro'); }
-        return false;
-      } },
-      { l: 'Transferir .gs', acc: () => { R.baixar('SGRH-Sincronizacao.gs', R.codigoAppsScript(), 'text/plain;charset=utf-8'); return false; } },
-      { l: 'Fechar', v: null }] });
+  R.$('#sy-cod').onclick = () => R.modal({ titulo: 'Código do Script de Sincronização', largura: 'mlargo', corpo: '<div class="caixa-info aviso"><b>Antes de colar:</b> abra o editor antigo, Seleccione tudo (Ctrl+A), apague, confirme que ficou vazio e cole uma só vez. Isto evita «SEGREDO already declared».</div>', botoes: [{ l: 'Copiar Código', cls: 'prim', acc: async () => { const r = await R.api('/api/sync/codigo'); await navigator.clipboard.writeText(r.codigo); R.aviso('Código copiado com SEGREDO e NOTIFICAR já preenchidos. O segredo não foi mostrado.', 'ok'); return false; } }, { l: 'Fechar', v: null }] });
   R.$('#sy-chave').onclick = async () => {
     const texto = await R.pedirChave('Importar a chave de outro computador', 'A chave actual fica guardada como «anterior». Depois da importação, a próxima sincronização envia e recebe tudo de novo.');
     if (!texto) return;

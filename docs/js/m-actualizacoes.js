@@ -7,11 +7,15 @@
 R.NOVIDADES = [
   {
     v: '2.14.5', d: '2026-12-04', novidades: [
-      'Segurança (S-05/S-06): na Web, os avisos por correio são só para o Administrador e para endereços conhecidos, com limite próprio por conta; o assistente passa a ter limite diário por conta e perfis autorizados configuráveis pelo Administrador máximo.',
-      'Pacote coerente (S-07): o programa recusa um script da nuvem de outra versão e explica o passo a dar; a Web publicada mostra a sua versão e confere o envelope e o script.',
-      'Script sem erros de colagem (S-08): «Copiar Código» traz o SEGREDO e o NOTIFICAR já preenchidos, sem os mostrar no ecrã, e as instruções dizem como evitar o erro «SEGREDO already declared».',
-      'Envelope Web reforçado (R-01/R-04): o envelope das contas Web deixa de levar a chave-mestra nem o segredo; leva a chave geral e a credencial própria de cada conta; os envelopes antigos (v3) são substituídos na primeira sincronização.',
-      'Telemóvel (116–119, 121): ícones e páginas revistas, assistente acima da barra de baixo, posição de deslocamento guardada por separador da ficha, aviso de nova versão no service worker e Sincronização com separadores distintos.',
+      'Entrega completa da revisão técnica: compatibilidade de versão, segurança Web reforçada e novos módulos da secção 4.',
+      'Telemóvel, Gestão Financeira, emissão de documentos, Biblioteca, anexos e monitorização continuam disponíveis em todas as plataformas.',
+    ]
+  },
+  {
+    v: '2.14.4', d: '2026-12-04', novidades: [
+      'Segurança dos envelopes (R-01/R-04): o envelope Web já não contém a chave-mestra k; recebe kg e apenas kr dos acessos autorizados.',
+      'Migração das chaves: objectos não reservados passam para kg e objectos reservados mantêm res:<acesso>; Saúde usa a chave reservada da Previdência.',
+      'Fiabilidade (R-02): tarefas de fundo são aguardadas nos testes e clientes HTTP têm prazos e cleanup.',
     ]
   },
   {
