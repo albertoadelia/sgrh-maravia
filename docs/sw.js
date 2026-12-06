@@ -1,6 +1,6 @@
 /* SGRH-Marávia – versão Web: guarda as páginas do programa para abrir mesmo sem Internet.
    Os dados não passam por aqui (ficam cifrados no IndexedDB). Autor: Alberto Adélia Manhice */
-const CACHE = 'sgrh-web-v2.14.6';
+const CACHE = 'sgrh-web-v2.14.7';
 // 2.14.5 (auditoria A): shell mínimo pré-guardado, para abrir offline mesmo à primeira
 const SHELL = ['./', 'app.css', 'icones.svg', 'icone-192.png', 'icone-512.png', 'js/nucleo.js', 'js/datas.js', 'js/arranque.js'];
 self.addEventListener('install', e => {
@@ -20,6 +20,11 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   // só GET do mesmo destino, sem dados (api/ e envelopes ficam de fora da cache)
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/') || u.pathname.endsWith('acesso-web.json') || u.pathname.endsWith('config-web.js')) return;
-  // rede primeiro (versão sempre actual); sem rede, a cópia guardada
-  e.respondWith(fetch(e.request).then(r => { if (r && r.ok && (r.type === 'basic' || r.type === 'cors')) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
+  // rede primeiro (versão sempre actual); sem rede, a cópia guardada.
+  // 2.14.7 (auditoria 15): o fallback para «./» (o index.html) vale APENAS para navegações –
+  // um asset inexistente (imagem, JS, GeoJSON) devolve erro em vez de uma página HTML falsa.
+  e.respondWith(fetch(e.request).then(r => { if (r && r.ok && (r.type === 'basic' || r.type === 'cors')) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return r; }).catch(() => {
+    if (e.request.mode === 'navigate') return caches.match('./');
+    return caches.match(e.request).then(r => r || Response.error());
+  }));
 });
