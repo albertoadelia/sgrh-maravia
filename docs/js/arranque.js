@@ -12,17 +12,43 @@ R.arteEntrada = () => {
 R.mostrarEntrada = function (msg) {
   R.$('#app').classList.add('oculto');
   const e = R.$('#ecra-entrada'); e.classList.remove('oculto');
+  // 2.14.7 – Login com Google: bilhete de identidade confirmada (?google=…), associação concluída
+  // (?google=associada) e o botão só aparece quando o servidor tem o login configurado
+  let avisoGoogle = '', bilhete = '';
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('google') === 'associada') avisoGoogle = 'Conta Google associada com sucesso. Pode usar «Entrar com Google» para confirmar a identidade.';
+  else if (qs.get('google')) { bilhete = qs.get('google'); }
+  if (avisoGoogle) { try { history.replaceState(null, '', location.pathname); } catch (er) { } }
   e.innerHTML = `${R.arteEntrada()}<div class="entrada-form"><form class="cartao-entrada" id="f-entrar"><h2>Entrar</h2><p class="mudo" style="margin-top:0">Use as suas credenciais do SGRH.</p>
    ${msg ? `<div class="caixa-info aviso">${R.esc(msg)}</div>` : ''}
+   ${avisoGoogle ? `<div class="caixa-info ok">${R.esc(avisoGoogle)}</div>` : ''}
+   <div id="g-aviso"></div>
    ${R.estadoServidor && R.estadoServidor.https === false && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost' ? '<div class="caixa-info perigo">Ligação sem cifra. Use o endereço https:// indicado pelo Administrador.</div>' : ''}
    <div class="form"><div class="campo w6"><label>Utilizador</label><input id="e-u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div><div class="campo w6"><label>Palavra-passe</label><input id="e-s" type="password" autocomplete="current-password" enterkeyhint="go" required></div></div>
    <button class="btn prim" style="width:100%;justify-content:center;margin-top:18px;padding:11px">${R.ic('log-out')} Entrar</button>
-   <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div>
-   <p class="mudo" style="margin:10px 0 0;text-align:center;font-size:.85em">Entrada alternativa (chaves de acesso e «Iniciar Sessão com o Google»): <b>não disponível nesta versão</b> – use a palavra-passe, que também funciona sem Internet.</p></form></div>`;
+   <button type="button" class="btn" id="e-google" style="width:100%;justify-content:center;margin-top:10px;padding:11px;display:none">${R.ic('shield-check', 'p')} Entrar com Google</button>
+   <div class="rodape" id="e-google-nota" style="display:none">O Google confirma a sua identidade; a <b>palavra-passe local</b> continua a ser necessária para abrir os dados cifrados.</div>
+   <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div></form></div>`;
   R.$('#e-u').focus();
+  // 2.14.7: botão «Entrar com Google» (só quando o servidor está configurado)
+  if (!window.SGRH_WEB) {
+    R.api('/api/google/config').then(g => {
+      if (g && g.activo) { R.$('#e-google').style.display = 'flex'; R.$('#e-google-nota').style.display = 'block'; }
+    }).catch(() => { });
+  }
+  const btnG = R.$('#e-google');
+  if (btnG) btnG.onclick = () => { location.href = '/oauth/google/start'; };
+  // 2.14.7: bilhete do Google → preenche o utilizador verificado e pede a palavra-passe local
+  if (bilhete) {
+    R.api('/api/google/bilhete?b=' + encodeURIComponent(bilhete)).then(b => {
+      R.$('#e-u').value = b.utilizador || '';
+      R.$('#g-aviso').innerHTML = `<div class="caixa-info ok">Conta Google verificada: <b>${R.esc(b.utilizador || '')}</b>. Introduza a sua <b>palavra-passe local</b> para abrir os dados cifrados.</div>`;
+      R.$('#e-s').focus();
+    }).catch(() => { R.$('#g-aviso').innerHTML = '<div class="caixa-info aviso">A confirmação com Google expirou. Entre com a sua palavra-passe.</div>'; try { history.replaceState(null, '', location.pathname); } catch (er) { } });
+  }
   R.$('#f-entrar').onsubmit = async ev => {
     ev.preventDefault();
-    try { const r = await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: R.$('#e-u').value, senha: R.$('#e-s').value } }); R.eu = r.eu; try { const em = R.$('#e-emp'); if (em && em.checked) sessionStorage.setItem('sgrh-emprestado', '1'); else sessionStorage.removeItem('sgrh-emprestado'); } catch (e) { } await R.iniciarApp(); }
+    try { const r = await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: R.$('#e-u').value, senha: R.$('#e-s').value, google: bilhete } }); R.eu = r.eu; try { history.replaceState(null, '', location.pathname); } catch (er) { } try { const em = R.$('#e-emp'); if (em && em.checked) sessionStorage.setItem('sgrh-emprestado', '1'); else sessionStorage.removeItem('sgrh-emprestado'); } catch (e) { } await R.iniciarApp(); }
     catch (err) { R.aviso(err.message, 'erro'); R.$('#e-s').select(); }
   };
 };
@@ -78,6 +104,7 @@ R.meuPerfil = async function () {
       <div style="flex:1;min-width:320px"><div class="form" id="pf-form">${R.form([{ k: 'nome', l: 'Nome completo', w: 6 }, { k: 'cargo', l: 'Cargo ou Função', t: 'datalist', op: R.CARGOS_UTILIZADOR, w: 3 }, { k: 'telefone', l: 'Telefone', w: 3 }, { k: 'email', l: 'Correio electrónico (para notificações)', t: 'email', w: 6 }], eu).replace(/^<div class="form">|<\/div>$/g, '')}
        <div class="campo w6"><label>Sou funcionário do SDEJT (associar à minha ficha)</label><div style="display:flex;gap:6px"><input readonly id="pf-func" value="${R.esc(fAss ? fAss.nome : '')}" placeholder="Nenhuma ficha associada"><button type="button" class="btn" id="pf-esc">Escolher</button><button type="button" class="btn" id="pf-lim">Limpar</button></div><span class="ajuda">Se associar a sua ficha, a fotografia da ficha é usada quando não carregar uma própria.</span></div></div>
       <p class="mudo">Utilizador: <b>${R.esc(eu.utilizador)}</b> · Perfil: <b>${R.esc(eu.perfil)}</b> · Último acesso: ${R.fdh(eu.ultimoAcesso)}</p>
+      <div class="campo w6" id="pf-google"><label>Conta Google (2.14.7)</label><div style="display:flex;gap:8px;align-items:center"><span id="pf-g-estado" class="mudo">…</span><button type="button" class="btn peq" id="pf-g-associar">Associar</button><button type="button" class="btn peq perigo" id="pf-g-remover" style="display:none">Remover associação</button></div><span class="ajuda">O Google confirma a sua identidade ao entrar; a palavra-passe local continua a abrir os dados. A associação exige a sua palavra-passe.</span></div>
       <div class="accoes"><button class="btn" id="pf-tema">${R.ic('palette', 'p')} Tema de Cores</button><button class="btn" id="pf-senha">${R.ic('key-round', 'p')} Alterar Palavra-passe</button></div></div></div>`,
     aoAbrir: (m) => {
       let fid = eu.funcionarioId || '';
@@ -86,6 +113,30 @@ R.meuPerfil = async function () {
       m._fid = () => fid;
       m.querySelector('#pf-tema').onclick = () => R.escolherTema();
       m.querySelector('#pf-senha').onclick = () => R.mudarSenha();
+      // 2.14.7 – estado da conta Google no perfil
+      if (!window.SGRH_WEB) {
+        const estado = m.querySelector('#pf-g-estado'), bA = m.querySelector('#pf-g-associar'), bR = m.querySelector('#pf-g-remover');
+        const pedirPalavraPasse = (titulo) => new Promise(res => {
+          R.modal({ titulo, largura: 'estreito', corpo: R.form([{ k: 'pp', l: 'Palavra-passe local', t: 'password', req: true, w: 6 }], {}), botoes: [{ l: 'Cancelar', v: null }, { l: 'Confirmar', cls: 'prim', acc: async mm => { if (!R.validarForm(mm)) return false; return R.lerForm(mm).pp; } }] }).then(res);
+        });
+        R.api('/api/google/config').catch(() => null).then(g => {
+          if (!g || !g.activo) { estado.textContent = 'O login com Google não está configurado neste servidor.'; bA.style.display = 'none'; bR.style.display = 'none'; return; }
+          if (eu.googleAssociada) { estado.innerHTML = 'Associada ✓'; bA.style.display = 'none'; bR.style.display = 'inline-flex'; }
+          else { estado.textContent = 'Não associada'; bA.style.display = 'inline-flex'; bR.style.display = 'none'; }
+        });
+        bA.onclick = async () => {
+          const pp = await pedirPalavraPasse('Associar conta Google');
+          if (!pp) return;
+          try { const r = await R.api('/api/google/associar', { method: 'POST', corpo: { palavraPasse: pp } }); if (r && r.url) location.href = r.url; }
+          catch (err) { R.aviso(err.message, 'erro'); }
+        };
+        bR.onclick = async () => {
+          const pp = await pedirPalavraPasse('Remover conta Google');
+          if (!pp) return;
+          try { await R.api('/api/google/desassociar', { method: 'POST', corpo: { palavraPasse: pp } }); R.aviso('Associação à conta Google removida.', 'ok'); estado.textContent = 'Não associada'; bR.style.display = 'none'; }
+          catch (err) { R.aviso(err.message, 'erro'); }
+        };
+      } else { m.querySelector('#pf-google').style.display = 'none'; }
       m.querySelector('#pf-foto').onchange = async e => {
         const f = e.target.files[0]; if (!f) return;
         try { const img = await R.redimensionarImagem(f, 512); const d = await R.enviarFicheiro('/api/eu/foto', { ficheiro: img }); R.eu.foto = d.foto; R.desenharUtilizador(); m.querySelector('.av').outerHTML = R.fotoUtilizador(R.eu, 128); R.aviso('Fotografia actualizada.', 'ok'); }

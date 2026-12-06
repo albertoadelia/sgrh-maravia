@@ -533,8 +533,10 @@
     return m;
   };
   const abrirEnvelope = async (e, senha) => {
-    if (!e || e.x) return null;
-    try {
+    /* 2.14.7 (auditoria 10): só o falhanço de CIFRA (palavra-passe errada ou payload adulterado –
+       OperationError do GCM) devolve null; erros de código propaguem-se em vez de serem absorvidos */
+    const abrir = async () => {
+      if (!e || e.x) return null;
       // 2.14.2 (ponto 0): envelopes antigos da 2.14.1 com o hash fora da cifra («cred») nunca são
       // usados nem abertos – são material exposto; a sincronização substitui-os.
       if (e.cred) return null;
@@ -549,7 +551,12 @@
       }
       const k = await pbkdf2(senha, deB64(e.s), 310000);
       return JSON.parse(dec.decode(await aesAbrir(k, deB64(e.n), deB64(e.c), enc.encode('SGRH-WEB-1'))));
-    } catch (x) { return null; }
+    };
+    try { return await abrir(); }
+    catch (x) {
+      if (x && (x.name === 'OperationError' || /operation|decryption/i.test(String(x.message || x)))) return null;
+      throw x;
+    }
   };
   const verificaSenha = async (u, senha) => {
     if (!u || !u.salt || !u.hash) return false;

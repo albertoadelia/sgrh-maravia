@@ -6,6 +6,20 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.14.7', d: '2026-12-06', novidades: [
+      'Correcção integral pós-auditoria (2.14.7): sessões com teto ABSOLUTO de 24 horas (um cookie roubado já não mantém a sessão viva para sempre), todas as outras sessões da conta são encerradas quando a palavra-passe muda e o identificador da sessão é rodado após entrar, desbloquear e alterar a palavra-passe.',
+      'Confirmação CSRF em todos os pedidos que alteram dados (cabeçalho X-SGRH-CSRF + cookie duplo): pedidos forjados de outros sítios e ferramentas sem origem deixam de passar; origem estrangeira é sempre recusada.',
+      'Auditoria sem dados pessoais: os valores de BI, NUIT, NIB, banco, telefone, correio, endereço e salários ficam mascarados na trilha; «eliminados.jsonl» só guarda o mínimo identificável; o resumo registado pela interface é sanitizado no servidor (sem HTML nem caracteres de controlo).',
+      'Anexos confirmados pelos «magic bytes»: um executável disfarçado de PDF/DOCX é recusado; imagens com resolução absurda são bloqueadas antes de qualquer processamento; o mesmo vale para a Biblioteca.',
+      'Mapas (GeoJSON) com limites: máximo 30 MB, profundidade e vértices limitados, coordenadas fora do globo recusadas, com mensagens claras.',
+      'Chaves de cópias antigas ficam PROTEGIDAS no disco (nunca em claro) e com retenção limitada a 5 cópias / 90 dias.',
+      'Script da nuvem 2.14.7: manifesto e objectos só para contas reconhecidas; sugestões com quota diária por conta e sem destinatário arbitrário; limite de 12 MB por pedido; erros genéricos com código de correlação.',
+      'Login com Google (novo): o Google confirma a sua identidade e a palavra-passe local continua a abrir os dados cifrados; associação em «O Meu Perfil», Client Secret só no servidor (variáveis de ambiente SGRH_GOOGLE_*).',
+      'Menu no telemóvel corrigido: o menu do utilizador abre como folha inferior com TODAS as opções ao alcance (incluindo Terminar a Sessão) e traz o atalho «Auditoria» para quem tem acesso.',
+      'Service worker: ficheiros inexistentes devolvem erro (não uma página falsa); CSP completa por cabeçalho HTTP real.',
+    ],
+  },
+  {
     v: '2.14.6', d: '2026-12-05', novidades: [
       'Pesquisa global (126): nova página «Pesquisa Global» no menu Geral que procura por nome, NUIT, número de processo, assunto, título ou texto em funcionários, unidades, movimentos, documentos, mensagens, avaliações, formação, biblioteca e sugestões de uma só vez, respeitando SEMPRE os acessos reservados: Remunerações, Previdência Social e Saúde só aparecem a quem tem autorização, e a Consulta não vê dados de escrita.',
       'Manifesto de release verificável: o pacote passa a trazer o manifesto-release-2.14.6.json com versão, data, plataforma, comandos e hashes SHA-256 reais do EXE, do script da nuvem, da Web, do SBOM e do ZIP; o teste TestManifestoReleaseHashes confere os hashes contra os ficheiros e o TestVersaoCoerente continua a garantir a mesma versão em todas as fontes.',

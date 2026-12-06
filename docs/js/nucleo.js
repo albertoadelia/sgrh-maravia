@@ -1,15 +1,23 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.14.6',
+  versao: '2.14.7',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
 
 /* ---------------- API ---------------- */
+// 2.14.7 (auditoria P1): token CSRF lido do cookie sgrh_csrf (o servidor confirma contra a sessão).
+R.csrfToken = function () {
+  const m = document.cookie.match(/(?:^|;\s*)sgrh_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+};
 R.api = async function (url, opcoes = {}) {
   const o = Object.assign({ headers: {} }, opcoes);
   if (o.corpo !== undefined) { o.body = JSON.stringify(o.corpo); o.headers['Content-Type'] = 'application/json'; delete o.corpo; }
+  // 2.14.7 (auditoria P1): todo o pedido que altera dados leva o cabeçalho X-SGRH-CSRF
+  const metodo = (o.method || 'GET').toUpperCase();
+  if (metodo !== 'GET' && metodo !== 'HEAD' && metodo !== 'OPTIONS') o.headers['X-SGRH-CSRF'] = R.csrfToken();
   let resp;
   // 2.7 – «daPagina»: o pedido fica ligado à página aberta e é cancelado, sem erro, ao mudar de página
   if (o.daPagina) { if (R._abortNav) o.signal = R._abortNav.signal; delete o.daPagina; }
@@ -33,7 +41,7 @@ R.api = async function (url, opcoes = {}) {
 R.enviarFicheiro = async function (url, campos) {
   const fd = new FormData(); Object.entries(campos).forEach(([k, v]) => { if (v != null) fd.append(k, v); });
   let r;
-  try { r = await fetch(url, { method: 'POST', body: fd }); }
+  try { r = await fetch(url, { method: 'POST', body: fd, headers: { 'X-SGRH-CSRF': R.csrfToken() } }); }
   catch (e) { throw new Error('O ficheiro não chegou ao programa: o Windows ou o navegador não deixou lê-lo. Copie-o para o Ambiente de Trabalho e tente de novo' + (campos.chave ? ', ou cole o conteúdo da chave na caixa de texto.' : '.')); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.erro || ('Erro ' + r.status));
@@ -341,7 +349,7 @@ R.imprimir = function (html, titulo = 'SGRH-Marávia', paisagem = false) {
   const imgs = Array.from(doc.images);
   Promise.all(imgs.map(im => im.complete ? 1 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 150));
 };
-R.registarAuditoria = (accao, resumo) => fetch('/api/auditoria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accao, resumo }) }).catch(() => { });
+R.registarAuditoria = (accao, resumo) => fetch('/api/auditoria', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SGRH-CSRF': R.csrfToken() }, body: JSON.stringify({ accao, resumo }) }).catch(() => { });
 R.autorDocs = () => (R.cfg.autorDocumentos || 'Alberto Adélia Manhice');
 
 /* Word (.docx nativo, Office Open XML) – ver js/docx.js. As imagens vão embutidas e as propriedades

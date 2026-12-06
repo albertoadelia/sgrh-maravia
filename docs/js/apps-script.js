@@ -1,9 +1,17 @@
-/* SGRH-Marávia 2.14.6 – código do serviço de sincronização (script publicado como aplicação Web) */
+/* SGRH-Marávia 2.14.7 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.14.6 – Serviço de sincronização e cópias (Apps Script)
- * 2.14.6: UMA SÓ constante de versão (VERSAO_SCRIPT = '2.14.6') e resp() anexa-a a TODAS as
- *       respostas; o programa recusa um script de outra versão com a orientação do passo a dar.
+ * SGRH-Marávia 2.14.7 – Serviço de sincronização e cópias (Apps Script)
+ * 2.14.7 (auditoria pós-entrega 2.14.6):
+ *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
+ *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
+ *       2) SUGESTÃO COM QUOTA E SEM DESTINATÁRIO ARBITRÁRIO – exige conta activa, quota diária
+ *          por conta e global, campos validados, neutralização de fórmulas na folha e correio
+ *          só para endereços conhecidos (nunca o que o cliente escrever);
+ *       3) LIMITE DE TAMANHO DO PEDIDO antes do JSON.parse;
+ *       4) ERROS GENÉRICOS COM ID DE CORRELAÇÃO – o detalhe interno fica só no registo do script.
+ * 2.14.6: UMA SÓ constante de versão (VERSAO_SCRIPT) e resp() anexa-a a TODAS as respostas;
+ *       o programa recusa um script de outra versão com a orientação do passo a dar.
  *       A arquitectura continua a do S-01/S-05/S-06/S-07: contas Web autorizadas pelo programa,
  *       credencial própria (nunca o segredo), permissões aplicadas DO LADO DO SERVIDOR,
  *       quotas com LockService (global + por conta + por destinatário) e números únicos
@@ -55,7 +63,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.14.6';                 // 2.14.6: única constante de versão; vai em todas as respostas
+const VERSAO_SCRIPT = '2.14.7';                 // única constante de versão; vai em todas as respostas
 const SEGREDO = 'mude-este-segredo';           // igual ao segredo indicado no SGRH
 // 2.14 – segredos anteriores ainda aceites durante uma troca de segredo. Quando todos os computadores tiverem
 // mudado (ver Sincronização › Segredo), apague-os daqui e publique: os pacotes antigos deixam de funcionar.
@@ -66,6 +74,11 @@ const EXIGIR_V2 = true;                         // 2.14.3 (pedido 99): durante a
 
 function doPost(e) {
   try {
+    // 2.14.7 (auditoria 14): limite de tamanho ANTES de analisar o corpo – um payload enorme não
+    // pode consumir memória/quotas do script
+    if (!e || !e.postData || !e.postData.contents || e.postData.contents.length > 12e6) {
+      return resp({ ok: false, erro: 'pedido inválido ou demasiado grande (máximo 12 MB)' });
+    }
     const d = JSON.parse(e.postData.contents);
     contar('pedidos');
     if (d.accao === 'acesso_web') return acessoWeb();
@@ -99,13 +112,18 @@ function doPost(e) {
       if (!igual(hmac([d.accao || '', d.nome || '', d.sha || '', d.ts].join('|'), SEGREDO), String(d.assinatura || ''))) return resp({ ok: false, erro: 'assinatura inválida (segredo diferente)' });
     }
     if (d.pasta) lembrarPasta(d.pasta);
-    // 2.14.5 (S-01): permissões do lado do servidor para as contas da Web
+    // 2.14.5 (S-01) / 2.14.7 (auditoria 12): permissões do lado do servidor para as contas da Web.
+    // PÚBLICO (sem conta): ping, revisao, versao, acesso_web. TUDO O MAIS exige conta reconhecida e activa:
+    // manifesto, obter, sugestao, aviso, assistente, guardar, manifesto_guardar, copia.
     if (d._web) {
       const conta = d._conta;
       const consulta = conta && conta.perfil === 'Consulta';
       switch (d.accao) {
-        case 'ping': case 'revisao': case 'manifesto': case 'obter': case 'sugestao': case 'versao': case 'aviso': case 'assistente':
-          break; // as regras próprias do aviso e do assistente estão nas respectivas funções
+        case 'ping': case 'revisao': case 'versao':
+          break; // públicos: não devolvem dados (a revisao devolve só números de revisão)
+        case 'manifesto': case 'obter': case 'sugestao': case 'aviso': case 'assistente':
+          if (!conta) return resp({ ok: false, erro: 'conta não reconhecida pela nuvem – peça ao Administrador para abrir o programa de computador e sincronizar' });
+          break; // as regras próprias do aviso, do assistente e da sugestão estão nas respectivas funções
         case 'guardar':
           if (!conta) return resp({ ok: false, erro: 'conta não reconhecida pela nuvem – espere pela próxima sincronização do programa de computador e tente de novo' });
           if (consulta) return resp({ ok: false, erro: 'o perfil «Consulta» só consulta: não grava na nuvem' });
@@ -136,7 +154,13 @@ function doPost(e) {
       case 'assistente': return assistente(d);
     }
     return resp({ ok: false, erro: 'acção desconhecida' });
-  } catch (err) { return resp({ ok: false, erro: String(err) }); }
+  } catch (err) {
+    // 2.14.7 (auditoria 14): o pormenor do erro fica SÓ no registo do script; o cliente recebe
+    // um erro genérico com um ID de correlação para o apoio
+    const cid = Utilities.getUuid();
+    try { console.error(cid, err && err.stack || err); } catch (e) { }
+    return resp({ ok: false, erro: 'erro interno do script da nuvem – repita mais tarde (código ' + cid.slice(0, 8) + ')' });
+  }
 }
 
 // 2.10 – versão Web: a pasta usada pelo programa fica memorizada para a acção pública de leitura dos envelopes
@@ -343,15 +367,54 @@ function copia(d) {
 }
 
 function sugestao(d) {
-  const ss = SpreadsheetApp.getActive();
-  const sh = ss.getSheetByName('Sugestões') || folha(ss, 'Sugestões', ['Recebida em', 'ID', 'Instituição', 'Tipo', 'Módulo', 'Título', 'Descrição', 'Prioridade', 'Nome', 'Correio', 'Utilizador', 'Criada em', 'Estado']);
-  const ids = sh.getRange(2, 2, Math.max(1, sh.getLastRow() - 1), 1).getValues().flat();
-  if (ids.indexOf(d.id) >= 0) return resp({ ok: true, duplicada: true });
-  sh.appendRow([new Date(), d.id, d.instituicao, d.tipo, d.modulo, d.titulo, d.descricao, d.prioridade, d.autor, d.email, d.criadoPor, d.criadoEm, 'Recebida']);
-  MailApp.sendEmail({ to: NOTIFICAR, subject: '[SGRH-Marávia] Nova sugestão: ' + d.titulo, replyTo: d.email || NOTIFICAR,
-    body: 'Nova sugestão no SGRH-Marávia.\\n\\nTipo: ' + d.tipo + '\\nMódulo: ' + d.modulo + '\\nPrioridade: ' + d.prioridade + '\\nDe: ' + (d.autor || d.criadoPor) + (d.email ? ' <' + d.email + '>' : '') + '\\n\\n' + d.descricao });
-  if (d.email) MailApp.sendEmail({ to: d.email, subject: '[SGRH-Marávia] Recebemos a sua sugestão', body: 'Obrigado. A sua sugestão «' + d.titulo + '» foi recebida pela Repartição de Recursos Humanos e será analisada.' });
-  return resp({ ok: true });
+  // 2.14.7 (auditoria 13): só contas activas; campos validados; quotas atómicas por conta e global;
+  // neutralização de fórmulas; o script escolhe os destinatários (nunca o que o cliente escreveu)
+  if (!d._web || !d._conta) return resp({ ok: false, erro: 'a sugestão exige uma conta activa do SGRH' });
+  const cid = hmac('sgrh-conta|v1', String(d.cs));
+  const cid8 = cid.slice(0, 12);
+  const txt = v => String(v == null ? '' : v).replace(/[\\u0000-\\u001f\\u007f]/g, ' ').trim();
+  const sug = {
+    id: /^[A-Za-z0-9_-]{6,40}$/.test(String(d.id || '')) ? String(d.id) : '',
+    instituicao: txt(d.instituicao).slice(0, 120),
+    tipo: txt(d.tipo).slice(0, 60),
+    modulo: txt(d.modulo).slice(0, 60),
+    titulo: txt(d.titulo).slice(0, 200),
+    descricao: txt(d.descricao).slice(0, 4000),
+    prioridade: ['Baixa', 'Média', 'Alta'].indexOf(txt(d.prioridade)) >= 0 ? txt(d.prioridade) : '',
+    autor: txt(d.autor).slice(0, 120),
+    email: /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(String(d.email || '')) ? String(d.email).slice(0, 120) : '',
+    criadoPor: txt(d.criadoPor).slice(0, 120),
+    criadoEm: txt(d.criadoEm).slice(0, 30)
+  };
+  if (!sug.id || !sug.titulo || !sug.descricao) return resp({ ok: false, erro: 'sugestão incompleta (falta identificador, título ou descrição)' });
+  const hoje = Utilities.formatDate(new Date(), 'GMT+2', 'yyyy-MM-dd');
+  const nC = reservarContador('sugw_' + cid8 + '_' + hoje, 10, 1);
+  if (nC < 0) return resp({ ok: false, erro: 'limite diário de sugestões desta conta atingido (10 por dia)' });
+  const n = reservarContador('sugestoes_' + hoje, 50, 1);
+  if (n < 0) { anularContador('sugw_' + cid8 + '_' + hoje); return resp({ ok: false, erro: 'limite diário de sugestões atingido – tente amanhã' }); }
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const sh = ss.getSheetByName('Sugestões') || folha(ss, 'Sugestões', ['Recebida em', 'ID', 'Instituição', 'Tipo', 'Módulo', 'Título', 'Descrição', 'Prioridade', 'Nome', 'Correio', 'Utilizador', 'Criada em', 'Estado']);
+    const ids = sh.getRange(2, 2, Math.max(1, sh.getLastRow() - 1), 1).getValues().flat();
+    if (ids.indexOf(sug.id) >= 0) return resp({ ok: true, duplicada: true });
+    // folhaSegura: células que começam por =, +, - ou @ ganham uma plica (evita injecção de fórmulas)
+    const fs = v => (/^[=+\\-@]/.test(String(v)) ? "'" + v : v);
+    sh.appendRow([new Date(), fs(sug.id), fs(sug.instituicao), fs(sug.tipo), fs(sug.modulo), fs(sug.titulo), fs(sug.descricao), fs(sug.prioridade), fs(sug.autor), fs(sug.email), fs(sug.criadoPor), fs(sug.criadoEm), 'Recebida']);
+    // o correio de notificação vai SEMPRE para o NOTIFICAR configurado; o «replyTo» é o endereço
+    // do remetente SÓ SE já estiver registado na lista de correios conhecidos
+    const replyTo = (sug.email && enderecoConhecido(d, sug.email)) ? sug.email : NOTIFICAR;
+    MailApp.sendEmail({ to: NOTIFICAR, subject: '[SGRH-Marávia] Nova sugestão: ' + sug.titulo.slice(0, 120), replyTo: replyTo,
+      body: 'Nova sugestão no SGRH-Marávia.\\n\\nTipo: ' + sug.tipo + '\\nMódulo: ' + sug.modulo + '\\nPrioridade: ' + sug.prioridade + '\\nDe: ' + (sug.autor || sug.criadoPor) + '\\n\\n' + sug.descricao });
+    // confirmação ao autor SÓ para endereços conhecidos (nunca destinatário arbitrário do cliente)
+    if (sug.email && enderecoConhecido(d, sug.email)) MailApp.sendEmail({ to: sug.email, subject: '[SGRH-Marávia] Recebemos a sua sugestão', body: 'Obrigado. A sua sugestão «' + sug.titulo + '» foi recebida pela Repartição de Recursos Humanos e será analisada.' });
+    return resp({ ok: true });
+  } catch (err) {
+    anularContador('sugw_' + cid8 + '_' + hoje);
+    anularContador('sugestoes_' + hoje);
+    const cidErr = Utilities.getUuid();
+    try { console.error(cidErr, err && err.stack || err); } catch (e) { }
+    return resp({ ok: false, erro: 'não foi possível registar a sugestão – tente de novo (código ' + cidErr.slice(0, 8) + ')' });
+  }
 }
 
 // 2.14.5 (S-05) – avisos por correio:
@@ -464,7 +527,9 @@ function assistente(d) {
   } catch (err) {
     // 2.14.5 (auditoria 3): falha de rede no UrlFetch – a reserva das quotas é anulada (rollback)
     reservas.forEach(k => anularContador(k));
-    return resp({ ok: false, erro: 'o assistente não respondeu – ' + String(err) });
+    const cidErr = Utilities.getUuid();
+    try { console.error(cidErr, err && err.stack || err); } catch (e) { }
+    return resp({ ok: false, erro: 'o assistente não respondeu – tente de novo (código ' + cidErr.slice(0, 8) + ')' });
   }
   // 2.14.5 (auditoria 3): sem resposta útil, a reserva das quotas é anulada (rollback)
   reservas.forEach(k => anularContador(k));
@@ -474,7 +539,7 @@ function assistente(d) {
 function limparContadores(props, hoje) {
   try {
     const todas = props.getProperties();
-    Object.keys(todas).forEach(k => { if ((/^assist_|^avisos_|^assw_|^avw_/).test(k) && k.slice(-10) < hoje) props.deleteProperty(k); });
+    Object.keys(todas).forEach(k => { if ((/^assist_|^avisos_|^assw_|^avw_|^sugw_|^sugestoes_/).test(k) && k.slice(-10) < hoje) props.deleteProperty(k); });
   } catch (e) { }
 }
 

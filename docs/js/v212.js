@@ -53,7 +53,7 @@
     m.innerHTML = `<div class="mu-cab">${R.fotoUtilizador ? R.fotoUtilizador(eu, 48) : ''}<div><b>${R.esc(eu.nome || eu.utilizador || '')}</b><small>${R.esc(eu.utilizador || '')} · ${R.esc(eu.perfil || '')}</small></div></div>
       <div class="mu-sec"><small class="mu-tit">Tema</small><div class="mu-temas">${temas.map(([k, l, ic]) => `<button type="button" class="mu-tema${t === k ? ' activo' : ''}" data-tema="${k}">${R.ic(ic, 'p')}${l}</button>`).join('')}<button type="button" class="mu-tema" data-a="temas">${R.ic('palette', 'p')}Outros</button></div>
         <div class="mu-onde"><label class="mu-check"><input type="radio" name="mu-onde" value="conta" ${soAqui ? '' : 'checked'}> Tema predefinido da minha conta (todos os aparelhos)</label><label class="mu-check"><input type="radio" name="mu-onde" value="aqui" id="mu-so-aqui" ${soAqui ? 'checked' : ''}> Tema diferente só neste aparelho</label></div></div>
-      <div class="mu-sec">${itemMU('perfil', 'user', 'O Meu Perfil')}${itemMU('prefs', 'settings', 'Preferências')}${itemMU('senha', 'key-round', 'Alterar a Palavra-passe')}${itemMU('acess', 'type', 'Leitura e Acessibilidade')}${itemMU('som', 'bell-ring', 'Som das Notificações')}${itemMU('novidades', 'sparkles', 'O Que Há de Novo')}${itemMU('visita', 'compass', 'Visita Guiada')}${itemMU('guia', 'book-open', 'Guião do Utilizador')}${itemMU('sobre', 'info', 'Sobre o SGRH-Marávia')}${!instalada() && web() ? itemMU('instalar', 'smartphone', 'Instalar no Telemóvel ou Computador') : ''}</div>
+      <div class="mu-sec">${itemMU('perfil', 'user', 'O Meu Perfil')}${itemMU('prefs', 'settings', 'Preferências')}${itemMU('senha', 'key-round', 'Alterar a Palavra-passe')}${itemMU('acess', 'type', 'Leitura e Acessibilidade')}${itemMU('som', 'bell-ring', 'Som das Notificações')}${itemMU('novidades', 'sparkles', 'O Que Há de Novo')}${itemMU('visita', 'compass', 'Visita Guiada')}${itemMU('guia', 'book-open', 'Guião do Utilizador')}${R.pode('editar') ? itemMU('auditoria', 'activity', 'Auditoria') : ''}${itemMU('sobre', 'info', 'Sobre o SGRH-Marávia')}${!instalada() && web() ? itemMU('instalar', 'smartphone', 'Instalar no Telemóvel ou Computador') : ''}</div>
       <div class="mu-sec">${itemMU('bloquear', 'lock-keyhole', 'Bloquear', '<kbd>Ctrl+L</kbd>')}${itemMU('sair', 'log-out', web() ? 'Terminar a Sessão' : 'Trocar de Utilizador')}${!web() && R.desligarComputador ? itemMU('desligar', 'unplug', 'Desligar Este Computador') : ''}${!web() && (R.pode('admin') || !(R.estadoServidor || {}).modoRede) ? itemMU('encerrar', 'power', 'Encerrar o Programa') : ''}</div>`;
     document.body.appendChild(m); R.iconizar && R.iconizar(m);
     requestAnimationFrame(() => m.classList.add('aberto'));
@@ -71,6 +71,7 @@
       if (a === 'novidades') return R.mostrarNovidades();
       if (a === 'visita') return R.visitaGuiada();
       if (a === 'guia') return R.irPara ? R.irPara('#/guia') : (location.hash = '#/guia');
+      if (a === 'auditoria') return R.irPara ? R.irPara('#/auditoria') : (location.hash = '#/auditoria'); // 2.14.7: atalho no telemóvel, onde o menu lateral fica na gaveta
       if (a === 'sobre') return R.sobreMaravia();
       if (a === 'instalar') return R.instalarAplicacao();
       if (a === 'bloquear') return R.bloquear('Bloqueada pelo utilizador');
