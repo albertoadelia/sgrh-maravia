@@ -1,0 +1,42 @@
+/* SGRH-Marávia 2.1 – Carreiras: antes e agora (evolução do regime e equivalências entre carreiras antigas e a TSU) */
+'use strict';
+R.HISTORIA_CARREIRAS = [
+  ['1987', 'Estatuto Geral dos Funcionários do Estado (EGFE)', 'Decreto n.º 14/87, de 20 de Maio', 'Carreiras e categorias profissionais; o professor era identificado pela categoria que ocupava.'],
+  ['1998', 'Sistema de Carreiras e Remuneração (SCR)', 'Decreto n.º 64/98, de 3 de Dezembro', 'Carreiras de regime geral e especial organizadas em classes (A, B, C, E e U – classe única) e escalões numéricos; vencimento por grupo salarial.'],
+  ['2009', 'Novo EGFAE e revisão do SCR', 'Lei n.º 14/2009, de 17 de Março; Decreto n.º 54/2009, de 8 de Setembro', 'Carreiras docentes Docente N1 (superior), N2, N3 (médio), N4 (básico) e N5; classes E (ingresso), C, B, A e U (classe única) e escalões numéricos. É o regime usado nas bases de dados de 2022 e 2023.'],
+  ['2022', 'EGFAE actual e Tabela Salarial Única (TSU)', 'Lei n.º 4/2022, de 11 de Fevereiro; Lei n.º 5/2022, de 14 de Fevereiro', 'A remuneração passa a ser fixada por níveis salariais (1 a 21) da TSU. Enquadramento de todos os FAE com auditoria no e-SNGRH (A-TSU).'],
+  ['2023', 'Enquadramento definitivo na TSU', 'Auditorias A-TSU por orgânico (Set. 2023); Decreto n.º 1/2023 (suplementos)', 'Cada funcionário recebeu nível e escalão (ex.: 7B) e uma carreira na TSU (Técnico Superior N1, Técnico Especializado, Técnico Profissional, Auxiliares, Agentes e Operários…). Estes enquadramentos são definitivos até 2023.'],
+  ['2025', 'Regulamento do SCR', 'Decreto n.º 36/2025, de 28 de Outubro', 'Níveis 1 a 21 com escalões A, B e C; progressão (mudança de escalão), promoção (mudança de nível) e avaliação de potencial. Regras usadas pelo sistema.'],
+  ['2026', 'Aposentação aos 65 anos e novo SAD', 'Lei n.º 10/2026; Decreto n.º 69/2026', 'Limite de idade de 65 anos para ambos os sexos; avaliação do desempenho com escala 0–20.']];
+R.EQUIV_BASE = [
+  ['Docente N1 (Docente de N1)', 'Licenciatura', 'Técnico Superior N1', 'Docente N1'],
+  ['Docente N2', 'Bacharelato / médio + formação', 'Técnico Superior N2', 'Docente N2'],
+  ['Docente N3', 'Ensino Médio (10ª/12ª + 2 ou 1)', 'Técnico Especializado', 'Docente N3'],
+  ['Docente N4', 'Ensino Básico (10ª + 1)', 'Técnico Profissional', 'Docente N4'],
+  ['Docente N5', '7ª/6ª + formação', 'Técnico Profissional / Auxiliar', 'Docente N4 (por reconversão)'],
+  ['Instrutor e Técnico Pedagógico N1/N3', 'Licenciatura / médio', 'Técnico Superior N1 / Técnico Especializado', 'Instrutor e Técnico Pedagógico'],
+  ['Técnico / Técnico Profissional', 'Médio / básico técnico', 'Técnico / Técnico Profissional', 'Regime geral'],
+  ['Assistente Técnico', 'Básico', 'Assistente Técnico', 'Regime geral'],
+  ['Auxiliar, Agente de Serviço, Operário', 'Primário', 'Auxiliares, Agentes e Operários', 'Regime geral']];
+
+R.rota('/carreiras-historia', function (el) {
+  const F = R.dados.funcionarios.filter(f => f.enquadramento2023);
+  const grupos = {};
+  F.forEach(f => { const e = f.enquadramento2023; const k = (e.carreiraAntiga || f.carreira || '–') + '|' + (e.carreiraTSU || '–'); (grupos[k] = grupos[k] || []).push(f); });
+  const linhas = Object.entries(grupos).map(([k, l]) => { const [a, t] = k.split('|'); const cods = R.contar(l, f => f.enquadramento2023.codigo); const niv = l.map(f => parseInt(f.enquadramento2023.codigo, 10)).filter(n => n); return { a, t, n: l.length, min: Math.min(...niv), max: Math.max(...niv), cods: Object.entries(cods).sort((x, y) => y[1] - x[1]) }; }).sort((x, y) => y.n - x.n);
+  const classes = R.uniq(F.map(f => (f.classe || '–') + (f.escalao ? ' / esc. ' + f.escalao : ''))).sort();
+  const cruz = {}; F.forEach(f => { const ce = (f.carreira || '') + ' · classe ' + (f.classe || '–'); (cruz[ce] = cruz[ce] || {}); const c = f.enquadramento2023.codigo || '–'; cruz[ce][c] = (cruz[ce][c] || 0) + 1; });
+  el.innerHTML = R.cabPagina('Carreiras: Antes e Agora', 'Como eram as carreiras e como são hoje: evolução do regime, equivalência entre a carreira antiga (classes e escalões) e a posição na Tabela Salarial Única, com base nos enquadramentos definitivos de 2023 dos funcionários do distrito. Confirme sempre a legislação no Boletim da República (ver Biblioteca).', '<button class="btn" id="ch-xls">⬇ Excel</button>') +
+    `<div class="cartao"><h3>Evolução do Regime de Carreiras</h3><div class="linha-tempo">${R.HISTORIA_CARREIRAS.map(([a, t, l, d]) => `<div class="ev"><span class="ponto">${R.ic('landmark')}</span><b>${a} – ${R.esc(t)}</b><small>${R.esc(l)}</small><div>${R.esc(d)}</div></div>`).join('')}</div></div>
+     <div class="grelha g2" style="margin-top:14px"><div class="cartao"><h3>Equivalência Geral (Carreira Antiga → Carreira na TSU)</h3><table class="simples"><tr><th>Carreira antiga (SCR 2009)</th><th>Habilitação típica</th><th>Carreira na TSU (2023)</th><th>Designação actual</th></tr>${R.EQUIV_BASE.map(l => `<tr>${l.map(v => `<td>${R.esc(v)}</td>`).join('')}</tr>`).join('')}</table><p class="mudo">A carreira docente mantém a designação (Docente N1 a N4); a TSU acrescenta o nível salarial e o escalão. O nível depende da habilitação comprovada e do tempo de serviço.</p></div>
+     <div class="cartao"><h3>Como Ler o Código de Enquadramento</h3><p>O código <b>7B</b> significa <b>nível salarial 7, escalão B</b>. No regime actual (Decreto n.º 36/2025) cada nível tem os escalões A, B e C:</p><ul style="line-height:1.7;padding-left:18px"><li><b>Progressão</b>: mudança de escalão dentro do mesmo nível (C → B → A).</li><li><b>Promoção</b>: passagem ao nível seguinte, no escalão de entrada.</li><li><b>Mudança de carreira</b>: com nova habilitação (ex.: N3 licenciado → N1), por concurso.</li><li>No regime antigo usava-se <b>classe</b> (E, C, B, A; U = classe única) e <b>escalão</b> numérico.</li></ul>
+      ${R.dlDados([['Funcionários com enquadramento 2023 registado', F.length], ['Carreiras antigas distintas', R.uniq(F.map(f => f.enquadramento2023.carreiraAntiga)).length], ['Códigos de enquadramento distintos', R.uniq(F.map(f => f.enquadramento2023.codigo)).length]])}</div></div>
+     <div class="cartao" style="margin-top:14px"><h3>Equivalências Observadas no Distrito (Enquadramentos de 2023)</h3>${F.length ? `<table class="simples"><tr><th>Carreira antiga</th><th>Carreira na TSU</th><th class="num">Funcionários</th><th>Níveis</th><th>Enquadramentos mais frequentes</th></tr>${linhas.map(l => `<tr><td>${R.esc(l.a)}</td><td>${R.esc(l.t)}</td><td class="num">${l.n}</td><td>${isFinite(l.min) ? l.min + (l.max !== l.min ? '–' + l.max : '') : '–'}</td><td>${l.cods.slice(0, 6).map(([c, n]) => `<span class="etiqueta">${R.esc(c)} × ${n}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<p class="mudo">Carregue a base de 2026 (com os enquadramentos de 2023) em Importar e Exportar.</p>'}</div>
+     <div class="cartao" style="margin-top:14px"><h3>Classe Antiga → Nível e Escalão na TSU</h3>${F.length ? `<div class="tabela-env"><table class="simples"><tr><th>Carreira · classe antiga</th><th>Distribuição dos enquadramentos (nível + escalão)</th></tr>${Object.entries(cruz).sort().map(([k, v]) => `<tr><td>${R.esc(k)}</td><td>${Object.entries(v).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span class="etiqueta">${R.esc(c)} × ${n}</span>`).join(' ')}</td></tr>`).join('')}</table></div>` : ''}</div>`;
+  R.$('#ch-xls').onclick = () => R.exportarExcel('Carreiras antes e agora', [
+    { nome: 'Evolução', linhas: [['Ano', 'Marco', 'Diploma', 'O que mudou']].concat(R.HISTORIA_CARREIRAS) },
+    { nome: 'Equivalência geral', linhas: [['Carreira antiga', 'Habilitação típica', 'Carreira na TSU', 'Designação actual']].concat(R.EQUIV_BASE) },
+    { nome: 'Observado 2023', linhas: [['Carreira antiga', 'Carreira na TSU', 'Funcionários', 'Nível mín.', 'Nível máx.', 'Enquadramentos']].concat(linhas.map(l => [l.a, l.t, l.n, isFinite(l.min) ? l.min : '', isFinite(l.max) ? l.max : '', l.cods.map(([c, n]) => c + ' (' + n + ')').join('; ')])) },
+    { nome: 'Por funcionário', linhas: [['Nome', 'NUIT', 'Carreira antiga', 'Classe', 'Escalão', 'Carreira TSU', 'Enquadramento', 'Nível académico']].concat(F.map(f => [f.nome, f.nuit || '', f.enquadramento2023.carreiraAntiga, f.classe || '', f.escalao || '', f.enquadramento2023.carreiraTSU, f.enquadramento2023.codigo, f.enquadramento2023.nivelAcademico])) }],
+    { titulo: 'Carreiras: antes e agora – equivalências e enquadramentos TSU 2023' });
+});
