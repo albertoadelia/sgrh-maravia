@@ -1144,3 +1144,45 @@ body.tem-nav-baixo .app.menu-aberto ~ .nav-baixo { display: none; }
   #conteudo .form > .campo,#conteudo .grelha > *{min-width:0}
   #conteudo .accoes,#conteudo .ed-menus{flex-wrap:wrap}
 }
+
+/* ===== 2.16.0 – Ecrã de entrada novo ===== */
+.ecra-entrada.entrada-216{background:linear-gradient(125deg,var(--hero1,#0d4a36),var(--hero2,#18704a) 45%,var(--hero3,#c98a12));background-size:240% 240%;animation:ent-fundo 26s ease-in-out infinite alternate}
+@keyframes ent-fundo{from{background-position:0% 40%}to{background-position:100% 60%}}
+.entrada-216 .entrada-form{flex-direction:column;gap:14px;padding:28px 18px}
+.entrada-216 .cartao-entrada{width:min(420px,100%);border-radius:22px;padding:26px 24px 20px;background:color-mix(in oklab,var(--cartao,#fff) 94%,transparent);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 1px 1px rgba(0,0,0,.05),0 8px 24px -6px rgba(0,0,0,.25),0 30px 60px -20px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.35)}
+.entrada-216 .ent-saud{display:flex;align-items:center;gap:8px;font-size:24px;text-wrap:balance;margin:0 0 2px}
+.entrada-216 .ent-saud svg{color:var(--acento,#c98a12)}
+.entrada-216 .ent-data{font-weight:600;color:var(--tinta,#1d2a22)}
+.entrada-216 input{border-radius:12px;min-height:44px}
+.ent-com-olho{position:relative}
+.ent-olho{position:absolute;right:6px;bottom:6px;width:36px;height:34px;border:0;background:transparent;border-radius:8px;color:var(--tinta-3);cursor:pointer;display:grid;place-items:center}
+.ent-olho:hover{background:var(--linha)}
+.ent-caps{color:#a15c00;min-height:1em;display:block;margin-top:4px}
+.entrada-216 .ent-botao{border-radius:14px;min-height:48px;font-size:16px;transition:transform .12s ease-out,box-shadow .2s ease-out}
+.entrada-216 .ent-botao:active{transform:scale(.96)}
+.ent-cab{display:none;align-items:center;gap:12px;color:#fff;width:min(420px,100%)}
+.ent-cab img{width:56px;height:56px;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.ent-cab b{display:block;font-size:22px;letter-spacing:.2px}.ent-cab small{opacity:.9}
+.ent-dica{width:min(420px,100%);display:flex;gap:12px;align-items:flex-start;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45;text-wrap:pretty}
+.ent-dica-ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.18)}
+.ent-dica-entra{animation:ent-dica .32s ease-out}
+@keyframes ent-dica{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:900px){.ent-cab{display:flex}.ecra-entrada.entrada-216 .entrada-form{min-height:100dvh;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.ecra-entrada.entrada-216{animation:none}.ent-dica-entra{animation:none}}
+
+/* ===== 2.16.0 – acabamento geral (skills: make-interfaces-feel-better, web-interface-guidelines) ===== */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2,h3,.cab-pagina h1{text-wrap:balance}
+p,.mudo{text-wrap:pretty}
+.kpi .val,td.num,.num,.tab td:has(>.num){font-variant-numeric:tabular-nums}
+button,.btn,a,[role=button],input,select,textarea{touch-action:manipulation}
+:where(button,.btn,a,[tabindex],input,select,textarea):focus-visible{outline:3px solid color-mix(in oklab,var(--primaria,#18704a) 70%,white);outline-offset:2px;border-radius:8px}
+.btn{transition-property:background-color,border-color,color,box-shadow,transform;transition-duration:.15s;transition-timing-function:ease-out}
+.btn:active:not(:disabled){transform:scale(.96)}
+.cartao{box-shadow:0 1px 1px rgba(0,0,0,.03),0 2px 6px -2px rgba(0,0,0,.06)}
+.a-chamar{animation:a-chamar 1s ease-out 2}
+@keyframes a-chamar{50%{box-shadow:0 0 0 6px color-mix(in oklab,var(--primaria,#18704a) 30%,transparent)}}
+@media (pointer:coarse){.btn,.btn.peq{min-height:44px}.ligacao-btn{min-height:40px}}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}.a-chamar{animation:none}}
+.editor-sgrh.sem-regua .ed-regua-v,.ed-regua-v.oculta-regua{display:none!important} /* 2.16.0 (10.1) */
+.kpi-clicavel{cursor:pointer;transition-property:transform,box-shadow;transition-duration:.15s}.kpi-clicavel:hover{transform:translateY(-1px);box-shadow:0 6px 18px -8px rgba(0,0,0,.25)}.kpi-clicavel:active{transform:scale(.98)}

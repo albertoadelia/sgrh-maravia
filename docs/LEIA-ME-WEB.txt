@@ -1,10 +1,10 @@
-SGRH-Marávia – Versão Web (2.15.2)
+SGRH-Marávia – Versão Web (2.16.0)
 Autor: Alberto Adélia Manhice
 
 Esta pasta é o site do SGRH-Marávia. Não leva dados: os dados continuam cifrados na nuvem da Repartição
 e só são decifrados no navegador de quem entra com uma conta válida.
 
-Contas com acesso nesta pasta: 6
+Contas com acesso nesta pasta: 7
 (Cada conta ganha acesso à versão Web quando entra, define ou muda a palavra-passe no programa do
 computador a partir da versão 2.10. Com o script actualizado, as contas novas passam a entrar sem ser
 preciso voltar a publicar esta pasta.)
