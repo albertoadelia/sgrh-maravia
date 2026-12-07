@@ -433,7 +433,7 @@ R.sepFicha.anexos = function (c, f) {
       for (let i = 0; i < lista.length; i++) {
         const fi = lista[i];
         const lin = linhaFila(fi, i, lista.length);
-        if (cat === 'Fotografia') { lin.barra.style.width = '100%'; lin.est.textContent = 'fotografia'; lin.est.className = 'up-est etiqueta verde'; await R.carregarFotoFuncionario(f, fi); continue; }
+        if (cat === 'Fotografia' && /^image\//.test(fi.type || '')) { /* 2.15.0 (0.6): só imagens vão para a fotografia de perfil; um PDF com esta categoria entra como documento */ lin.barra.style.width = '100%'; lin.est.textContent = 'fotografia'; lin.est.className = 'up-est etiqueta verde'; await R.carregarFotoFuncionario(f, fi); continue; }
         // o nome «Guardar como» aplica-se ao ficheiro único; nos vários, mantém-se o nome de cada um
         if (lista.length > 1 && inNome.value) inNome.value = '';
         const d = await enviarUm(fi, lin);

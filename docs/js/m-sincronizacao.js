@@ -124,7 +124,7 @@ R.rota('/sincronizacao', async function (el) {
     const pc = R.$('#sy-pacote');
     if (pc) {
       const vp = e.versaoPrograma || R.versao, vs = e.versaoScript || '';
-      const coerente = e.pacoteCoerente !== false && (!vs || vs === vp || (R.versoesScriptCompativeis || []).includes(vs)); // 2.14.9: versões compatíveis
+      const coerente = e.pacoteCoerente !== false && (!vs || vs === vp || R.scriptCompativel(e.protocoloScript || vs)); // 2.14.9: versões compatíveis
       const semResposta = e.configurada && !vs;
       pc.innerHTML = `<div class="estado-sync"><div><small>${window.SGRH_WEB ? 'Esta versão Web' : 'Este programa'}</small><b>${R.esc(vp)}</b></div><div><small>Script da nuvem</small><b>${vs ? R.esc(vs) : 'sem resposta'}</b></div><div><small>Web publicada</small><b>${R.esc(R.versao)}</b></div><div><small>Pacote</small><b>${coerente && !semResposta ? '<span class="etiqueta verde">coerente</span>' : '<span class="etiqueta verm">incoerente</span>'}</b></div></div>
         ${!coerente ? `<div class="caixa-info aviso">O script da nuvem é de outra versão${vs ? ' (' + R.esc(vs) + ')' : ''} – actualize-o com o código desta versão: <b>Ligação › Código do Script › Copiar Código</b> (traz o SEGREDO e o NOTIFICAR já preenchidos), cole no editor do Apps Script depois de o esvaziar (Ctrl+A, apagar, colar uma só vez) e faça Implementar › Nova versão. Depois sincronize.</div>` : ''}

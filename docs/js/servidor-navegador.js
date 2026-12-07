@@ -21,12 +21,12 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.14.9';
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.15.2';
   let MODO = window.SGRH_WEB ? 'web' : 'sonda'; // a «sonda» decide à primeira chamada /api
   const fetchOriginal = window.fetch.bind(window);
   const enc = new TextEncoder(), dec = new TextDecoder();
   const MAGIC = enc.encode('SGRHBAK2');
-  const PARTE_MAX = 18 << 20;
+  const PARTE_MAX = 6 << 20; // 2.15.0 (0.1): era 18 MB – em base64 passava o limite de 12 MB do script
   const COLECOES = ['agenda', 'anexos', 'ausencias', 'avaliacoes', 'documentos', 'excepcoes', 'formacoes', 'funcionarios', 'mensagens', 'movimentos', 'planificacao', 'potencial', 'previdencia', 'processos', 'provasVida', 'quadro', 'relatorios', 'remuneracoes', 'requisicoes', 'sugestoes', 'unidades', 'utilizadores'];
   const PREFIXO = { funcionarios: 'F', unidades: 'U', movimentos: 'M', ausencias: 'A', avaliacoes: 'AV', formacoes: 'FO', requisicoes: 'RQ', quadro: 'Q', documentos: 'D', anexos: 'AX', potencial: 'P', agenda: 'AG', utilizadores: 'UT', planificacao: 'PL', processos: 'PR', excepcoes: 'EX', sugestoes: 'SG', relatorios: 'RL', previdencia: 'PV', provasVida: 'VD', mensagens: 'MS', remuneracoes: 'RM' };
   const NAO_WEB = []; // 2.12 – as mensagens privadas também na Web (continuam cifradas por pessoa)
@@ -41,7 +41,14 @@
   const aleat = n => hex(crypto.getRandomValues(new Uint8Array(n)));
   const novoID = pfx => { const d = new Date(), p = n => String(n).padStart(2, '0'); return pfx + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + aleat(4); };
   const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
-  const deB64 = s => { const t = atob(s); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+  // 2.15.0 (Fase 0.3): «Failed to execute 'atob'… not correctly encoded» – uma parte da nuvem veio
+  // incompleta ou com outra coisa (ex.: uma mensagem de erro do Google). Agora diz o que fazer.
+  const deB64 = s => {
+    let t;
+    try { t = atob(String(s == null ? '' : s).replace(/\s+/g, '')); }
+    catch (e) { const er = new Error('Há um ficheiro incompleto ou danificado na nuvem. No computador do Administrador, abra o SGRH-Marávia e faça «Sincronizar Agora» para o voltar a enviar.'); er.incompleto = true; throw er; }
+    const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u;
+  };
   const juntar = (...a) => { const n = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let i = 0; a.forEach(x => { o.set(x, i); i += x.length; }); return o; };
   const sha256hex = async u8 => hex(await crypto.subtle.digest('SHA-256', u8));
   const hmacHex = async (seg, texto) => { const k = await crypto.subtle.importKey('raw', enc.encode(seg), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, enc.encode(texto))); };
@@ -124,7 +131,7 @@
 
   /* ---------------- nuvem ---------------- */
   // 2.14.9: versões do script aceites por esta versão Web (a própria e as compatíveis declaradas no núcleo)
-  const scriptCompativel = v => { v = String(v || ''); if (!v || v === W.versao) return true; const l = (window.R && R.versoesScriptCompativeis) || []; return l.indexOf(v) >= 0; };
+  const scriptCompativel = v => { v = String(v || ''); if (!v || v === W.versao) return true; return !!(window.R && R.scriptCompativel && R.scriptCompativel(v)); }; // 2.15.0: qualquer script a partir do protocolo mínimo
   // 2.14.9: uma falha de rede com o aparelho LIGADO à Internet não é «Sem Internet» – é o serviço
   // da nuvem que não respondeu. Antes, o aviso «Sem Internet» ficava preso: só se apagava quando um
   // pedido corria bem, e um erro de outra natureza (ex.: versão) nunca o desfazia.
@@ -160,7 +167,7 @@
       // 2.14.9: a versão vista fica registada (Coerência do Pacote deixou de dizer «sem resposta» na Web)
       // e a conferência aceita as versões do script COMPATÍVEIS com esta (R.versoesScriptCompativeis):
       // uma versão nova do programa que não muda o script já não obriga a colar o script outra vez.
-      if (o.versao) S.versaoScript = String(o.versao);
+      if (o.versao) { S.protocoloScript = String(o.versao); S.versaoScript = String(o.versaoCodigo || o.versao); }
       if (o.versao && !scriptCompativel(o.versao)) {
         const e = new Error('O script da nuvem é de outra versão (' + o.versao + ') – peça ao Administrador para o actualizar com o código da versão ' + W.versao + ' (Sincronização › Código do Script › Copiar Código).');
         e.versaoIncompativel = true; throw e;
@@ -552,6 +559,7 @@
   };
 
   /* ---------------- entrada ---------------- */
+  const pinHash = async (pin, sal) => { const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']); return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('sgrh-pin|' + sal), iterations: 310000 }, k, 256))); };
   const idWeb = async login => (await sha256hex(enc.encode('sgrh-web|' + login))).slice(0, 32);
   // 2.14.8: o endereço do serviço pode também ser escrito pelo utilizador no ecrã de entrada
   // («Configurar a ligação ao Google») e fica no localStorage — vale quando a pasta publicada não
@@ -624,7 +632,7 @@
     return algum;
   };
   const abrirSessao = (u) => {
-    S.sess = { uid: u.id, login: String(u.utilizador).toLowerCase(), nome: u.nome || '', perfil: u.perfil, acessos: Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean), maximo: u.maximo === true, bloqueada: false };
+    S.sess = { uid: u.id, login: String(u.utilizador).toLowerCase(), nome: u.nome || '', perfil: u.perfil, acessos: Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean), maximo: u.maximo === true, acessosAte: (u.acessosAte && typeof u.acessosAte === 'object') ? u.acessosAte : {}, bloqueada: false };
   };
   /* 2.11 – a chave e a ligação nunca ficam em claro no armazenamento do separador: vão cifradas com uma
      chave do navegador que não pode ser exportada (guardada no IndexedDB e renovada ao sair) */
@@ -922,7 +930,7 @@
   };
 
   /* ---------------- regras (iguais às do programa) ---------------- */
-  const temAcesso = a => !!S.sess && (S.sess.maximo || S.sess.acessos.includes(a));
+  const temAcesso = a => !!S.sess && (S.sess.maximo || (S.sess.acessos.includes(a) && !(S.sess.acessosAte && S.sess.acessosAte[a] && new Date().toISOString().slice(0, 10) > String(S.sess.acessosAte[a]).slice(0, 10)))); // 2.15.2 (4.1): acesso temporário
   const colVisivel = col => {
     if (col === 'utilizadores') return S.sess.perfil === 'Administrador';
     if (col === 'mensagens') return false;
@@ -932,7 +940,7 @@
     return true;
   };
   const acessoDoc = (col, d) => col === 'remuneracoes' ? 'remuneracoes' : col === 'previdencia' ? (d.confidencial === true ? 'confidencial' : 'previdencia') : col === 'anexos' ? (RESERVADAS[d.categoria] || '') : '';
-  const docVisivel = (col, d) => { if (col === 'sugestoes' && S.sess.perfil === 'Consulta') return d.criadoPor === S.sess.login; const a = acessoDoc(col, d); return a ? temAcesso(a) : true; };
+  const docVisivel = (col, d) => { if (col === 'sugestoes' && !S.sess.maximo) return d.criadoPor === S.sess.login; /* 2.15.2 (4.4) */ const a = acessoDoc(col, d); return a ? temAcesso(a) : true; };
   const redigir = (col, d, perfil) => {
     if (col === 'utilizadores') { const o = Object.assign({}, d); ['hash', 'salt', 'chavePrivCif', 'salMsg'].forEach(k => delete o[k]); return o; }
     if (perfil === 'Consulta' && col === 'funcionarios') { const o = Object.assign({}, d); SENSIVEIS.forEach(k => delete o[k]); return o; }
@@ -1157,6 +1165,21 @@
     }
     if (cam === '/api/novo/estado') return R200({ embutida: true, web: true });
     if (cam === '/api/entrar' || cam === '/api/novo/entrar') return entrar(corpo.utilizador, corpo.senha);
+    // 2.15.2 (4.5): entrar com Google neste aparelho (versão Web). O bloco cifrado vem da nuvem só com
+    // um token Google válido; a chave que o abre nunca sai deste navegador (IndexedDB, não exportável).
+    if (cam === '/api/google/estado') { let l = null; try { l = JSON.parse(localStorage.getItem('sgrh-google') || 'null'); } catch (e) { } return R200({ disponivel: !!W.g, cliente: W.g || '', ligado: l }); }
+    if (cam === '/api/google/entrar' && met === 'POST') {
+      const dev = localStorage.getItem('sgrh-google-dev'), wk = await idbGet('g-wrap');
+      if (!W.g || !dev || !wk) return ERR(409, 'Este aparelho ainda não está ligado a uma conta Google. Entre com a palavra-passe e ligue-o em «O Meu Perfil».');
+      const u = urlServico(); if (!u) return ERR(503, 'O endereço da nuvem não está disponível.');
+      let o; try { const r = await fetchOriginal(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accao: 'google_entrar', token: String((corpo || {}).token || ''), dev }) }); o = await r.json(); } catch (e) { return ERR(502, 'Sem ligação à nuvem.'); }
+      if (!o || !o.ok) return ERR(403, (o && o.erro) ? 'A nuvem recusou: ' + o.erro + '.' : 'A nuvem recusou a entrada com Google (actualize o script para a versão ' + W.versao + ').');
+      let c; try { const b = deB64(o.blob); c = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, wk, b.subarray(12)))); } catch (e) { return ERR(409, 'Não foi possível abrir a ligação deste aparelho. Entre com a palavra-passe e ligue de novo a conta Google.'); }
+      const res = await entrar(c.u, c.s);
+      if (res[0] === 401) { localStorage.removeItem('sgrh-google'); return ERR(409, 'A palavra-passe mudou desde que ligou a conta Google. Entre com a palavra-passe e ligue de novo.'); }
+      if (res[0] === 200) auditar('entrar', 'sessao', '', 'Entrada com Google (' + (o.email || '') + ') neste navegador');
+      return res;
+    }
     if (cam === '/api/pulso' || cam === '/api/beat' || cam === '/api/sync/actividade') return R200({ ok: true });
     if (cam === '/api/acesso/info') return R200({ web: true });
     // 2.14.8: o login com Google é do programa do computador. Sem esta resposta, a chamada que o
@@ -1206,11 +1229,11 @@
       alterou();
       return R200(Array.isArray(corpo) ? saved : saved[0]);
     }
-    if (cam === '/api/reciclagem') { const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior'; const lx = await reciclagemComum(); return R200(lx.filter(x => (g || x.utilizador === S.sess.login) && x.colecao !== 'utilizadores' && docVisivel(x.colecao, x.registo)).reverse().map(x => ({ data: x.data, utilizador: x.utilizador, colecao: x.colecao, id: x.registo.id, resumo: resumoDoc(x.colecao, x.registo) }))); }
+    if (cam === '/api/reciclagem') { const g = S.sess.perfil === 'Administrador'; /* 2.15.2 (4.2): só os Administradores vêem tudo */ const lx = await reciclagemComum(); return R200(lx.filter(x => (g || x.utilizador === S.sess.login) && x.colecao !== 'utilizadores' && docVisivel(x.colecao, x.registo)).reverse().map(x => ({ data: x.data, utilizador: x.utilizador, colecao: x.colecao, id: x.registo.id, resumo: resumoDoc(x.colecao, x.registo) }))); }
     /* 2.14.8 (revisão): ver o conteúdo completo de um registo da reciclagem (o «olho») — a rota
        faltava na Web e o botão respondia sempre «Não foi possível obter o conteúdo deste registo». */
     if (cam === '/api/reciclagem/detalhe' && met === 'POST') {
-      const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior';
+      const g = S.sess.perfil === 'Administrador';
       const lx = await reciclagemComum();
       const e = lx.find(x => x.colecao === (corpo || {}).colecao && x.registo.id === (corpo || {}).id && (!(corpo || {}).data || x.data === corpo.data));
       if (!e) return ERR(404, 'Registo não encontrado na reciclagem deste navegador.');
@@ -1261,6 +1284,50 @@
       return R200(cam === '/api/eu' ? publicUser(u) : { ok: true, prefs: u.prefs || {} });
     }
     if (cam === '/api/bloquear') { S.sess.bloqueada = true; await guardarSessao(); auditar('bloquear', 'sessao', '', 'Sessão bloqueada'); return R200({ ok: true }); }
+    if (cam === '/api/google/ligar' && met === 'POST') {
+      if (!W.g) return ERR(409, 'A entrada com Google não está activa nesta instituição.');
+      const u = S.cols.utilizadores[S.sess.uid];
+      if (!(await verificaSenha(u, (corpo || {}).senha || ''))) return ERR(403, 'Palavra-passe incorrecta.');
+      let wk = await idbGet('g-wrap'); if (!wk) { wk = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await idbSet('g-wrap', wk); }
+      let dev = localStorage.getItem('sgrh-google-dev'); if (!/^[0-9a-f]{32}$/.test(dev || '')) { dev = aleat(16); localStorage.setItem('sgrh-google-dev', dev); }
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, wk, enc.encode(JSON.stringify({ u: S.sess.login, s: corpo.senha }))));
+      const bl = new Uint8Array(12 + ct.length); bl.set(iv); bl.set(ct, 12);
+      let o; try { o = await pedidoNuvem({ accao: 'google_ligar', nome: 'google', token: String(corpo.token || ''), dev, blob: b64(bl), cliente: W.g }); } catch (e) { return ERR(502, e.message); }
+      if (!o || !o.ok) return ERR(409, 'A nuvem recusou: ' + ((o && o.erro) || 'actualize o script para a versão ' + W.versao) + '.');
+      localStorage.setItem('sgrh-google', JSON.stringify({ login: S.sess.login, email: o.email || '' }));
+      auditar('actualizar', 'sessao', '', 'Ligou a conta Google ' + (o.email || '') + ' à entrada neste navegador');
+      return R200({ ok: true, email: o.email || '' });
+    }
+    if (cam === '/api/google/desligar' && met === 'POST') {
+      try { await pedidoNuvem({ accao: 'google_desligar', nome: 'google' }); } catch (e) { }
+      localStorage.removeItem('sgrh-google'); try { await idbSet('g-wrap', null); } catch (e) { }
+      auditar('actualizar', 'sessao', '', 'Retirou a entrada com Google');
+      return R200({ ok: true });
+    }
+    // 2.15.2 (4.5): PIN de desbloqueio deste navegador (só desbloqueia a sessão já aberta; fica neste aparelho)
+    if (cam === '/api/eu/pin') {
+      const k = 'sgrh-web-pin-' + S.sess.uid; let pg = null; try { pg = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { }
+      if (met === 'GET') return R200({ temPin: !!pg });
+      const u = S.cols.utilizadores[S.sess.uid];
+      if (!(await verificaSenha(u, (corpo || {}).senha || ''))) return ERR(403, 'Palavra-passe incorrecta.');
+      const pin = String((corpo || {}).pin || '');
+      if (!pin) { localStorage.removeItem(k); auditar('actualizar', 'sessao', '', 'Retirou o PIN de desbloqueio deste navegador'); return R200({ ok: true, temPin: false }); }
+      if (!/^[0-9]{4,8}$/.test(pin)) return ERR(400, 'O PIN tem de ter de 4 a 8 algarismos.');
+      const sal = aleat(16); localStorage.setItem(k, JSON.stringify({ s: sal, h: await pinHash(pin, sal), f: 0 }));
+      auditar('actualizar', 'sessao', '', 'Definiu o PIN de desbloqueio deste navegador'); return R200({ ok: true, temPin: true });
+    }
+    if (cam === '/api/desbloquear' && (corpo || {}).pin && !(corpo || {}).senha) {
+      const k = 'sgrh-web-pin-' + S.sess.uid; let pg = null; try { pg = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { }
+      if (!pg) return ERR(403, 'Este navegador não tem PIN: desbloqueie com a palavra-passe.');
+      if (await pinHash(String(corpo.pin), pg.s) !== pg.h) {
+        pg.f = (pg.f || 0) + 1; auditar('falha de desbloqueio', 'sessao', '', 'PIN errado ao desbloquear');
+        if (pg.f >= 5) { localStorage.removeItem(k); return ERR(403, 'PIN incorrecto. Por segurança o PIN foi desactivado: desbloqueie com a palavra-passe.'); }
+        localStorage.setItem(k, JSON.stringify(pg)); return ERR(403, 'PIN incorrecto.');
+      }
+      if (pg.f) { pg.f = 0; localStorage.setItem(k, JSON.stringify(pg)); }
+      S.sess.bloqueada = false; await guardarSessao(); return R200({ ok: true });
+    }
     if (cam === '/api/desbloquear') {
       const u = S.cols.utilizadores[S.sess.uid];
       if (!(await verificaSenha(u, (corpo || {}).senha || ''))) return ERR(403, 'Palavra-passe incorrecta.'); // 2.14.9: 403 (era 401, que o ecrã lia como «sessão expirada»)
@@ -1286,7 +1353,7 @@
       return R200({ ok: true });
     }
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
-    if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false, versaoScript: S.versaoScript || '', versaoPrograma: W.versao, pacoteCoerente: scriptCompativel(S.versaoScript || '') });
+    if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false, versaoScript: S.versaoScript || '', protocoloScript: S.protocoloScript || '', versaoPrograma: W.versao, pacoteCoerente: scriptCompativel(S.protocoloScript || '') });
     if (cam === '/api/sync/agora') { clearTimeout(temporizadorSync); temporizadorSync = null; try { return R200(await sincronizar('manual')); } catch (e) { return ERR(502, e.message); } }
     if (cam === '/api/sync/dispositivos') { const l = await listarAparelhos(); return R200({ aparelhos: l, segVerActual: (await sha256hex(enc.encode((S.lig || {}).s || ''))).slice(0, 8), segredoMudadoEm: (S.cfg || {}).segredoMudadoEm || '' }); } // 2.14.1 (pedido 20): mesma forma do programa
     if (cam === '/api/sync/conflitos') return R200(S.sess.perfil === 'Administrador' ? S.conflitos.slice().reverse() : []);
@@ -1305,7 +1372,7 @@
           }
         } catch (er) { }
       }
-      return R200(todos.filter(a => (!fc || a.colecao === fc) && (!fi || a.id === fi)).sort((a, b) => a.data < b.data ? 1 : -1).slice(0, lim));
+      return R200(todos.filter(a => (!fc || a.colecao === fc) && (!fi || a.id === fi) && (S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior' || a.utilizador === S.sess.login)) /* 2.15.2 (4.3) */.sort((a, b) => a.data < b.data ? 1 : -1).slice(0, lim));
     }
     if (cam === '/api/previdencia/resumo') {
       const pt = {}, pe = {}, pa = {}; let conf = 0, total = 0, ab = 0;

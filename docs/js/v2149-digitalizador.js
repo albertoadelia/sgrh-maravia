@@ -261,7 +261,7 @@
 
   R.digitalizarPro = function (opc = {}) {
     return new Promise(resolver => {
-      const st = { pags: [], filtroPadrao: (() => { try { return localStorage.getItem('sgrh-dig-filtro') || 'magico'; } catch (e) { return 'magico'; } })(), papel: 'auto', qualidade: 'alta', formato: 'pdf', auto: false, lanterna: false };
+      const st = { pags: [], filtroPadrao: (() => { try { return localStorage.getItem('sgrh-dig-filtro') || 'magico'; } catch (e) { return 'magico'; } })(), papel: 'auto', qualidade: 'alta', formato: opc.formato === 'jpg' ? 'jpg' : 'pdf', auto: false, lanterna: false };
       const raiz = document.createElement('div'); raiz.className = 'dgp'; raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-label', 'Digitalizar documento');
       document.body.appendChild(raiz);
       let stream = null, relogio = null, terminou = false;

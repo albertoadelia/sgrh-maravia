@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.14.9 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.15.2 – Serviço de sincronização e cópias (Apps Script)
  * 2.14.7 (auditoria pós-entrega 2.14.6):
  *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
  *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
@@ -63,7 +63,12 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.14.9';                 // única constante de versão; vai em todas as respostas
+const VERSAO_SCRIPT = '2.15.2';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+// 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
+// enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
+// serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
+// computadores 2.10 a 2.14.2. A versão real do código vai à parte em «versaoCodigo».
+const VERSAO_PROTOCOLO = '2.14.8';             // vai em todas as respostas («versao»); NÃO mudar sem quebrar os programas antigos
 const SEGREDO = 'mude-este-segredo';           // igual ao segredo indicado no SGRH
 // 2.14 – segredos anteriores ainda aceites durante uma troca de segredo. Quando todos os computadores tiverem
 // mudado (ver Sincronização › Segredo), apague-os daqui e publique: os pacotes antigos deixam de funcionar.
@@ -82,6 +87,7 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     contar('pedidos');
     if (d.accao === 'acesso_web') return acessoWeb();
+    if (d.accao === 'google_entrar') return googleEntrar(d); // 2.15.2: público, mas só devolve dados com um token Google válido e uma ligação feita pela própria conta
     // 2.14 – o script não funciona com o segredo de exemplo; um segredo curto (menos de 24 caracteres) é assinalado
     // ao programa, que recomenda «Trocar o Segredo» (gera um de 48 caracteres)
     if (SEGREDO === 'mude-este-segredo' || SEGREDO.length < 12) return resp({ ok: false, erro: 'o script ainda tem o segredo de exemplo (ou um segredo demasiado curto) – altere SEGREDO e publique uma nova versão' });
@@ -136,6 +142,9 @@ function doPost(e) {
         case 'copia':
           if (!conta || conta.perfil !== 'Administrador') return resp({ ok: false, erro: 'só o Administrador faz cópias de segurança remotas' });
           break;
+        case 'google_ligar': case 'google_desligar':
+          if (!conta) return resp({ ok: false, erro: 'conta não reconhecida pela nuvem' });
+          break;
         default:
           return resp({ ok: false, erro: 'acção não permitida a contas da Web' });
       }
@@ -152,6 +161,8 @@ function doPost(e) {
       case 'versao': return versao();
       case 'aviso': return aviso(d);
       case 'assistente': return assistente(d);
+      case 'google_ligar': return d._web ? googleLigar(d) : resp({ ok: false, erro: 'só a versão Web liga contas Google' });
+      case 'google_desligar': return d._web ? googleDesligar(d) : resp({ ok: false, erro: 'só a versão Web' });
     }
     return resp({ ok: false, erro: 'acção desconhecida' });
   } catch (err) {
@@ -174,6 +185,66 @@ function acessoWeb() {
   const conteudo = f ? Utilities.base64Encode(f.getBlob().getBytes()) : '';
   if (conteudo.length < 90000) cache.put('acesso_web', conteudo, 60);
   return resp({ ok: true, conteudo: conteudo });
+}
+
+// ---------------------------------------------------------------- 2.15.2: entrar com Google (versão Web)
+// A conta liga-se ao Google DEPOIS de entrar com a palavra-passe, num aparelho concreto. O navegador
+// guarda uma chave própria (que nunca sai do aparelho) e entrega à nuvem só um bloco CIFRADO com essa
+// chave. A nuvem devolve esse bloco apenas a quem apresentar um token Google válido da mesma conta
+// Google, para o mesmo ID de cliente, e só enquanto a conta do SGRH estiver activa. Sem o aparelho,
+// o bloco não serve; sem a conta Google, o aparelho não o recebe.
+function verificarTokenGoogle(t) {
+  t = String(t || '');
+  if (t.length < 100 || t.length > 4096) return null;
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(t), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  let o; try { o = JSON.parse(r.getContentText()); } catch (e) { return null; }
+  if (['accounts.google.com', 'https://accounts.google.com'].indexOf(String(o.iss)) < 0) return null;
+  if (!(Number(o.exp) * 1000 > Date.now())) return null;
+  if (String(o.email_verified) !== 'true') return null;
+  if (!/^[0-9]{6,20}-[a-z0-9]{10,64}\\.apps\\.googleusercontent\\.com$/.test(String(o.aud))) return null;
+  if (!o.sub) return null;
+  return o;
+}
+function chaveGoogle(sub, dev) { return 'G:' + sha(Utilities.newBlob(String(sub)).getBytes()).slice(0, 32) + ':' + dev; }
+function googleLigar(d) {
+  const o = verificarTokenGoogle(d.token);
+  if (!o) return resp({ ok: false, erro: 'o token Google não é válido (ou expirou) – tente de novo' });
+  if (String(o.aud) !== String(d.cliente || '')) return resp({ ok: false, erro: 'o token Google é de outro ID de cliente' });
+  const dev = String(d.dev || '');
+  if (!/^[0-9a-f]{16,64}$/.test(dev)) return resp({ ok: false, erro: 'aparelho sem identificação' });
+  const blob = String(d.blob || '');
+  if (!blob || blob.length > 4000) return resp({ ok: false, erro: 'bloco inválido' });
+  const pr = PropertiesService.getScriptProperties();
+  const pref = chaveGoogle(o.sub, '');
+  // no máximo 5 aparelhos por conta Google: retira os mais antigos
+  const meus = Object.keys(pr.getProperties()).filter(k => k.indexOf(pref) === 0).map(k => { let v = {}; try { v = JSON.parse(pr.getProperty(k)); } catch (e) { } return { k: k, q: v.quando || '' }; }).sort((a, b) => a.q < b.q ? -1 : 1);
+  while (meus.length >= 5) pr.deleteProperty(meus.shift().k);
+  pr.setProperty(chaveGoogle(o.sub, dev), JSON.stringify({ aud: o.aud, email: o.email, blob: blob, cid: hmac('sgrh-conta|v1', String(d.cs)), pasta: String(d.pasta || ''), quando: new Date().toISOString() }));
+  return resp({ ok: true, email: o.email });
+}
+function googleEntrar(d) {
+  const dev = String(d.dev || '');
+  if (!/^[0-9a-f]{16,64}$/.test(dev)) return resp({ ok: false, erro: 'aparelho sem identificação' });
+  const cache = CacheService.getScriptCache(), kt = 'gt:' + dev, n = Number(cache.get(kt) || 0);
+  if (n >= 10) return resp({ ok: false, erro: 'demasiadas tentativas – aguarde uma hora' });
+  cache.put(kt, String(n + 1), 3600);
+  const o = verificarTokenGoogle(d.token);
+  const recusa = resp({ ok: false, erro: 'esta conta Google não está ligada ao SGRH neste aparelho (ou a ligação foi retirada)' });
+  if (!o) return recusa;
+  const v = PropertiesService.getScriptProperties().getProperty(chaveGoogle(o.sub, dev));
+  if (!v) return recusa;
+  let e; try { e = JSON.parse(v); } catch (er) { return recusa; }
+  if (String(e.aud) !== String(o.aud)) return recusa;
+  // a conta do SGRH tem de continuar activa na tabela publicada pelo programa
+  if (e.pasta) { const t = tabelaContas({ pasta: e.pasta }); const c = t && t.contas ? t.contas[e.cid] : null; if (!c || c.a === false) return recusa; }
+  return resp({ ok: true, blob: e.blob, email: e.email });
+}
+function googleDesligar(d) {
+  const pr = PropertiesService.getScriptProperties(), cid = hmac('sgrh-conta|v1', String(d.cs));
+  let n = 0;
+  Object.keys(pr.getProperties()).filter(k => k.indexOf('G:') === 0).forEach(k => { let v = {}; try { v = JSON.parse(pr.getProperty(k)); } catch (e) { } if (v.cid === cid) { pr.deleteProperty(k); n++; } });
+  return resp({ ok: true, retiradas: n });
 }
 
 // ---------------------------------------------------------------- 2.14.5 (S-01): contas da Web
@@ -230,7 +301,7 @@ function hmac(t, sg) { return Utilities.computeHmacSha256Signature(t, sg || SEGR
 function sha(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
 // 2.14.5 (S-07): TODAS as respostas levam a versão do script, para o programa e para a Web
 // conferirem que o pacote é coerente (o programa recusa um script de outra versão)
-function resp(o) { o.versao = VERSAO_SCRIPT; return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function resp(o) { o.versao = VERSAO_PROTOCOLO; o.versaoCodigo = VERSAO_SCRIPT; return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function pasta(d) { if (!d.pasta) throw new Error('ID da pasta em falta'); return DriveApp.getFolderById(String(d.pasta).trim()); }
 function sub(d, nome) { const p = pasta(d); const it = p.getFoldersByName(nome); return it.hasNext() ? it.next() : p.createFolder(nome); }
 function ficheiro(dir, nome) { const it = dir.getFilesByName(nome); return it.hasNext() ? it.next() : null; }

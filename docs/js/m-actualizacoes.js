@@ -6,6 +6,31 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.15.2', d: '2026-12-07', novidades: [
+      'Sobre único (Visão, Missão, Valores e contactos), contactos da instituição em Configuração, botão do assistente que se arrasta.',
+      'Menu: grupo «Remunerações e Finanças»; «Emitir em PDF» (recibo e evolução na horizontal); indicadores na Gestão Financeira.',
+      'Quadro do Pessoal (2021, educação): lugares aprovados, ocupados, vagos e em excesso por carreira.',
+      'Sincronização em quatro separadores: Estado, Ligação, Actualizações e Ajuda (com o guia do Google).',
+      'Carreiras: elegibilidade de todos os activos com o estado de cada critério; lista classificativa corrigida (excluía o escalão C); mudança e conversão só com habilitação e sem perda de vencimento.',
+      'Avaliação: extracção em lote das fichas anexadas. Todos os anexos abrem no visualizador interno.',
+      'Permissões: acessos reservados com prazo, acesso «Importar e Exportar», matriz das permissões; Reciclagem, Auditoria, Sugestões e documentos emitidos mostram a cada um o que é seu.',
+      'PIN de desbloqueio deste aparelho; «Continuar com o Google» na versão Web (opção do Administrador máximo).',
+      'Portal do Funcionário (consulta com o BI e a data de nascimento, desligado por omissão); Política de Privacidade e Termos públicos.',
+      'Interface: avisos empilhados, janelas em gaveta no telemóvel, números animados, páginas acertadas no telemóvel.',
+      'Conferir Dados entre Aparelhos: diferenças registo a registo. Juntar fichas repetidas. Monitorização de Segurança.'
+    ]
+  },
+  {
+    v: '2.15.0', d: '2026-12-07', novidades: [
+      'SINCRONIZAÇÃO: o programa e a Web enviavam à nuvem partes de 18 MB, mas o script só aceita 12 MB. Tudo o que passava de ~9 MB falhava («pedido inválido ou demasiado grande (máximo 12 MB)»): o programa novo ao publicar, as folhas de salário, os anexos grandes. E, como a sincronização pára no primeiro erro, a nuvem e a Web ficavam sem esses dados. As partes passam a ter 6 MB; os ficheiros antigos continuam a ser lidos.',
+      'PUBLICAR UMA VERSÃO NOVA: a barra mostra o progresso real – parte X de N, MB enviados, velocidade, tempo que falta e tempo decorrido. Se falhar, a razão aparece no lugar da barra.',
+      'SCRIPT DO GOOGLE: um só script serve todas as versões. O script anuncia um «protocolo» fixo (2.14.8) e a versão do código à parte; o programa aceita qualquer script a partir da 2.14.8. Colar o script novo já não desliga os computadores ainda não actualizados.',
+      '«SESSÃO EXPIRADA» ao abrir anexos, PDF, Biblioteca ou «Extrair para a Ficha»: dois SGRH-Marávia no mesmo computador (ex.: a versão antiga e a nova) partilhavam o mesmo cookie da sessão e expulsavam-se um ao outro. O cookie passa a levar o número da porta. Cada «sessão expirada» regista agora o motivo no registo do programa.',
+      'Web: «Failed to execute atob…» passa a dizer que há um ficheiro incompleto na nuvem e como o reenviar.',
+      'Anexar com a categoria «Fotografia»: a digitalização sai em JPEG e um PDF com essa categoria entra como documento (antes: «Não foi possível ler a imagem»).'
+    ]
+  },
+  {
     v: '2.14.9', d: '2026-12-07', novidades: [
       'CORRECÇÃO DE RAIZ: desde a 2.14.7 o programa exige uma confirmação de segurança (CSRF) em todos os pedidos que alteram dados, mas vários botões não a enviavam. Daí vinham a «palavra-passe errada» depois de Bloquear o ecrã, o «Erro 403» em Preparar a Pasta do Site e em todos os «Guardar como» da janela do programa, o «Failed to fetch» na Biblioteca, «a ligação caiu a meio do envio» ao publicar uma versão, e falhas ao anexar, restaurar e importar. A confirmação passa a ser acrescentada num só sítio a TODOS os pedidos; as recusas de segurança mostram a frase em vez de «Erro 403».',
       'Versão Web: «Anexar ao Processo Digital» já não dá Erro 404 (o envio com barra de progresso passa pelo motor da Web); a Coerência do Pacote mostra a versão do script (já não diz «sem resposta»); o aviso «Sem Internet» já não fica preso – com Internet e o Google sem responder, diz isso mesmo; a Auditoria abre sem erro.',

@@ -1,18 +1,24 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.14.9',
+  versao: '2.15.2',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
 
 /* ---------------- API ---------------- */
 // 2.14.7 (auditoria P1): token CSRF lido do cookie sgrh_csrf (o servidor confirma contra a sessão).
-// 2.14.9: versões do script da nuvem que esta versão aceita sem obrigar a colar o script outra vez
-// (o script não mudou entre elas). O programa (Go) tem a mesma lista em versoesScriptCompativeis.
-R.versoesScriptCompativeis = ['2.14.8', '2.14.9'];
+// 2.15.0 (Fase 0.0): aceita-se QUALQUER script a partir deste protocolo (o script anuncia um
+// protocolo fixo enquanto só acrescentar acções). O programa (Go) tem o mesmo mínimo em versaoScriptMinima.
+R.versaoScriptMinima = '2.14.8';
+R.cmpVersoes = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
+R.scriptCompativel = v => !!v && (v === R.versao || R.cmpVersoes(v, R.versaoScriptMinima) >= 0);
+R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2']; // (compatibilidade com código antigo)
+// 2.15.0 (0.5): o nome do cookie leva a porta (sgrh_csrf_8732), como o cookie da sessão – dois
+// SGRH-Marávia no mesmo computador já não se expulsam um ao outro.
 R.csrfToken = function () {
-  const m = document.cookie.match(/(?:^|;\s*)sgrh_csrf=([^;]+)/);
+  const nome = 'sgrh_csrf' + (location.port ? '_' + location.port : '');
+  const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + nome + '=([^;]+)'));
   return m ? decodeURIComponent(m[1]) : '';
 };
 /* 2.14.9 (correcção de raiz): desde a 2.14.7 o programa exige o cabeçalho X-SGRH-CSRF em todo o

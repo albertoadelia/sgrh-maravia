@@ -494,8 +494,21 @@ R.publicarActualizacao = async function () {
         await new Promise((ok2, mal) => {
           const x = new XMLHttpRequest(); x.open('POST', '/api/actualizacao/publicar');
           x.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(100 * e.loaded / e.total); barra.style.width = Math.min(60, p * 0.6) + '%'; pt.textContent = `A passar o programa: ${p}%`; } };
-          x.upload.onload = () => { barra.style.width = '65%'; pt.textContent = 'A assinar e a enviar para a nuvem da instituição… (pode demorar alguns minutos)'; let k = 65; R._pubT = setInterval(() => { k = Math.min(97, k + 1); barra.style.width = k + '%'; }, 2500); };
-          x.onload = () => { clearInterval(R._pubT); if (x.status >= 200 && x.status < 300) { barra.style.width = '100%'; pt.textContent = 'Publicada.'; ok2(); } else { let er = 'Erro ' + x.status; try { er = JSON.parse(x.responseText).erro || er; } catch (e) { } mal(new Error(er)); } };
+          // 2.15.0: progresso REAL do envio para a nuvem (parte X de N, MB, velocidade, tempo que falta)
+          x.upload.onload = () => {
+            barra.style.width = '62%'; pt.textContent = 'Programa recebido. A assinar e a preparar o envio para a nuvem…';
+            const mb = v => (v / 1048576).toFixed(1).replace('.', ',');
+            const tempo = sg => { sg = Math.max(0, Math.round(sg)); const mi = Math.floor(sg / 60), se = sg % 60; return mi ? `${mi} min ${String(se).padStart(2, '0')} s` : `${se} s`; };
+            R._pubT = setInterval(async () => {
+              let q; try { q = await R.api('/api/actualizacao/publicar/progresso'); } catch (e) { return; }
+              if (q.erro) { clearInterval(R._pubT); pt.textContent = 'Falhou: ' + q.erro; pt.classList.add('erro'); barra.style.background = 'var(--perigo, #c0392b)'; return; }
+              if (!q.partes) return;
+              const f = q.total ? q.enviados / q.total : 0, vel = q.segundos > 0 ? q.enviados / q.segundos : 0, falta = vel > 0 ? (q.total - q.enviados) / vel : 0;
+              barra.style.width = (62 + 37 * f).toFixed(1) + '%';
+              pt.textContent = `A enviar para a nuvem: parte ${q.feitas} de ${q.partes} · ${mb(q.enviados)} de ${mb(q.total)} MB (${Math.round(100 * f)}%)` + (vel > 0 && q.enviados < q.total ? ` · ${mb(vel)} MB/s · faltam cerca de ${tempo(falta)}` : '') + ` · decorridos ${tempo(q.segundos)}`;
+            }, 900);
+          };
+          x.onload = () => { clearInterval(R._pubT); if (x.status >= 200 && x.status < 300) { barra.style.width = '100%'; pt.textContent = 'Publicada.'; ok2(); } else { pt.classList.add('erro'); barra.style.background = 'var(--perigo, #c0392b)'; let er = 'Erro ' + x.status; try { er = JSON.parse(x.responseText).erro || er; } catch (e) { } pt.textContent = 'Falhou: ' + er; mal(new Error(er)); } };
           x.onerror = () => { clearInterval(R._pubT); mal(new Error('A ligação ao programa caiu a meio do envio. Verifique se o SGRH-Marávia continua aberto (janela ou ícone junto ao relógio), aguarde uns segundos e carregue em «Publicar» outra vez. Se o problema se repetir, aproxime-se do roteador ou desligue momentaneamente o antivírus enquanto o programa novo sobe.')); };
           x.send(fd);
         });

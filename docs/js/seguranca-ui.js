@@ -27,6 +27,7 @@ R.mostrarBloqueio = function (motivo) {
      <p class="mudo">${R.ic('lock-keyhole', 'p')} ${R.esc(motivo || 'Sessão bloqueada')}. Introduza a sua palavra-passe para continuar.</p>
      <div class="campo"><label for="bq-s">Palavra-passe</label><input id="bq-s" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required></div>
      <button class="btn prim" style="width:100%;justify-content:center;margin-top:14px;padding:11px">${R.ic('lock-keyhole', 'p')} Desbloquear</button>
+     ${R._temPin ? '<button type="button" class="btn" id="bq-pin" style="width:100%;justify-content:center;margin-top:8px">Usar o PIN deste aparelho</button>' : ''}
      <button type="button" class="btn" id="bq-sair" style="width:100%;justify-content:center;margin-top:8px">Terminar sessão e entrar com outra conta</button>
      <small class="mudo bloq-hora" id="bq-hora"></small></form>`;
   document.body.appendChild(d);
@@ -37,20 +38,22 @@ R.mostrarBloqueio = function (motivo) {
     ev.preventDefault();
     const inp = R.$('#bq-s');
     try {
-      const r = await fetch('/api/desbloquear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ senha: inp.value }) });
+      const r = await fetch('/api/desbloquear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(R._bqPin ? { pin: inp.value } : { senha: inp.value }) }); // 2.15.2: PIN deste aparelho
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { R._aoDesbloquear = null; R.removerBloqueio(); return R.mostrarEntrada('A sua sessão expirou. Entre novamente.'); }
       if (!r.ok) {
         // 2.14.8 (revisão): só um «não» real do programa diz «incorrecta»; qualquer outra falha
         // (rede, servidor ocupado, resposta não-JSON) é mostrada como o que é, para não fingir
         // que a palavra-passe estava errada.
-        if (r.status === 403) throw new Error(j.erro || 'Palavra-passe incorrecta.');
+        if (r.status === 403) { if (/PIN foi desactivado/.test(j.erro || '')) R._temPin = false; throw new Error(j.erro || 'Palavra-passe incorrecta.'); }
         throw new Error(j.erro || ('Não foi possível desbloquear agora (erro ' + r.status + '). Tente de novo dentro de instantes.'));
       }
       R.removerBloqueio();
       R.aviso('Sessão desbloqueada.', 'ok');
-    } catch (e) { R.aviso(e.message, 'erro'); if (!/incorrecta|desbloquear agora/.test(e.message)) { inp.value = ''; } inp.focus(); d.querySelector('.bloq-cartao').classList.add('abanar'); setTimeout(() => d.querySelector('.bloq-cartao').classList.remove('abanar'), 500); }
+    } catch (e) { R.aviso(e.message, 'erro'); if (!/incorrect[ao]|desbloquear agora/.test(e.message)) { inp.value = ''; } inp.focus(); d.querySelector('.bloq-cartao').classList.add('abanar'); setTimeout(() => d.querySelector('.bloq-cartao').classList.remove('abanar'), 500); }
   };
+  R._bqPin = false;
+  const bp = R.$('#bq-pin'); if (bp) bp.onclick = () => { R._bqPin = !R._bqPin; const i = R.$('#bq-s'); i.value = ''; i.setAttribute('inputmode', R._bqPin ? 'numeric' : 'text'); i.setAttribute('autocomplete', R._bqPin ? 'off' : 'current-password'); d.querySelector('label[for=bq-s]').textContent = R._bqPin ? 'PIN' : 'Palavra-passe'; bp.textContent = R._bqPin ? 'Usar a palavra-passe' : 'Usar o PIN deste aparelho'; i.focus(); };
   R.$('#bq-sair').onclick = async () => { R._aoDesbloquear = null; await fetch('/api/sair', { method: 'POST' }).catch(() => { }); R.removerBloqueio(); R.eu = null; R.mostrarEntrada(); };
 };
 R.removerBloqueio = function () {

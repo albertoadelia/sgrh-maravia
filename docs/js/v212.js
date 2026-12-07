@@ -50,18 +50,19 @@
     const eu = R.eu || {}; const t = R.temaActual || 'auto'; const soAqui = !!R.temaDoAparelho();
     const temas = [['fluent-claro', 'Claro', 'sun'], ['fluent-escuro', 'Escuro', 'moon'], ['auto', 'Automático', 'monitor']];
     const m = document.createElement('div'); m.id = 'menu-ut'; m.setAttribute('role', 'menu');
-    /* 2.14.9: menu arrumado como a Repartição pediu – as funções pessoais ficam DENTRO de
-       «O Meu Perfil» (dados, fotografia, palavra-passe) e as de aparência e ajuda DENTRO de
-       «Preferências» (tema, leitura, sons, novidades, visita, guião, instalar). No primeiro nível
+    /* 2.14.9/2.15.1 (1.2): funções pessoais DENTRO de «O Meu Perfil»; aparência DENTRO de
+       «Preferências» (tema, leitura, sons); «O Que Há de Novo», «Visita Guiada», «Guião» e «Instalar»
+       no primeiro nível, antes da Auditoria (pedido da Repartição). No primeiro nível
        ficam só os dois grupos, a Auditoria (quem a vê), «Sobre», Bloquear e a saída. */
     const grupo = (id, ic, l, sub, conteudo) => `<details class="mu-grupo" id="mu-g-${id}"><summary class="mu-item">${R.ic(ic, 'p')}<span>${l}<small class="mu-sub">${sub}</small></span>${R.ic('chevron-down', 'p mu-seta')}</summary><div class="mu-dentro">${conteudo}</div></details>`;
     m.innerHTML = `<div class="mu-cab">${R.fotoUtilizador ? R.fotoUtilizador(eu, 48) : ''}<div><b>${R.esc(eu.nome || eu.utilizador || '')}</b><small>${R.esc(eu.utilizador || '')} · ${R.esc(eu.perfil || '')}</small></div></div>
       <div class="mu-sec">
-        ${grupo('perfil', 'user', 'O Meu Perfil', 'dados, fotografia e palavra-passe', itemMU('perfil', 'id-card', 'Os Meus Dados e Fotografia') + itemMU('senha', 'key-round', 'Alterar a Palavra-passe'))}
-        ${grupo('prefs', 'settings', 'Preferências', 'tema, leitura, sons e ajuda', `<small class="mu-tit">Tema</small><div class="mu-temas">${temas.map(([k, l, ic]) => `<button type="button" class="mu-tema${t === k ? ' activo' : ''}" data-tema="${k}">${R.ic(ic, 'p')}${l}</button>`).join('')}<button type="button" class="mu-tema" data-a="temas">${R.ic('palette', 'p')}Outros</button></div>
+        ${grupo('perfil', 'user', 'O Meu Perfil', 'Dados, Fotografia e Palavra-passe', itemMU('perfil', 'id-card', 'Os Meus Dados e Fotografia') + itemMU('senha', 'key-round', 'Alterar a Palavra-passe'))}
+        ${grupo('prefs', 'settings', 'Preferências', 'Tema, Leitura e Sons', `<small class="mu-tit">Tema</small><div class="mu-temas">${temas.map(([k, l, ic]) => `<button type="button" class="mu-tema${t === k ? ' activo' : ''}" data-tema="${k}">${R.ic(ic, 'p')}${l}</button>`).join('')}<button type="button" class="mu-tema" data-a="temas">${R.ic('palette', 'p')}Outros</button></div>
           <div class="mu-onde"><label class="mu-check"><input type="radio" name="mu-onde" value="conta" ${soAqui ? '' : 'checked'}> Tema predefinido da minha conta (todos os aparelhos)</label><label class="mu-check"><input type="radio" name="mu-onde" value="aqui" id="mu-so-aqui" ${soAqui ? 'checked' : ''}> Tema diferente só neste aparelho</label></div>
-          ${itemMU('prefs', 'settings', 'Todas as Preferências')}${itemMU('acess', 'type', 'Leitura e Acessibilidade')}${itemMU('som', 'bell-ring', 'Som das Notificações')}${itemMU('novidades', 'sparkles', 'O Que Há de Novo')}${itemMU('visita', 'compass', 'Visita Guiada')}${itemMU('guia', 'book-open', 'Guião do Utilizador')}${itemMU('instalar', 'smartphone', 'Instalar no Telemóvel ou Computador')}`)}
+          ${itemMU('prefs', 'settings', 'Todas as Preferências')}${itemMU('acess', 'type', 'Leitura e Acessibilidade')}${itemMU('som', 'bell-ring', 'Som das Notificações')}`)}
       </div>
+      <div class="mu-sec">${itemMU('novidades', 'sparkles', 'O Que Há de Novo')}${itemMU('visita', 'compass', 'Visita Guiada')}${itemMU('guia', 'book-open', 'Guião do Utilizador')}${itemMU('instalar', 'smartphone', 'Instalar no Telemóvel ou Computador')}</div>
       <div class="mu-sec">${R.pode('editar') ? itemMU('auditoria', 'activity', 'Auditoria') : ''}${itemMU('sobre', 'info', 'Sobre o SGRH-Marávia')}</div>
       <div class="mu-sec">${itemMU('bloquear', 'lock-keyhole', 'Bloquear', '<kbd>Ctrl+L</kbd>')}${itemMU('sair', 'log-out', web() ? 'Terminar a Sessão' : 'Trocar de Utilizador')}${!web() && R.desligarComputador ? itemMU('desligar', 'unplug', 'Desligar Este Computador') : ''}${!web() && (R.pode('admin') || !(R.estadoServidor || {}).modoRede) ? itemMU('encerrar', 'power', 'Encerrar o Programa') : ''}</div>`;
     // abre um grupo de cada vez (lembra o último aberto nesta sessão)

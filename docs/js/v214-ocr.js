@@ -333,7 +333,7 @@
       e.preventDefault(); e.stopPropagation();
       const a = b.dataset.a;
       if (a === 'escolher') return inp.click();
-      if (a === 'digitalizar') { const f = await R.digitalizar({ nome: 'Digitalizacao' }); if (f) porFicheiros(inp, [f]); return; }
+      if (a === 'digitalizar') { /* 2.15.0 (0.6): para «Fotografia» ou campos só de imagem, a digitalização sai em JPEG */ const zona = inp.closest('.fundo-modal, .cartao, form') || document; const cat = zona.querySelector('#up-cat'); const soImg = /^image\//.test(inp.accept || '') || (cat && cat.value === 'Fotografia'); const f = await R.digitalizar({ nome: soImg ? 'Fotografia' : 'Digitalizacao', formato: soImg ? 'jpg' : 'pdf' }); if (f) porFicheiros(inp, [f]); return; }
       if (a === 'colar') {
         try {
           const itens = await navigator.clipboard.read();

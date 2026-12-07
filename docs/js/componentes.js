@@ -375,7 +375,7 @@ R.contarNumeros = function (raiz) {
   });
 };
 R.PALAVRAS_MIN = ['e', 'de', 'do', 'da', 'dos', 'das', 'em', 'a', 'o', 'as', 'os', 'por', 'para', 'com', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'ou', 'sem', 'um', 'uma', 'num', 'numa', 'nuns', 'numas', 'pelo', 'pela', 'pelos', 'pelas', 'dum', 'duma'];
-R.tituloPag = s => /</.test(s) ? s : String(s).split(' ').map((w, i, arr) => { if (!w || /[A-ZÀ-Ý]/.test(w.slice(1)) || /^[a-z]-/.test(w) || /^n\.|^\d|^[(\[]?[a-z]{1,2}\.$/.test(w) || /^https?:/.test(w)) return w; if (i > 0 && !/^\d+[.)]$/.test(arr[i - 1]) && R.PALAVRAS_MIN.includes(w.toLowerCase())) return w.toLowerCase(); const k = w.search(/[a-zA-Zà-ýÀ-Ý]/); return k < 0 ? w : w.slice(0, k) + w.charAt(k).toUpperCase() + w.slice(k + 1); }).join(' ');
+R.tituloPag = s => /</.test(s) ? s : String(s).split(' ').map((w, i, arr) => { /* 2.15.2: a 1.ª palavra com texto conta como primeira, mesmo depois de espaços (antes: «o Que Está…») */ if (w && arr.slice(0, i).every(x => !x)) i = 0; if (!w || /[A-ZÀ-Ý]/.test(w.slice(1)) || /^[a-z]-/.test(w) || /^n\.|^\d|^[(\[]?[a-z]{1,2}\.$/.test(w) || /^https?:/.test(w)) return w; if (i > 0 && !/^\d+[.)]$/.test(arr[i - 1]) && R.PALAVRAS_MIN.includes(w.toLowerCase())) return w.toLowerCase(); const k = w.search(/[a-zA-Zà-ýÀ-Ý]/); return k < 0 ? w : w.slice(0, k) + w.charAt(k).toUpperCase() + w.slice(k + 1); }).join(' ');
 /* Maiúsculas iniciais nos títulos da interface (cabeçalhos, separadores, rótulos de indicadores, cabeçalhos de tabelas). */
 R.SEL_TITULOS = 'h1,h2,h3,h4,legend,.kpi .rot,.separadores a,.m-cab h2,.modal-cab h2,.modal h2,th,.grupo,#menu a span,.cartao-kanban b,.coluna-kanban h4,.pill-sel button,.barra-filtros > label';
 R.titularizar = function (raiz) {
