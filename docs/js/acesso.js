@@ -153,10 +153,23 @@ R.rota('/pedidos-acesso', async function (el) {
   el.innerHTML = '<div class="vazio">A ler os pedidos…</div>';
   let r; try { r = R._pedidosAcesso = await R.api('/api/acesso/pedidos'); } catch (e) { el.innerHTML = `<div class="caixa-info aviso">${R.esc(e.message)}</div>`; return; }
   const ps = r.pedidos || [];
+  /* 2.14.8 (revisão): quando a lista da nuvem não abre com a chave actual (normalmente depois de
+     uma «Troca de Segredo»), o Administrador máximo pode reiniciá-la com um toque — em vez de
+     ficar só com o erro «a lista de pedidos na nuvem não pôde ser aberta». */
+  const caixaErro = r.erro ? (r.ilegivel
+    ? `<div class="caixa-info aviso">A lista de pedidos da nuvem ficou ilegível com a chave actual (acontece depois de trocar o segredo). ${R.pode('maximo') ? `Para resolver agora: <button class="btn peq perigo" id="pa-reiniciar">Reiniciar a Lista de Pedidos</button> — os pedidos antigos saem da lista (podem fazer um pedido novo); os dados e as contas não são afectados.` : 'Peça ao Administrador máximo para abrir esta página e escolher «Reiniciar a Lista de Pedidos».'}</div>`
+    : `<div class="caixa-info aviso">${R.esc(r.erro)}</div>`) : '';
   el.innerHTML = R.cabPagina('Pedidos de Acesso', 'Pedidos feitos a partir do ecrã de entrada. Ao aprovar, a conta é criada com a palavra-passe que a pessoa escolheu e o computador dela recebe a ligação.', R.pode('maximo') ? '<a class="btn" href="#/utilizadores">Utilizadores</a>' : '') +
     (r.ligado ? '' : '<div class="caixa-info aviso">Este computador não está ligado à nuvem: os pedidos de acesso precisam da sincronização activa.</div>') +
-    (r.erro ? `<div class="caixa-info aviso">${R.esc(r.erro)}</div>` : '') +
+    caixaErro +
     `<div class="cartao"><div id="t-pa"></div></div>`;
+  const bRst = R.$('#pa-reiniciar');
+  if (bRst) bRst.onclick = async () => {
+    const conf = await R.modal({ titulo: 'Reiniciar a Lista de Pedidos', largura: 'estreito', corpo: `<p style="margin-top:0">A lista da nuvem vai ser substituída por uma lista vazia, criada com a chave actual. Os pedidos antigos (pendentes e decididos) deixam de aparecer; quem precisar faz um pedido novo. As contas e os dados não são afectados.</p><div class="campo"><label>A sua palavra-passe (confirmação)</label><input id="pa-rs" type="password" autocomplete="current-password"></div>`, botoes: [{ l: 'Cancelar', v: null }, { l: 'Reiniciar', cls: 'perigo', acc: m => m.querySelector('#pa-rs').value }] });
+    if (!conf || conf === true) return;
+    try { await R.api('/api/acesso/reiniciar', { method: 'POST', corpo: { confirmo: conf } }); R.aviso('Lista de pedidos reiniciada. Pode aprovar pedidos novos normalmente.', 'ok'); R.encaminhar(); }
+    catch (e) { R.erro(e); }
+  };
   R.tabela(R.$('#t-pa'), { linhas: ps, exportar: false, cols: [{ l: 'Recebido', k: 'criado', f: p => R.fdh(p.criado) }, { l: 'Nome', k: 'nome', f: p => `<b>${R.esc(p.nome)}</b><br><small class="mudo">${R.esc(p.utilizador)}</small>` }, { l: 'Contacto', k: 'email', f: p => R.esc(p.email) + (p.telefone ? '<br><small>' + R.esc(p.telefone) + '</small>' : '') }, { l: 'Cargo / local', k: 'cargo', f: p => R.esc([p.cargo, p.local].filter(Boolean).join(' · ')) }, { l: 'Pedido', k: 'perfilPedido' }, { l: 'Estado', k: 'estado', f: p => p.estado === 'pendente' ? `<button class="btn peq prim" data-pa="${p.id}">Decidir</button>` : `<span class="etiqueta ${p.estado === 'aprovado' ? 'verde' : 'verm'}">${p.estado}</span><br><small class="mudo">${R.esc((p.resposta || {}).por || '')} ${R.fdh((p.resposta || {}).quando)}</small>` }] });
   R.$('#t-pa').addEventListener('click', async ev => {
     const b = ev.target.closest('[data-pa]'); if (!b) return;

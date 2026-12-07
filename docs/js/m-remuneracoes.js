@@ -19,7 +19,16 @@ R.porExtenso = function (n) {
   if (ct) t += ' e ' + inteiro(ct) + (ct === 1 ? ' centavo' : ' centavos');
   return t;
 };
-R.mesExtenso = m => { const [a, x] = String(m || '').split('-'); return x ? R.MESES[+x - 1] + ' de ' + a : m; };
+/* 2.14.8 (revisão): o e-CAF do Subsídio de Natal usa «Mês da Folha: 13» — o mês «13» aparecia
+   como «undefined de ANO». Agora tem nome próprio; qualquer mês fora da tabela mostra o valor
+   original em vez de «undefined». */
+R.mesExtenso = m => {
+  const [a, x] = String(m || '').split('-');
+  if (!x) return m;
+  if (x === '13') return '13.º Salário (Subsídio de Natal) de ' + a;
+  const i = +x - 1;
+  return (i >= 0 && i < R.MESES.length) ? R.MESES[i] + ' de ' + a : String(m);
+};
 
 /* ---------------- página ---------------- */
 R.rota('/remuneracoes', function (el) {

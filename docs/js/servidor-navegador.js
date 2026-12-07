@@ -17,7 +17,11 @@
   // deixa de mostrar «Não foi possível iniciar – Erro 404». No computador (EXE local ou modo rede) a
   // sonda encontra o /api/estado verdadeiro e o motor fica desligado — nada muda para o EXE.
   if (window.__sgrhWebMotor) return; window.__sgrhWebMotor = true; // nunca duas vezes (página gerada injeta o script e o index.html também o traz)
+  /* 2.14.8 (revisão de 12/2026): W tem SEMPRE a versão do programa. Na Web publicada sem
+     config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
+     da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
+  if (!W.versao) W.versao = (window.R && R.versao) || '2.14.8';
   let MODO = window.SGRH_WEB ? 'web' : 'sonda'; // a «sonda» decide à primeira chamada /api
   const fetchOriginal = window.fetch.bind(window);
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -726,7 +730,23 @@
       try {
         const l = await lerPedidos();
         return R200({ ligado: true, codigo, pedidos: l.slice().reverse().map(p => ({ id: p.id, nome: p.nome, utilizador: p.utilizador, email: p.email, telefone: p.telefone, cargo: p.cargo, local: p.local, perfilPedido: p.perfilPedido, motivo: p.motivo, criado: p.criado, computador: p.computador, estado: p.estado, resposta: { por: (p.resposta || {}).por, quando: (p.resposta || {}).quando, perfil: (p.resposta || {}).perfil, motivo: (p.resposta || {}).motivo } })) });
-      } catch (e) { return R200({ ligado: true, erro: e.message, codigo, pedidos: [] }); }
+      } catch (e) {
+        // 2.14.8 (revisão): lista ilegível (a chave dos pedidos mudou com a troca do segredo) é
+        // recuperável — a resposta diz-o e o Administrador máximo pode reiniciar a lista.
+        const ilegivel = /cifrado|GCM|OperationError|chave dos pedidos|não pôde ser aberta/i.test(String(e.message || e)) && !/Internet|rede|ocupado/i.test(String(e.message || e));
+        return R200({ ligado: true, erro: e.message, ilegivel, codigo, pedidos: [] });
+      }
+    }
+    /* 2.14.8 (revisão): reiniciar a lista de pedidos de acesso — escreve uma lista vazia com a
+       chave ACTUAL, substituindo a que ficou ilegível depois de uma troca de segredo. */
+    if (cam === '/api/acesso/reiniciar' && met === 'POST') {
+      if (!S.sess.maximo) return ERR(403, 'Só o Administrador máximo pode reiniciar a lista de pedidos de acesso.');
+      if (!(await confSenha(corpo))) return ERR(403, 'Confirme com a sua palavra-passe para reiniciar a lista (campo «confirmo»).');
+      await chavePedidos();
+      S._shaPed = null;
+      await gravarPedidos([]);
+      auditar('reiniciar pedidos de acesso', 'sistema', '', 'Reiniciou a lista de pedidos de acesso da nuvem (a lista anterior estava ilegível com a chave actual)');
+      return R200({ ok: true });
     }
     if (cam === '/api/acesso/decidir' && met === 'POST') {
       if (S.sess.perfil !== 'Administrador') return ERR(403, 'Só os Administradores decidem os pedidos de acesso.');
@@ -1170,6 +1190,17 @@
       return R200(Array.isArray(corpo) ? saved : saved[0]);
     }
     if (cam === '/api/reciclagem') { const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior'; const lx = await reciclagemComum(); return R200(lx.filter(x => (g || x.utilizador === S.sess.login) && x.colecao !== 'utilizadores' && docVisivel(x.colecao, x.registo)).reverse().map(x => ({ data: x.data, utilizador: x.utilizador, colecao: x.colecao, id: x.registo.id, resumo: resumoDoc(x.colecao, x.registo) }))); }
+    /* 2.14.8 (revisão): ver o conteúdo completo de um registo da reciclagem (o «olho») — a rota
+       faltava na Web e o botão respondia sempre «Não foi possível obter o conteúdo deste registo». */
+    if (cam === '/api/reciclagem/detalhe' && met === 'POST') {
+      const g = S.sess.perfil === 'Administrador' || S.sess.perfil === 'Técnico Sénior';
+      const lx = await reciclagemComum();
+      const e = lx.find(x => x.colecao === (corpo || {}).colecao && x.registo.id === (corpo || {}).id && (!(corpo || {}).data || x.data === corpo.data));
+      if (!e) return ERR(404, 'Registo não encontrado na reciclagem deste navegador.');
+      if (!g && e.utilizador !== S.sess.login) return ERR(403, 'Só quem eliminou (ou o Administrador) vê o conteúdo.');
+      if (!docVisivel(e.colecao, e.registo)) return ERR(403, 'Sem acesso a esta informação reservada.');
+      return R200({ colecao: e.colecao, id: e.registo.id, data: e.data, registo: redigirSessao(e.colecao, e.registo) });
+    }
     if (cam === '/api/reciclagem/repor' && met === 'POST') {
       const lx = await reciclagemComum(); const e = lx.find(x => x.colecao === corpo.colecao && x.registo.id === corpo.id && (!corpo.data || x.data === corpo.data));
       if (!e) return ERR(404, 'Registo não encontrado na reciclagem deste navegador.'); if (!podeEscrever(e.colecao)) return ERR(403, 'Não pode repor este registo.');
@@ -1326,7 +1357,7 @@
       return R200(out);
     }
     if (cam === '/api/presenca' || cam.startsWith('/api/mensagens')) { const rm = await rotasMensagens(cam, met, corpo || {}); if (rm) return rm; }
-    if (cam === '/api/acesso/pedidos' || cam === '/api/acesso/decidir') { const ra = await rotasAcesso(cam, met, corpo || {}); if (ra) return ra; }
+    if (cam === '/api/acesso/pedidos' || cam === '/api/acesso/decidir' || cam === '/api/acesso/reiniciar') { const ra = await rotasAcesso(cam, met, corpo || {}); if (ra) return ra; }
     if (cam === '/api/copias' && met === 'GET') return R200([]);
     { const ma = cam.match(/^\/api\/anexos\/([A-Za-z0-9_-]{1,64})$/); if (ma && met === 'POST') return anexarWeb(ma[1], corpo._fd); }
     if (cam.startsWith('/api/mensagens')) return ERR(501, 'As mensagens privadas chegam na próxima etapa da versão Web; por agora use o programa do computador.');
@@ -1376,6 +1407,11 @@
   const arrancarMotor = () => {
     if (motorArrancado) return;
     motorArrancado = true;
+    /* 2.14.8 (revisão): na Web publicada o SGRH_WEB tem de EXISTIR para o resto do programa
+       esconder o que é só do computador (publicar versões, pacote de instalação, preparação da
+       pasta do site, chave de cópias…). Era o motivo de cartões do EXE aparecerem no site e de
+       erros tipo 403/«A ligação ao programa falhou» ao clicá-los. */
+    window.SGRH_WEB = W;
     ligarInterceptosDocumento();
   /* mapas: na versão Web os mosaicos vêm directamente dos fornecedores */
   document.documentElement.classList.add('modo-web');

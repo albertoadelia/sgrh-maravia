@@ -459,6 +459,7 @@ R.novidadesDoExe = async function (f) {
   return { versao, notas: (nov.length ? 'Novidades:\n' + nov.map(x => '• ' + x).join('\n') : '') + (cor.length ? '\n\nCorrecções:\n' + cor.map(x => '• ' + x).join('\n') : '') };
 };
 R.publicarActualizacao = async function () {
+  if (window.SGRH_WEB) return R.aviso('Publicar versões do programa é uma função do computador (SGRH-Marávia.exe).', 'aviso');
   let ok = false, exe = null, chave = null;
   await R.modal({
     titulo: 'Publicar uma Versão Nova', largura: 'largo',
@@ -495,7 +496,7 @@ R.publicarActualizacao = async function () {
           x.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(100 * e.loaded / e.total); barra.style.width = Math.min(60, p * 0.6) + '%'; pt.textContent = `A passar o programa: ${p}%`; } };
           x.upload.onload = () => { barra.style.width = '65%'; pt.textContent = 'A assinar e a enviar para a nuvem da instituição… (pode demorar alguns minutos)'; let k = 65; R._pubT = setInterval(() => { k = Math.min(97, k + 1); barra.style.width = k + '%'; }, 2500); };
           x.onload = () => { clearInterval(R._pubT); if (x.status >= 200 && x.status < 300) { barra.style.width = '100%'; pt.textContent = 'Publicada.'; ok2(); } else { let er = 'Erro ' + x.status; try { er = JSON.parse(x.responseText).erro || er; } catch (e) { } mal(new Error(er)); } };
-          x.onerror = () => { clearInterval(R._pubT); mal(new Error('A ligação ao programa falhou.')); };
+          x.onerror = () => { clearInterval(R._pubT); mal(new Error('A ligação ao programa caiu a meio do envio. Verifique se o SGRH-Marávia continua aberto (janela ou ícone junto ao relógio), aguarde uns segundos e carregue em «Publicar» outra vez. Se o problema se repetir, aproxime-se do roteador ou desligue momentaneamente o antivírus enquanto o programa novo sobe.')); };
           x.send(fd);
         });
         R.aviso('Versão ' + d.versao + ' publicada.', 'ok'); ok = true;
@@ -539,7 +540,7 @@ R.envolverRota('/sincronizacao', async function (el) {
   const c = document.createElement('div'); c.className = 'cartao'; c.style.marginTop = '14px';
   c.innerHTML = `<h3>${R.ic('globe', 'p')} Versão Web (Endereço na Internet)</h3>
     <p class="mudo" style="margin-top:0">Prepara a pasta do site do SGRH para publicar gratuitamente no GitHub Pages (<b>https://albertoadelia.github.io/sgrh-maravia/</b>). A pasta não leva dados: os dados continuam cifrados na nuvem e só são decifrados no navegador de quem entra com o utilizador e a palavra-passe. Cada conta ganha acesso quando entra (ou muda a palavra-passe) neste programa.</p>
-    <p class="mudo">Primeira etapa: fichas, colecções, relatórios, documentos gerados, sincronização, auditoria, bloqueio e assistente. As mensagens, as fotografias e as digitalizações chegam na etapa seguinte.</p><div class="caixa-info aviso">${R.ic('triangle-alert', 'p')} Fase de ensaio: na versão Web, quem entra recebe no navegador as chaves de acesso à nuvem, por isso os limites dos perfis ainda não estão garantidos contra alguém com conhecimentos técnicos. Até à revisão de segurança, use-a só com contas de Administrador ou com dados de teste.</div>
+    <p class="mudo">A versão Web abre no navegador com os limites dos perfis aplicados pelo motor (o mesmo formato de colecções e permissões do programa). As contas ganham acesso quando entram ou mudam a palavra-passe neste programa.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn prim" href="/api/versao-web">${R.ic('download', 'p')} Preparar a Pasta do Site (.zip)</a><button class="btn" id="vw-como">${R.ic('circle-help', 'p')} Como Publicar</button></div>`;
   c.querySelector('#vw-como').onclick = () => R.modal({ titulo: 'Publicar a Versão Web no GitHub Pages', largura: 'medio', corpo: `<ol style="line-height:1.6"><li>Carregue em «Preparar a Pasta do Site» e extraia o .zip para uma pasta; mude o nome dessa pasta para <b>docs</b>.</li><li>No GitHub, abra o repositório <b>albertoadelia/sgrh-maravia</b> › pasta <b>docs</b> › «Add file › Upload files» e arraste <b>todo o conteúdo</b> da pasta docs nova (substitui os ficheiros antigos); carregue em «Commit changes».</li><li>Só da primeira vez: Settings › Pages › «Deploy from a branch», ramo <b>main</b>, pasta <b>/docs</b>.</li><li>Em 1 a 2 minutos a versão nova abre em <b>https://albertoadelia.github.io/sgrh-maravia/</b> (Ctrl+F5 se ainda aparecer a anterior).</li><li>O código-fonte não vai para o repositório: só o conteúdo do .zip.</li></ol><p class="mudo">Actualize também o código do serviço da nuvem (Sincronização › Código do Script) para que as contas novas entrem sem republicar a pasta.</p>`, botoes: [{ l: 'Partilhar Ligação', acc: () => { R.partilhar('SGRH-Marávia – Versão Web', 'Versão Web do SGRH-Marávia (SDEJT de Marávia)', 'https://albertoadelia.github.io/sgrh-maravia/'); return false; } }, { l: 'Fechar', v: null }] }); // 2.14.5 (auditoria E): partilha só da ligação pública
   el.appendChild(c);

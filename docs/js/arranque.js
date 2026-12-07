@@ -30,14 +30,20 @@ R.mostrarEntrada = function (msg) {
    <button type="button" class="btn" id="e-google" style="width:100%;justify-content:center;margin-top:10px;padding:11px;display:none">${R.ic('shield-check', 'p')} Entrar com Google</button>
    <div class="rodape" id="e-google-nota" style="display:none">O Google confirma a sua identidade; a <b>palavra-passe local</b> continua a ser necessária para abrir os dados cifrados.</div>
    <div class="rodape">Esqueceu a palavra-passe? Peça ao Administrador do sistema para a redefinir.</div>
-   ${R.estadoServidor && R.estadoServidor.web ? '<div class="rodape" style="text-align:center"><a href="#" id="e-web-config"><b>Configurar a ligação ao Google (Apps Script)</b></a></div>' : ''}</form></div>`;
-  // 2.14.8: na versão Web, a ligação à nuvem do Google configura-se aqui, sem mistério
+   ${(R.estadoServidor && R.estadoServidor.web && !R.ligacaoWebConfigurada()) ? '<div class="rodape" style="text-align:center"><a href="#" id="e-web-config"><b>Configurar a ligação ao Google (Apps Script)</b></a></div>' : ''}</form></div>`;
+  // 2.14.8: na versão Web, a ligação à nuvem do Google configura-se aqui, sem mistério.
+  // 2.14.8 (revisão): o link e o aviso SÓ aparecem quando a ligação ainda NÃO está configurada
+  // neste navegador — quem já configurou (ou abre a pasta gerada pelo programa, que traz o
+  // endereço embutido) já não vê nada disto no início da sessão.
   if (R.estadoServidor && R.estadoServidor.web) {
     const wk = R.$('#e-web-config');
     if (wk) wk.onclick = ev => { ev.preventDefault(); R.configurarGoogleWeb(); };
     const W = window.SGRH_WEB_INTERNO, box = R.$('#e-web-aviso');
-    if (W && W.obterEnvelopes && box) {
-      W.obterEnvelopes(false).then(m => { if (!Object.keys(m || {}).length) box.innerHTML = '<div class="caixa-info aviso">Este navegador ainda não sabe onde fica a nuvem do Google. Toque em <b>Configurar a ligação ao Google</b> em baixo e cole o URL da aplicação Web (…/exec).</div>'; }).catch(() => { });
+    if (W && W.obterEnvelopes && box && !R.ligacaoWebConfigurada()) {
+      W.obterEnvelopes(false).then(m => {
+        if (R.ligacaoWebConfigurada()) return; // ficou configurado entretanto: nada a mostrar
+        if (!Object.keys(m || {}).length) box.innerHTML = '<div class="caixa-info aviso">Este navegador ainda não sabe onde fica a nuvem do Google. Toque em <b>Configurar a ligação ao Google</b> em baixo e cole o URL da aplicação Web (…/exec).</div>';
+      }).catch(() => { });
     }
   }
   R.$('#e-u').focus();
@@ -196,18 +202,18 @@ R.iniciarApp = async function () {
     }
   }
   R.$('#utilizador').onclick = async () => {
-    /* 2.14.3 (101): o painel do utilizador fica arrumado – «Preferências» agrupa tudo o que é
-       configuração pessoal (perfil, palavra-passe, tema, sons, animações, letra, página inicial,
-       visita e novidades) e a SAÍDA adapta-se à plataforma: na Web e no telemóvel «Terminar
-       Sessão» (o texto explica o que acontece); no computador mantêm-se «Trocar de Utilizador»,
-       «Desligar Este Computador» e «Encerrar o Programa». */
+    /* 2.14.3 (101): o painel do utilizador fica arrumado. 2.14.8 (revisão): fica com as DUAS
+       entradas que a Repartição pediu — «O Meu Perfil» (dados, fotografia, Google, senha) e
+       «Preferências» (aparência, sons, acessibilidade, página inicial, novidades, visita) — mais
+       Bloquear e a SAÍDA adaptada à plataforma. */
     const web = !!window.SGRH_WEB;
     const tele = R.eTelemovel && R.eTelemovel();
     const r = await R.modal({
       titulo: 'Sessão', largura: 'estreito', fecharFora: true,
       corpo: `<div style="display:flex;gap:14px;align-items:center">${R.fotoUtilizador(R.eu, 64)}<div><b>${R.esc(R.eu.nome || '')}</b><br><small>${R.esc(R.eu.utilizador)} · ${R.esc(R.eu.perfil)}</small></div></div>`,
       botoes: [
-        { l: '⚙️ Preferências', cls: 'prim', v: 'prefs' },
+        { l: '👤 O Meu Perfil', cls: 'prim', v: 'perfil' },
+        { l: '⚙️ Preferências', v: 'prefs' },
         { l: '🔒 Bloquear' + (tele ? '' : ' (Ctrl+L)'), v: 'bloquear' },
         web || tele
           ? { l: '🚪 Terminar Sessão', v: 'sair', nota: web || tele ? 'Na versão Web o perfil sai deste navegador; os dados ficam cifrados na nuvem da Repartição.' : '' }
@@ -219,10 +225,8 @@ R.iniciarApp = async function () {
     if (r === 'prefs') {
       const p2 = await R.modal({
         titulo: 'Preferências', largura: 'estreito', fecharFora: true,
-        corpo: `<p class="mudo" style="margin-top:0">Tudo o que é configuração pessoal, guardado na sua conta (segue com você na Web e no telemóvel).</p>`,
+        corpo: `<p class="mudo" style="margin-top:0">Aparência e funcionamento do programa, guardado na sua conta (segue com você na Web e no telemóvel). Os seus dados e a palavra-passe ficam em «O Meu Perfil».</p>`,
         botoes: [
-          { l: '👤 Meu Perfil', v: 'perfil' },
-          { l: '🔑 Alterar Palavra-passe', v: 'senha' },
           { l: '🎨 Tema e Cores', v: 'tema' },
           { l: '🔔 Sons dos Avisos', v: 'sons' },
           { l: '🔠 Leitura e Acessibilidade (letra e animações)', v: 'acess' },
@@ -232,8 +236,6 @@ R.iniciarApp = async function () {
           { l: 'Fechar', v: null }
         ]
       });
-      if (p2 === 'perfil') R.meuPerfil();
-      if (p2 === 'senha') R.mudarSenha();
       if (p2 === 'tema') R.escolherTema && R.escolherTema();
       if (p2 === 'sons') R.escolherSom && R.escolherSom(); // 2.14.3 (101): sons com «Experimentar», volume e escolha por tipo
       if (p2 === 'acess') R.opcoesAcessibilidade();
@@ -243,7 +245,6 @@ R.iniciarApp = async function () {
       return;
     }
     if (r === 'perfil') R.meuPerfil();
-    if (r === 'senha') R.mudarSenha();
     if (r === 'bloquear') R.bloquear('Bloqueada pelo utilizador');
     if (r === 'novidades') R.mostrarNovidades();
     if (r === 'acess') R.opcoesAcessibilidade();
@@ -305,6 +306,16 @@ R.iniciarApp = async function () {
     const rb = R.$('#arr-retry'); if (rb) rb.onclick = () => location.reload();
   }
 })();
+
+/* 2.14.8 (revisão): a ligação à nuvem já está configurada neste navegador? Verdadeiro quando há
+   um endereço guardado (Configurar a ligação ao Google) OU quando a pasta veio do programa com o
+   endereço embutido (config-web.js). Só com falso é que o ecrã de entrada mostra o link e o aviso. */
+R.ligacaoWebConfigurada = function () {
+  try { if (/^https:\/\//i.test(String(localStorage.getItem('sgrh-web-servico') || '').trim())) return true; } catch (e) { }
+  const W = window.SGRH_WEB_INTERNO;
+  if (W && W.urlServico) { try { if (/^https:\/\//i.test(W.urlServico() || '')) return true; } catch (e) { } }
+  return !!(window.SGRH_WEB && window.SGRH_WEB.s); // pasta gerada pelo programa: endereço cifrado embutido
+};
 
 /* 2.14.8 – Configurar a ligação ao Google (versão Web): cola o URL da aplicação Web do script
    (termina em /exec). Fica guardado neste navegador; as contas com acesso vêm da nuvem. */

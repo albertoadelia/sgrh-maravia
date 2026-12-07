@@ -25,7 +25,7 @@ R.mostrarBloqueio = function (motivo) {
      <div class="bloq-foto">${R.fotoUtilizador ? R.fotoUtilizador(eu, 96) : ''}</div>
      <h2>${R.esc(eu.nome || eu.utilizador || '')}</h2>
      <p class="mudo">${R.ic('lock-keyhole', 'p')} ${R.esc(motivo || 'Sessão bloqueada')}. Introduza a sua palavra-passe para continuar.</p>
-     <div class="campo"><label for="bq-s">Palavra-passe</label><input id="bq-s" type="password" autocomplete="current-password" required></div>
+     <div class="campo"><label for="bq-s">Palavra-passe</label><input id="bq-s" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required></div>
      <button class="btn prim" style="width:100%;justify-content:center;margin-top:14px;padding:11px">${R.ic('lock-keyhole', 'p')} Desbloquear</button>
      <button type="button" class="btn" id="bq-sair" style="width:100%;justify-content:center;margin-top:8px">Terminar sessão e entrar com outra conta</button>
      <small class="mudo bloq-hora" id="bq-hora"></small></form>`;
@@ -40,10 +40,16 @@ R.mostrarBloqueio = function (motivo) {
       const r = await fetch('/api/desbloquear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ senha: inp.value }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { R._aoDesbloquear = null; R.removerBloqueio(); return R.mostrarEntrada('A sua sessão expirou. Entre novamente.'); }
-      if (!r.ok) throw new Error(j.erro || 'Palavra-passe incorrecta.');
+      if (!r.ok) {
+        // 2.14.8 (revisão): só um «não» real do programa diz «incorrecta»; qualquer outra falha
+        // (rede, servidor ocupado, resposta não-JSON) é mostrada como o que é, para não fingir
+        // que a palavra-passe estava errada.
+        if (r.status === 403) throw new Error(j.erro || 'Palavra-passe incorrecta.');
+        throw new Error(j.erro || ('Não foi possível desbloquear agora (erro ' + r.status + '). Tente de novo dentro de instantes.'));
+      }
       R.removerBloqueio();
       R.aviso('Sessão desbloqueada.', 'ok');
-    } catch (e) { R.aviso(e.message, 'erro'); inp.value = ''; inp.focus(); d.querySelector('.bloq-cartao').classList.add('abanar'); setTimeout(() => d.querySelector('.bloq-cartao').classList.remove('abanar'), 500); }
+    } catch (e) { R.aviso(e.message, 'erro'); if (!/incorrecta|desbloquear agora/.test(e.message)) { inp.value = ''; } inp.focus(); d.querySelector('.bloq-cartao').classList.add('abanar'); setTimeout(() => d.querySelector('.bloq-cartao').classList.remove('abanar'), 500); }
   };
   R.$('#bq-sair').onclick = async () => { R._aoDesbloquear = null; await fetch('/api/sair', { method: 'POST' }).catch(() => { }); R.removerBloqueio(); R.eu = null; R.mostrarEntrada(); };
 };

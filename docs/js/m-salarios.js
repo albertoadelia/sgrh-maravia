@@ -38,7 +38,10 @@ R.rota('/salarios', function (el) {
       const b = porMes[anoB + '-' + mes], a = anoA ? porMes[anoA + '-' + mes] : null;
       return { mes, b, a };
     };
-    const meses = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+    /* 2.14.8 (revisão): o mês «13» do e-CAF (Subsídio de Natal) entra como linha própria,
+       com nome claro — aparecia «undefined» nas tabelas e nos gráficos. */
+    const nomeMes = m => m === '13' ? '13.º Salário' : (R.MESES[+m - 1] || m);
+    const meses = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].concat(porMes[anoB + '-13'] || (anoA && porMes[anoA + '-13']) ? ['13'] : []);
     const linhas = meses.map(linhaMes);
     const totB = Object.keys(porMes).filter(m => m.startsWith(anoB)).reduce((s, m) => s + porMes[m].bruto, 0);
     const totA = anoA ? Object.keys(porMes).filter(m => m.startsWith(anoA)).reduce((s, m) => s + porMes[m].bruto, 0) : null;
@@ -60,7 +63,7 @@ R.rota('/salarios', function (el) {
       <div class="barra-filtros"><label>Ano A<select id="sa-a">${anos.map(a => `<option ${a === anoA ? 'selected' : ''}>${a}</option>`).join('')}<option value="" ${!anoA ? 'selected' : ''}>(sem comparação)</option></select></label><label>Ano B<select id="sa-b">${anos.map(a => `<option ${a === anoB ? 'selected' : ''}>${a}</option>`).join('')}</select></label></div>
       <div class="tabela-env"><table class="tab"><thead><tr><th rowspan="2">Mês</th><th colspan="4" style="text-align:center">${anoB}</th><th colspan="4" style="text-align:center">${anoA || '—'}</th><th colspan="2" rowspan="2" style="text-align:center">Variação do bruto</th></tr>
       <tr><th class="num">Pessoas pagas</th><th class="num">Bruto (MT)</th><th class="num">Líquido (MT)</th><th class="num">Não conferem</th><th class="num">Pessoas pagas</th><th class="num">Bruto (MT)</th><th class="num">Líquido (MT)</th><th class="num">Não conferem</th></tr></thead><tbody>
-      ${linhas.map(x => `<tr ${!x.b ? 'style="opacity:.72"' : ''}><td>${R.MESES[+x.mes - 1]}${x.b ? '' : ' <span class="etiqueta lar">em falta</span>'}${x.b && x.b.organicos > 1 ? ` <span class="etiqueta azul">${x.b.organicos} orgânicos</span>` : ''}</td>
+      ${linhas.map(x => `<tr ${!x.b ? 'style="opacity:.72"' : ''}><td>${nomeMes(x.mes)}${x.b ? '' : ' <span class="etiqueta lar">em falta</span>'}${x.b && x.b.organicos > 1 ? ` <span class="etiqueta azul">${x.b.organicos} orgânicos</span>` : ''}</td>
         ${tdNum(x.b ? x.b.n : null)}${tdNum(x.b ? x.b.bruto : null)}${tdNum(x.b ? x.b.liquido : null)}${tdNum(x.b ? x.b.naoConferem : null)}
         ${tdNum(x.a ? x.a.n : null)}${tdNum(x.a ? x.a.bruto : null)}${tdNum(x.a ? x.a.liquido : null)}${tdNum(x.a ? x.a.naoConferem : null)}
         <td>${varTxt(x.b && x.a ? Math.round(x.b.bruto - x.a.bruto) : null, x.b && x.a && x.a.bruto ? Math.round(1000 * (x.b.bruto - x.a.bruto) / x.a.bruto) / 10 : null)}</td>
@@ -73,8 +76,8 @@ R.rota('/salarios', function (el) {
       <div class="cartao"><h3>Evolução do Bruto por Mês (${[anoA, anoB].filter(Boolean).join(' × ')})</h3><div class="graf alto"><canvas id="sa-g"></canvas></div></div>
       <div class="cartao"><h3>Pessoas Pagas por Mês (${anoB})</h3><div class="graf alto"><canvas id="sa-g2"></canvas></div></div></div>`;
     R.iconizar(c);
-    R.grafico(R.$('#sa-g'), { type: 'bar', data: { labels: meses.map(m => R.MESES[+m - 1].slice(0, 3)), datasets: [anoA ? { label: anoA, data: meses.map(m => porMes[anoA + '-' + m] ? Math.round(porMes[anoA + '-' + m].bruto) : null), backgroundColor: R.CORES[1], borderRadius: 4 } : null, { label: anoB, data: meses.map(m => porMes[anoB + '-' + m] ? Math.round(porMes[anoB + '-' + m].bruto) : null), backgroundColor: R.CORES[0], borderRadius: 4 }].filter(Boolean) }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } } });
-    R.grafico(R.$('#sa-g2'), { type: 'line', data: { labels: meses.map(m => R.MESES[+m - 1].slice(0, 3)), datasets: [{ label: 'Pessoas pagas em ' + anoB, data: meses.map(m => porMes[anoB + '-' + m] ? porMes[anoB + '-' + m].n : null), borderColor: R.CORES[0], backgroundColor: R.CORES[0] + '22', tension: .3, spanGaps: true }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+    R.grafico(R.$('#sa-g'), { type: 'bar', data: { labels: meses.map(m => m === '13' ? '13.º' : R.MESES[+m - 1].slice(0, 3)), datasets: [anoA ? { label: anoA, data: meses.map(m => porMes[anoA + '-' + m] ? Math.round(porMes[anoA + '-' + m].bruto) : null), backgroundColor: R.CORES[1], borderRadius: 4 } : null, { label: anoB, data: meses.map(m => porMes[anoB + '-' + m] ? Math.round(porMes[anoB + '-' + m].bruto) : null), backgroundColor: R.CORES[0], borderRadius: 4 }].filter(Boolean) }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } } });
+    R.grafico(R.$('#sa-g2'), { type: 'line', data: { labels: meses.map(m => m === '13' ? '13.º' : R.MESES[+m - 1].slice(0, 3)), datasets: [{ label: 'Pessoas pagas em ' + anoB, data: meses.map(m => porMes[anoB + '-' + m] ? porMes[anoB + '-' + m].n : null), borderColor: R.CORES[0], backgroundColor: R.CORES[0] + '22', tension: .3, spanGaps: true }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } });
     const trocar = () => { st.anoA = R.$('#sa-a').value || null; st.anoB = R.$('#sa-b').value; R.encaminhar(); };
     R.$('#sa-a').onchange = trocar; R.$('#sa-b').onchange = trocar;
     R.$('#sa-xls').onclick = () => {

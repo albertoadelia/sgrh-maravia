@@ -71,12 +71,12 @@ R.rota('/sincronizacao', async function (el) {
       <div class="cartao"><h3>${R.ic('package-check', 'p')} Coerência do Pacote</h3><p class="mudo" style="margin-top:0">2.14.5 (S-07): o programa, o script da nuvem e a Web publicada têm de ser TODOS da mesma versão. Aqui se vê se estão; se não estiverem, o programa diz o passo a dar.</p><div id="sy-pacote"><div class="vazio">A ler…</div></div></div>
       <div class="cartao"><h3>${R.ic('monitor-smartphone', 'p')} Aparelhos Ligados</h3><div id="sy-disp"><div class="vazio">A ler…</div></div></div>
       <div class="cartao"><h3>${R.ic('triangle-alert', 'p')} Conflitos para Rever</h3><div id="sy-conf"><div class="vazio">A ler…</div></div></div>
-      ${adm ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
+      ${(adm && !window.SGRH_WEB) ? `<div class="cartao"><h3>${R.ic('refresh-ccw-dot', 'p')} Funcionamento</h3><div id="sy-func">${R.form([
         { k: 'modoSync', l: 'Como o programa sincroniza', t: 'select', op: [['sempre', 'Sempre ligado (recomendado): cada gravação sobe em cerca de 1 segundo e a consulta leve corre a cada 10 segundos com a página aberta'], ['perguntar', 'Só quando eu mandar: sincroniza com o botão «Sincronizar Agora»']], w: 6 }
       ], Object.assign({ modoSync: 'sempre' }, integ.modoSync === 'automatico' ? { modoSync: 'sempre' } : {}, integ))}</div><button class="btn" id="sy-func-grv" style="margin-top:8px">${R.ic('check', 'p')} Gravar</button>${integ.embutida ? '<p class="mudo">Este programa traz a ligação embutida (pacote de instalação).</p>' : ''}</div>` : ''}
      </div>
      <div id="sy-tab-ligacao" class="oculto">
-      ${max ? `<div class="cartao"><h3>${R.ic('settings', 'p')} Ligação</h3><p class="mudo" style="margin-top:0">Peça os dados ao Administrador que instalou o serviço (as instruções estão no ficheiro LEIA-ME). Os campos ficam ocultos – use o ícone do olho para os ver.</p>
+      ${(max && !window.SGRH_WEB) ? `<div class="cartao"><h3>${R.ic('settings', 'p')} Ligação</h3><p class="mudo" style="margin-top:0">Peça os dados ao Administrador que instalou o serviço (as instruções estão no ficheiro LEIA-ME). Os campos ficam ocultos – use o ícone do olho para os ver.</p>
       <div id="sy-form">${R.form([
         { k: 'implId', l: 'ID de implementação', t: 'password', w: 6, ajuda: 'Código longo fornecido na implementação do script (pode também colar o endereço completo).' },
         { k: 'pastaId', l: 'ID da pasta', t: 'password', w: 3 },
@@ -89,11 +89,11 @@ R.rota('/sincronizacao', async function (el) {
       <div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn prim" id="sy-grv">${R.ic('check', 'p')} Gravar e Testar</button><button class="btn" id="sy-env">Enviar Sugestões Pendentes</button><button class="btn" id="sy-copia">Cópia de Segurança Remota</button><button class="btn" id="sy-cod">Código do Script</button>${R.pode('maximo') ? `<button class="btn" id="sy-emerg">${R.ic('key-square', 'p')} Chave de Emergência</button><button class="btn" id="sy-emerg-usar">Usar uma Chave de Emergência</button>` : ''}</div>
       <div id="sy-res" style="margin-top:10px"></div></div>
       <div class="cartao"><h3>${R.ic('key-round', 'p')} Chave de Recuperação</h3><p class="mudo" style="margin-top:0">A chave cifra as cópias e a sincronização. Exporte-a deste computador e importe-a nos outros (ou use «Recuperar dados de outro computador» na primeira abertura de um computador novo). Guarde-a também numa pen, num local seguro.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" href="/api/chave-copias">${R.ic('download', 'p')} Exportar a Chave</a><button class="btn" id="sy-chave">${R.ic('upload', 'p')} Importar a Chave de Outro Computador</button></div></div>` : '<div class="caixa-info aviso">A ligação à nuvem configura-se no programa do Administrador máximo.</div>'}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn" href="/api/chave-copias">${R.ic('download', 'p')} Exportar a Chave</a><button class="btn" id="sy-chave">${R.ic('upload', 'p')} Importar a Chave de Outro Computador</button></div></div>` : max && window.SGRH_WEB ? `<div class="cartao"><h3>${R.ic('cloud', 'p')} Ligação na Versão Web</h3><p class="mudo" style="margin-top:0">Na versão Web a ligação à nuvem fica dentro do envelope cifrado da sua conta — não há campos a preencher aqui. Se este navegador precisar do endereço de novo, use «Configurar a ligação ao Google» no ecrã de entrada. O código do script da nuvem continua aqui, para actualizar o Google sem abrir o programa do computador.</p><div class="accoes" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="sy-cod">Código do Script</button></div><div id="sy-res" style="margin-top:10px"></div></div>` : '<div class="caixa-info aviso">A ligação à nuvem configura-se no programa do Administrador máximo.</div>'}
      </div>
      <div id="sy-tab-actualizacoes" class="oculto">
-      <div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><p class="mudo" style="margin-top:0">2.14.3 (104): tudo sobre versões está aqui – procurar, instalar e o pacote para computadores novos. A troca do segredo continua em Ligação; o pacote de instalação sai da Ligação para não repetir opções.</p><div id="sy-act"><div class="vazio">A ler…</div></div></div>
-      ${max ? `<div class="cartao"><h3>${R.ic('package', 'p')} Pacote de Instalação</h3><p class="mudo" style="margin-top:0">Para que serve: instala o programa num computador novo já com a ligação da Repartição escondida lá dentro; quem instala só escreve o utilizador e a palavra-passe.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn prim" href="/api/pacote-instalacao">${R.ic('package', 'p')} Preparar o Pacote de Instalação (.exe)</a></div><p class="mudo">Só o Administrador máximo o prepara; use a versão nova depois de publicar uma actualização, para os computadores novos virem já actualizados.</p></div>` : ''}
+      ${(window.SGRH_WEB) ? '' : `<div class="cartao"><h3>${R.ic('download', 'p')} Actualizações do Programa</h3><p class="mudo" style="margin-top:0">2.14.3 (104): tudo sobre versões está aqui – procurar, instalar e o pacote para computadores novos. A troca do segredo continua em Ligação; o pacote de instalação sai da Ligação para não repetir opções.</p><div id="sy-act"><div class="vazio">A ler…</div></div></div>`}
+      ${(max && !window.SGRH_WEB) ? `<div class="cartao"><h3>${R.ic('package', 'p')} Pacote de Instalação</h3><p class="mudo" style="margin-top:0">Para que serve: instala o programa num computador novo já com a ligação da Repartição escondida lá dentro; quem instala só escreve o utilizador e a palavra-passe.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn prim" href="/api/pacote-instalacao">${R.ic('package', 'p')} Preparar o Pacote de Instalação (.exe)</a></div><p class="mudo">Só o Administrador máximo o prepara; use a versão nova depois de publicar uma actualização, para os computadores novos virem já actualizados.</p></div>` : ''}
      </div>
      <div id="sy-tab-ajuda" class="oculto">
       <div class="cartao"><h3>${R.ic('git-merge', 'p')} Como Funciona</h3><ul class="lista-simples">
@@ -187,13 +187,15 @@ R.rota('/sincronizacao', async function (el) {
   R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
   R.desenharActualizacoes(R.$('#sy-act'), max);
   if (!adm) return;
-  R.$('#sy-func-grv').onclick = async () => { const g = R.lerForm(R.$('#sy-func')); const cfg = JSON.parse(JSON.stringify(R.cfg)); cfg.integracao = Object.assign({}, cfg.integracao, g); delete cfg.integracao.temToken; delete cfg.integracao.embutida; try { await R.gravarConfig(cfg); R.aviso('Gravado.', 'ok'); desenharEstado(); } catch (e) { R.erro(e); } };
+  const bfg = R.$('#sy-func-grv'); if (bfg) bfg.onclick = async () => { const g = R.lerForm(R.$('#sy-func')); const cfg = JSON.parse(JSON.stringify(R.cfg)); cfg.integracao = Object.assign({}, cfg.integracao, g); delete cfg.integracao.temToken; delete cfg.integracao.embutida; try { await R.gravarConfig(cfg); R.aviso('Gravado.', 'ok'); desenharEstado(); } catch (e) { R.erro(e); } };
   if (!max) return;
   const res = R.$('#sy-res'), mostra = (h, ok) => res.innerHTML = `<div class="caixa-info ${ok ? '' : 'aviso'}">${h}</div>`;
   const chamar = async (b, url, f) => { b.disabled = true; try { mostra(f(await R.api(url, { method: 'POST' })), true); } catch (e) { mostra('Falhou: ' + R.esc(e.message || e)); } b.disabled = false; };
   const bge = R.$('#sy-emerg'); if (bge) bge.onclick = () => R.gerarChaveEmergencia();
   const bue = R.$('#sy-emerg-usar'); if (bue) bue.onclick = () => R.usarChaveEmergencia();
-  R.$('#sy-grv').onclick = async e => {
+  /* 2.14.8 (revisão): na Web alguns botões do computador não existem — os handlers só se ligam
+     quando o botão está no ecrã (antes, um null em «#sy-grv» partia os handlers seguintes). */
+  const bGrv = R.$('#sy-grv'); if (bGrv) bGrv.onclick = async e => {
     const g = R.lerForm(R.$('#sy-form'));
     g.implId = (g.implId || '').trim(); g.pastaId = (g.pastaId || '').trim();
     if (g.token && g.token.length < 8) return R.aviso('O segredo deve ter pelo menos 8 caracteres.', 'erro');
@@ -203,25 +205,27 @@ R.rota('/sincronizacao', async function (el) {
     await chamar(e.target, '/api/integracao/testar', x => 'Configuração gravada. ' + R.esc(x.mensagem || 'Ligação estabelecida.'));
     desenharEstado(); R.iniciarIndicadorSync();
   };
-  R.$('#sy-env').onclick = e => chamar(e.target, '/api/integracao/enviar', x => x.enviadas + ' sugestão(ões) enviada(s).');
-  R.$('#sy-copia').onclick = e => chamar(e.target, '/api/integracao/copia', x => 'Cópia cifrada enviada: ' + R.esc(x.ficheiro));
+  const bEnv = R.$('#sy-env'); if (bEnv) bEnv.onclick = e => chamar(e.target, '/api/integracao/enviar', x => x.enviadas + ' sugestão(ões) enviada(s).');
+  const bCop = R.$('#sy-copia'); if (bCop) bCop.onclick = e => chamar(e.target, '/api/integracao/copia', x => 'Cópia cifrada enviada: ' + R.esc(x.ficheiro));
   // 2.14.5 (S-08): a janela diz como evitar o erro «SEGREDO already declared» e o «Copiar Código»
 // leva o SEGREDO e o NOTIFICAR JÁ preenchidos, copiados directamente para a área de transferência
 // sem nunca aparecerem no ecrã. O texto mostrado é sempre o de exemplo (mude-este-segredo).
+const avisoWebCod = window.SGRH_WEB ? `<div class="caixa-info aviso" style="margin-top:8px"><b>Está na versão Web:</b> este navegador não guarda o segredo da instituição, por isso o código sai com o segredo de exemplo. Para o código com o SEGREDO preenchido, abra o <b>programa do computador</b> › Sincronização › Ligação › Código do Script.</div>` : '';
 R.$('#sy-cod').onclick = () => R.modal({ titulo: 'Código do Script de Sincronização', largura: 'mlargo', corpo: `
       <div class="caixa-info aviso" style="margin-top:0"><b>Antes de colar, esvazie o editor.</b> Para evitar o erro «SyntaxError: SEGREDO already declared» (acontece quando o código é colado por cima do antigo): <b>Seleccione tudo (Ctrl+A), apague, confirme que ficou vazio, cole uma só vez</b>.</div>
+      ${avisoWebCod}
       <p class="mudo" style="margin-top:0">Ordem: 1) «Copiar Código» abaixo – traz o SEGREDO e o NOTIFICAR já preenchidos com a configuração deste programa; 2) no Apps Script, esvazie o editor (Ctrl+A, apagar); 3) cole uma só vez; 4) Implementar › Gerir implementações › Editar › Nova versão. O segredo nunca aparece no ecrã – vai directo do programa para a área de transferência.</p>
       <pre class="codigo" style="max-height:45vh;overflow:auto">${R.esc(R.codigoAppsScript())}</pre>`,
-  botoes: [{ l: 'Copiar Código', cls: 'prim', acc: async () => {
+  botoes: [{ l: window.SGRH_WEB ? 'Copiar Código (sem o segredo)' : 'Copiar Código', cls: 'prim', acc: async () => {
         const seg = (R.cfg.integracao || {}).token || '';
         const not = (R.cfg.emailNotificacao || (R.cfg.integracao || {}).emailNotificacao || R.cfg.notificar || '');
-        try { await navigator.clipboard.writeText(R.codigoAppsScriptPreenchido(seg, not)); R.aviso('Código copiado com o SEGREDO e o NOTIFICAR preenchidos. O segredo não foi mostrado no ecrã – cole no editor do Apps Script (Ctrl+A, apagar, colar uma só vez).', 'ok'); }
+        try { await navigator.clipboard.writeText(R.codigoAppsScriptPreenchido(seg, not)); R.aviso(window.SGRH_WEB ? 'Código copiado (com o segredo de exemplo – veja o aviso em cima).' : 'Código copiado com o SEGREDO e o NOTIFICAR preenchidos. O segredo não foi mostrado no ecrã – cole no editor do Apps Script (Ctrl+A, apagar, colar uma só vez).', 'ok'); }
         catch (e) { R.aviso('O navegador não deixou copiar automaticamente (' + (e.message || e) + '). Abra «Transferir .gs» e siga as instruções do LEIA-ME para preencher o SEGREDO.', 'erro'); }
         return false;
       } },
       { l: 'Transferir .gs', acc: () => { R.baixar('SGRH-Sincronizacao.gs', R.codigoAppsScript(), 'text/plain;charset=utf-8'); return false; } },
       { l: 'Fechar', v: null }] });
-  R.$('#sy-chave').onclick = async () => {
+  const bChv = R.$('#sy-chave'); if (bChv) bChv.onclick = async () => {
     const texto = await R.pedirChave('Importar a chave de outro computador', 'A chave actual fica guardada como «anterior». Depois da importação, a próxima sincronização envia e recebe tudo de novo.');
     if (!texto) return;
     try { const r = await R.api('/api/sync/chave', { method: 'POST', corpo: { texto } }); R.aviso(r.igual ? 'A chave importada é igual à actual – este computador já a usa.' : 'Chave importada.', 'ok'); desenharEstado(); } catch (er) { R.erro(er); }

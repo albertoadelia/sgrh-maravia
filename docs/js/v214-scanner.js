@@ -102,6 +102,20 @@
       const f = v => Math.max(0, Math.min(255, 255 * (v - lo) / Math.max(1, hi - lo)));
       for (let i = 0; i < d.length; i += 4) { d[i] = f(d[i]); d[i + 1] = f(d[i + 1]); d[i + 2] = f(d[i + 2]); }
     },
+    /* 2.14.8 (revisão): «Mágico Pro» — o efeito de referência do CamScanner: tira as sombras,
+       estica o contraste, alarga a escala de cinzentos com o papel a branco puro e realça o traço
+       do texto. Combina os passos que já existiam, na ordem que dá o melhor resultado em folhas. */
+    magico: (d, w, h) => {
+      filtros.sombras(d, w, h);
+      filtros.auto(d);
+      const f = v => Math.max(0, Math.min(255, (v - 118) * 1.22 + 118)); // papel mais branco, traço mais negro
+      for (let i = 0; i < d.length; i += 4) { d[i] = f(d[i]); d[i + 1] = f(d[i + 1]); d[i + 2] = f(d[i + 2]); }
+      const src = new Uint8ClampedArray(d); // nitidez suave (máscara 3×3) só na luminância
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+        const i = (y * w + x) * 4;
+        for (let k = 0; k < 3; k++) { const j = i + k; const v = 5 * src[j] - src[j - 4] - src[j + 4] - src[j - w * 4] - src[j + w * 4]; d[j] = Math.max(0, Math.min(255, src[j] + 0.35 * (v - src[j]))); }
+      }
+    },
     melhorado: d => { const f = v => Math.max(0, Math.min(255, (v - 128) * 1.18 + 128)); for (let i = 0; i < d.length; i += 4) { d[i] = f(d[i]); d[i + 1] = f(d[i + 1]); d[i + 2] = f(d[i + 2]); } },
     vivas: d => { const f = v => Math.max(0, Math.min(255, (v - 128) * 1.28 + 128)); const me = v => Math.max(0, Math.min(255, v)); for (let i = 0; i < d.length; i += 4) { const m = (d[i] + d[i + 1] + d[i + 2]) / 3; d[i] = me(m + (d[i] - m) * 1.35); d[i + 1] = me(m + (d[i + 1] - m) * 1.35); d[i + 2] = me(m + (d[i + 2] - m) * 1.35); const g = x => f(x); d[i] = g(d[i]); d[i + 1] = g(d[i + 1]); d[i + 2] = g(d[i + 2]); } },
     cinza: d => { for (let i = 0; i < d.length; i += 4) { const m = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = m; } },
@@ -188,11 +202,11 @@
     const m = R.modal({
       titulo: 'Digitalizar – cortar, endireitar e melhorar', largura: 'enorme',
       corpo: `<div class="grelha g2"><div>
-        <div class="accoes" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn prim" id="dg-cam">${R.ic('camera', 'p')} Câmera</button><button class="btn" id="dg-fic">${R.ic('file-up', 'p')} Escolher Imagem</button><input type="file" id="dg-f" accept="image/*" hidden><button class="btn" id="dg-auto">${R.ic('scan', 'p')} Detectar Bordas</button><button class="btn" id="dg-cortar">${R.ic('crop', 'p')} Recortar e Endireitar</button></div>
+        <div class="accoes" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn prim" id="dg-cam">${R.ic('camera', 'p')} Câmera</button><button class="btn" id="dg-fic">${R.ic('file-up', 'p')} Escolher Imagem</button><input type="file" id="dg-f" accept="image/*" hidden><button class="btn" id="dg-auto">${R.ic('scan', 'p')} Detectar Bordas</button><button class="btn" id="dg-cortar">${R.ic('crop', 'p')} Recortar e Endireitar</button><button class="btn" id="dg-tudo">${R.ic('wand-sparkles', 'p')} Automático (1 toque)</button><button class="btn" id="dg-rodar">${R.ic('refresh-cw', 'p')} Rodar</button></div>
         <div style="position:relative;margin-top:10px"><canvas id="dg-cv" style="max-width:100%;border:1px solid var(--borda,#ccc);border-radius:8px;background:#eee;touch-action:none"></canvas></div>
-        <p class="mudo">Arraste os quatro cantos para ajustar as bordas do documento; depois «Recortar e Endireitar» corrige a perspectiva.</p>
+        <p class="mudo">«Detectar Bordas» recorta sozinho; ajuste os cantos se necessário e confirme com «Recortar e Endireitar». O «Automático (1 toque)» faz tudo: bordas, recorte, endireitar, filtro e página nova — como um CamScanner, tocando uma vez.</p>
         <div class="form" style="margin-top:8px">
-          <div class="campo w3"><label>Filtro</label><select id="dg-filtro"><option value="auto">Automático</option><option value="melhorado">Melhorado</option><option value="vivas">Cores Vivas</option><option value="cinza">Cinzento</option><option value="pb">Preto e Branco adaptativo</option><option value="sombras">Remover Sombras</option><option value="tinta">Poupança de Tinta</option></select></div>
+          <div class="campo w3"><label>Filtro</label><select id="dg-filtro"><option value="auto">Automático</option><option value="magico">Mágico Pro (recomendado)</option><option value="melhorado">Melhorado</option><option value="vivas">Cores Vivas</option><option value="cinza">Cinzento</option><option value="pb">Preto e Branco adaptativo</option><option value="sombras">Remover Sombras</option><option value="tinta">Poupança de Tinta</option></select></div>
           <div class="campo w3"><label>Papel</label><select id="dg-papel"><option value="A4">A4</option><option value="Carta">Carta</option></select></div>
           <div class="campo w3"><label>Resolução (ppp)</label><select id="dg-ppp"><option value="150">150</option><option value="200">200</option><option value="300">300</option></select></div>
         </div>
@@ -276,6 +290,25 @@
       R.aviso('Página recortada, endireitada e melhorada (' + W + '×' + H + ' píxeis a ' + st.ppp + ' ppp).', 'ok');
     };
     m.querySelector('#dg-cortar').onclick = recortar;
+    /* 2.14.8 (revisão): «Automático (1 toque)» — bordas, recorte, endireitar, filtro e página
+       nova num só toque, como o CamScanner; e «Rodar» para virar a imagem 90° antes do recorte. */
+    m.querySelector('#dg-tudo').onclick = () => {
+      if (!src) return R.aviso('Carregue primeiro uma imagem (câmera ou ficheiro).', 'erro');
+      st.cantos = autoBordas(cv);
+      if (!st.cantos || st.cantos.some(p => !p)) st.cantos = [{ x: cv.width * .07, y: cv.height * .07 }, { x: cv.width * .93, y: cv.height * .07 }, { x: cv.width * .93, y: cv.height * .93 }, { x: cv.width * .07, y: cv.height * .93 }];
+      mostrarSrc();
+      recortar();
+    };
+    m.querySelector('#dg-rodar').onclick = async () => {
+      if (!src) return R.aviso('Carregue primeiro uma imagem (câmera ou ficheiro).', 'erro');
+      const c2 = document.createElement('canvas'); c2.width = src.height; c2.height = src.width;
+      const g = c2.getContext('2d'); g.translate(c2.width / 2, c2.height / 2); g.rotate(Math.PI / 2); g.drawImage(src, -src.width / 2, -src.height / 2);
+      src = await createImageBitmap(c2);
+      const tmp = document.createElement('canvas'); tmp.width = src.width; tmp.height = src.height; tmp.getContext('2d').drawImage(src, 0, 0);
+      st.cantos = autoBordas(tmp);
+      mostrarSrc();
+      R.aviso('Imagem rodada 90°' + (st.cantos ? '; bordas re-detectadas.' : '; ajuste os cantos à mão.'), 'ok');
+    };
     const autoMargens = (cvp, W, H) => {
       const d = cvp.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
       const claro = i => (d[i] + d[i + 1] + d[i + 2]) / 3 > 235;

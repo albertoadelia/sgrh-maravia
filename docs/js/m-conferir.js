@@ -42,6 +42,6 @@ R.rota('/conferir', function (el) {
     } catch (e) { c.innerHTML = `<div class="caixa-info perigo">${R.esc(e.message || e)}</div>`; }
   };
   R.$('#cf-agora').onclick = correr;
-  R.$('#cf-sinc').onclick = async () => { try { await R.api('/api/sync/agora', { metodo: 'POST', daPagina: true }); } catch (e) { } correr(); };
+  R.$('#cf-sinc').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST', daPagina: true }); } catch (e) { } correr(); };
   correr();
 });

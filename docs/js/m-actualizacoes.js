@@ -7,6 +7,16 @@
 R.NOVIDADES = [
   {
     v: '2.14.8', d: '2026-12-07', novidades: [
+      'REVISÃO DE 7 DE DEZEMBRO – fim do erro «O script da nuvem é de outra versão (2.14.8) … versão undefined» no início da sessão: a Web publicada voltou a declarar a sua versão (o campo ficou «undefined» quando a pasta não trazia config-web.js) e o script 2.14.8 volta a ser aceite sem tocar no Google.',
+      'Reciclagem na Web: o botão «Ver» (olho) volta a abrir o conteúdo do registo — a rota do detalhe faltava na versão Web.',
+      'Pedidos de Acesso: se a lista da nuvem ficar ilegível (ex.: depois de trocar o segredo), o Administrador máximo vê a explicação e um botão «Reiniciar a Lista de Pedidos» — no programa e na versão Web.',
+      'Salários e Remunerações: o e-CAF do Subsídio de Natal usa «Mês da Folha: 13» — agora aparece «13.º Salário (Subsídio de Natal)» com nome próprio na comparação por anos, nos gráficos e nos recibos (antes mostrava «undefined»).',
+      'Bloqueio do ecrã no telemóvel: o campo da palavra-passe passou a ter o mesmo tratamento do ecrã de entrada (sem capitalização/correção automática) — a palavra-passe certa já não é alterada pelo teclado; e só um «não» real do programa diz «incorrecta».',
+      'Menu de Utilizador arrumado: «O Meu Perfil» e «Preferências» separados — o perfil traz dados, fotografia, Google e palavra-passe; as preferências trazem tema, sons, acessibilidade, página inicial, novidades e visita.',
+      'Digitalizador com filtros tipo CamScanner: novo filtro «Mágico Pro» (sombras fora, papel branco, traço realçado), botão «Automático (1 toque)» (bordas + recorte + endireitar + filtro + página) e «Rodar» 90°.',
+      'Ecrã de entrada da Web arrumado: o link «Configurar a ligação ao Google» e o aviso só aparecem quando a ligação ainda não está configurada neste navegador.',
+      'Aviso «Fase de ensaio» retirado do cartão da Versão Web (a versão Web já aplica os limites dos perfis no motor).',
+      'Na Web publicada deixam de aparecer os cartões que só existem no computador (publicar versão, pacote de instalação, preparar a pasta do site, chave de cópias) — eram eles que produziam erros como «Erro 403» ou «A ligação ao programa falhou» ao clicá-los; a mensagem de falha de publicação no computador ficou mais clara.',
       'Fim do «Não foi possível iniciar – Erro 404» na versão Web: a pasta do site publicada na Internet passa a ter o motor de dados activo (js/servidor-navegador.js no index.html e detecção automática — se houver programa do computador a responder, ele continua a mandar; se não houver, o navegador atende os pedidos ele próprio).',
       'Configurar o Google ficou simples: no ecrã de entrada da versão Web há agora «Configurar a ligação ao Google (Apps Script)» — cole o URL da aplicação Web (…/exec), teste e entre. O endereço fica guardado neste navegador; as contas com acesso vêm da nuvem.',
       'Menu completo no telemóvel: a regra que escondia o menu lateral quando a barra inferior existia foi retirada — a gaveta «Menu» mostra TODAS as opções (Auditorias, Relatórios, Sincronização…) com rodagem, e a barra inferior sai da frente enquanto a gaveta está aberta.',
