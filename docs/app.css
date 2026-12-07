@@ -1084,3 +1084,63 @@ body.tem-nav-baixo .app.menu-aberto ~ .nav-baixo { display: none; }
 .dgp-aj{display:grid;gap:10px;max-width:520px;margin:0 auto 8px}.dgp-aj label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 @media (prefers-reduced-motion:reduce){.dgp-disparo i{transition:none}}
 .dgp [hidden]{display:none!important}
+/* 2.15.1 (1.4) – Telemóvel: listas em cartões que CABEM no ecrã. A tabela ficava mais larga do que o
+   ecrã (560 px em 412 px) e os valores fugiam para a direita, só visíveis a deslizar. Agora cada linha
+   é um cartão com «etiqueta | valor» em grelha, valores encostados à etiqueta e nada sai do ecrã. */
+@media (max-width: 760px) {
+  .tabela-env { overflow-x: hidden !important; max-width: 100%; }
+  .tab, .tab tbody { display: block !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; table-layout: auto !important; }
+  .tab tr { width: auto !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box; }
+  .tab td, .tab th { display: grid !important; grid-template-columns: minmax(88px, 36%) minmax(0, 1fr); align-items: baseline; gap: 10px; width: auto !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box; text-align: left !important; justify-content: initial !important; }
+  .tab td > * { min-width: 0; max-width: 100%; justify-self: start; }
+  .tab td::before { flex: none !important; }
+  .tab td[data-rotulo=""], .tab td:not([data-rotulo]) { grid-template-columns: 1fr; }
+  .tab td[data-rotulo=""]::before, .tab td:not([data-rotulo])::before { content: none; }
+  .tab td:empty { display: none !important; }
+  .tab td .etiqueta { justify-self: start; }
+}
+/* 2.15.1 – «Sobre» único, ligações públicas na entrada, Assistente a mover */
+.sobre h4{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14px}
+.sobre p{margin:0 0 6px;line-height:1.55}
+.sobre-valores{margin:0;padding-left:18px;line-height:1.55}
+.sobre-cont{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.sobre-cont li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sobre-cont .mudo{min-width:120px}
+.sobre-pol{margin-top:12px!important}
+.ent-politicas{text-align:center;font-size:12.5px;margin:14px 0 0}
+#assist-fab.a-mover{cursor:grabbing;opacity:.85;transition:none}
+/* 2.15.2 – quadros longos com rolagem própria (Gestão Financeira, Quadro do Pessoal) */
+.qp-rolar{max-height:420px;overflow:auto}
+.qp-rolar thead th, #financeiro-res thead th{position:sticky;top:0;background:var(--sup,#fff);z-index:1}
+[data-rota="/financeiro"] .tabela-env, #gf-res .tabela-env{max-height:380px;overflow:auto}
+#gf-res .tabela-env thead th{position:sticky;top:0;background:var(--sup,#fff);z-index:1}
+.gf-kpis{margin-bottom:12px}
+
+/* 2.15.2 (Fase 4): entrada com Google e Portal */
+.ent-google{margin-top:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ent-ou{display:flex;align-items:center;gap:10px;width:100%;color:var(--tinta-3);font-size:12.5px}
+.ent-ou::before,.ent-ou::after{content:"";flex:1;border-top:1px solid var(--linha)}
+/* 2.15.2 (Fase 5.3): avisos empilhados, gaveta no telemóvel */
+.avisos .aviso[data-v2155]{position:relative;padding-right:36px;transition:opacity .18s,transform .18s}
+.avisos .aviso.a-sair{opacity:0;transform:translateX(16px)}
+.avisos .aviso .av-n{font-size:12px;opacity:.8;margin-left:2px}
+.avisos .aviso .av-n:empty{display:none}
+.avisos .aviso .av-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:inherit;font-size:18px;line-height:1;cursor:pointer;opacity:.7;padding:2px 6px}
+.avisos .aviso .av-x:hover{opacity:1}
+.gaveta-pega{display:none}
+@media (max-width:640px){
+  .avisos{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}.avisos .aviso{max-width:none}
+  .fundo-modal{align-items:flex-end;padding:0}
+  .modal,.modal.largo,.modal.enorme{width:100%!important;max-width:100%;border-radius:18px 18px 0 0;max-height:92vh;animation:gaveta .22s cubic-bezier(.2,.8,.2,1)}
+  .gaveta-pega{display:block;width:44px;height:5px;border-radius:3px;background:var(--linha);margin:8px auto 0;touch-action:none}
+  .m-cab{touch-action:none}
+}
+@keyframes gaveta{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.modal,.avisos .aviso{animation:none!important;transition:none!important}}
+.guia-g{padding-left:20px;margin:0}.guia-g li{margin:0 0 10px}
+/* 2.15.2 (Fase 5.2): no telemóvel, grelhas com colunas fixas escritas no próprio elemento passam a uma coluna */
+@media (max-width:760px){
+  #conteudo .grelha[style*="grid-template-columns"],#conteudo [style*="grid-template-columns:2"],#conteudo [style*="grid-template-columns: 2"],.guia-grelha,.licao-intro{grid-template-columns:1fr!important}
+  #conteudo .form > .campo,#conteudo .grelha > *{min-width:0}
+  #conteudo .accoes,#conteudo .ed-menus{flex-wrap:wrap}
+}

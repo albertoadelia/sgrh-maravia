@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- 2.14.5 (Q-06): o site publicado (GitHub Pages) não recebe os cabeçalhos do programa; o CSP
      equivalente e o referrer vão em <meta> para valer também na Web publicada -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b5cab">
 <meta name="color-scheme" content="light">
@@ -73,7 +73,6 @@
 <div id="avisos" class="avisos" aria-live="polite"></div>
 <iframe id="quadro-impressao" class="oculto" title="impressão"></iframe>
 
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b5cab"><script src="config-web.js"></script><script src="js/servidor-navegador.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/exceljs.min.js"></script>
@@ -149,5 +148,11 @@
 <script src="js/v214-scanner.js"></script>
 <script src="js/v214-emissao.js"></script>
 <script src="js/v2149-digitalizador.js"></script>
+<script src="js/v2151.js"></script>
+<script src="js/v2152.js"></script>
+<script src="js/v2153.js"></script>
+<script src="js/v2154.js"></script>
+<script src="js/v2155.js"></script>
+<script src="js/v2156.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* SGRH-Marávia – versão Web: guarda as páginas do programa para abrir mesmo sem Internet.
    Os dados não passam por aqui (ficam cifrados no IndexedDB). Autor: Alberto Adélia Manhice */
-const CACHE = 'sgrh-web-v2.14.9';
+const CACHE = 'sgrh-web-v2.15.2';
 // 2.14.5 (auditoria A): shell mínimo pré-guardado, para abrir offline mesmo à primeira
 const SHELL = ['./', 'app.css', 'icones.svg', 'icone-192.png', 'icone-512.png', 'js/nucleo.js', 'js/datas.js', 'js/arranque.js'];
 self.addEventListener('install', e => {
