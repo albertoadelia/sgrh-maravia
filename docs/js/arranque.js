@@ -420,7 +420,7 @@ R.progressoNovoComputador = function (u, s) {
     if (entrou) return;
     let p; try { p = await R.api('/api/novo/progresso'); } catch (e) { return setTimeout(tick, 2000); }
     const a = p.andamento || {};
-    const seg = p.segundos || 0, gasto = p.bytes || 0, vel = seg > 3 ? gasto / seg : 0; // bytes por segundo (o que passa pela rede)
+    const seg = p.segundos || 0, gasto = p.bytes || 0, vel = seg > 8 && gasto > 262144 ? gasto / seg : 0; /* 2.16.0 (8.6): só estima depois de medir a sério (antes: «0,0 Mbit/s – 19,7 h») */ // bytes por segundo (o que passa pela rede)
     const fator = 1.37; // cifra + base64: o que passa pela rede é ~37% maior do que os ficheiros
     const tDados = +a.aReceberDados || 0, tDocs = a.docsAdiados ? 0 : (+a.aReceberDocs || 0), total = (tDados + tDocs) * fator;
     if (a.aReceberDados !== undefined) {
@@ -432,7 +432,7 @@ R.progressoNovoComputador = function (u, s) {
       pct = Math.max(pct, Math.min(99, Math.max(pb, +a.pct || 0))); ultimo = Date.now();
       R.$('#pn-b').style.width = pct + '%'; R.$('#pn-p').textContent = pct + '%';
       const fase = String(a.fase || 'a receber…').replace(/^ficheiros \((\d+) de (\d+)\)$/, 'documentos: $1 de $2');
-      R.$('#pn-e').textContent = fase;
+      R.$('#pn-e').textContent = (R.nomeFaseHumana ? R.nomeFaseHumana(fase) : fase) + (vel ? '' : (seg > 2 ? ' · a medir a ligação…' : ''));
       R.$('#pn-v').textContent = seg > 2 ? `${MB(gasto)} recebidos${total ? ' de ~' + MB(total) : ''}` : '';
       R.$('#pn-t').textContent = vel > 0 && total > gasto ? `${R.num(vel * 8 / 1e6, 1)} Mbit/s` : '';
       // os dados essenciais já chegaram: entrar e deixar os documentos a chegar em segundo plano

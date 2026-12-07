@@ -24,9 +24,9 @@
 
   /* Regista a emissão no Livro de Documentos e devolve {numero, codigo, qr, url} */
   R.registarEmissao = async function ({ tipo, titulo, f, mes, valores }) {
-    const num = R.proximoNumeroDoc(); const codigo = codigoAleat();
+    const num = R.proximoNumeroDoc({ id: 'emissao-' + tipo, t: titulo }); const codigo = codigoAleat();
     const impressao = valores ? await sha([num.numero, codigo, f ? f.id : '', mes || '', ...valores.map(normValor)].join('|')) : '';
-    const reg = { modelo: 'emissao-' + tipo, titulo, numero: num.numero, seq: num.seq, ano: num.ano, data: R.hoje(), hora: new Date().toTimeString().slice(0, 5), funcionarioId: f ? f.id : '', funcionarioNome: f ? f.nome : '', mes: mes || '', verificacao: codigo, impressaoValores: impressao, nValores: valores ? valores.length : 0, emitidoPor: (R.eu && R.eu.nome) || '', reservado: !!valores };
+    const reg = { modelo: 'emissao-' + tipo, titulo, serie: num.serie, numero: num.numero, seq: num.seq, ano: num.ano, data: R.hoje(), hora: new Date().toTimeString().slice(0, 5), funcionarioId: f ? f.id : '', funcionarioNome: f ? f.nome : '', mes: mes || '', verificacao: codigo, impressaoValores: impressao, nValores: valores ? valores.length : 0, emitidoPor: (R.eu && R.eu.nome) || '', reservado: !!valores };
     await R.gravar('documentos', reg, true);
     const url = SITE() + '#/verificar?n=' + encodeURIComponent(num.numero) + '&c=' + codigo;
     return { numero: num.numero, codigo, url, qr: await R.qrPng(url) };

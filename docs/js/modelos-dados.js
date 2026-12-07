@@ -7,7 +7,7 @@
 'use strict';
 (function () {
 R.VERSAO_MODELO = 2;
-const REF_FUNC = [{ k: '_fid', l: 'ID SGRH do funcionário', ref: true }, { k: '_fnome', l: 'Nome do funcionário', ref: true, req: true }, { k: '_fnuit', l: 'NUIT', ref: true }, { k: '_fproc', l: 'N.º do processo', ref: true }];
+const REF_FUNC = [{ k: '_fid', l: 'ID SGRH do funcionário', ref: true }, { k: '_fnome', l: 'Nome do funcionário', ref: true, req: true }, { k: '_fnuit', l: 'NUIT', ref: true }, { k: '_fproc', l: 'Nº do processo', ref: true }];
 const refFunc = d => { const f = R.porId('funcionarios', d.funcionarioId) || {}; return { _fid: d.funcionarioId || '', _fnome: f.nome || d.funcionarioNome || '', _fnuit: f.nuit || '', _fproc: f.nProcesso || '' }; };
 
 R.MODELOS_DADOS = {
@@ -20,7 +20,7 @@ R.MODELOS_DADOS = {
   },
   unidades: {
     t: 'Escolas e Sectores', col: 'unidades', perm: 'admin', ic: 'school',
-    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }, { k: 'nome', l: 'Nome', req: true }, { k: 'tipo', l: 'Tipo', t: 'select', op: R.TIPOS_UNIDADE }, { k: 'sigla', l: 'Sigla / nível' }, { k: 'codigo', l: 'Código da escola' }, { k: 'postoAdministrativo', l: 'Posto administrativo' }, { k: 'localidade', l: 'Localidade' }, { k: 'povoado', l: 'Povoado' }, { k: 'zip', l: 'ZIP' }, { k: 'lat', l: 'Latitude', t: 'number' }, { k: 'lon', l: 'Longitude', t: 'number' }, { k: 'contacto', l: 'Contacto' }, { k: 'alunos', l: 'N.º de alunos', t: 'number' }, { k: 'turmas', l: 'N.º de turmas', t: 'number' }, { k: 'turmasEP', l: 'Turmas com professor único (EP)', t: 'number' }, { k: 'salas', l: 'Salas de aula', t: 'number' }, { k: 'anoEstatistico', l: 'Ano dos dados', t: 'number' }, { k: 'activa', l: 'Unidade activa', t: 'check' }, { k: 'observacoes', l: 'Observações' }],
+    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }, { k: 'nome', l: 'Nome', req: true }, { k: 'tipo', l: 'Tipo', t: 'select', op: R.TIPOS_UNIDADE }, { k: 'sigla', l: 'Sigla / nível' }, { k: 'codigo', l: 'Código da escola' }, { k: 'postoAdministrativo', l: 'Posto administrativo' }, { k: 'localidade', l: 'Localidade' }, { k: 'povoado', l: 'Povoado' }, { k: 'zip', l: 'ZIP' }, { k: 'lat', l: 'Latitude', t: 'number' }, { k: 'lon', l: 'Longitude', t: 'number' }, { k: 'contacto', l: 'Contacto' }, { k: 'alunos', l: 'Nº de alunos', t: 'number' }, { k: 'turmas', l: 'Nº de turmas', t: 'number' }, { k: 'turmasEP', l: 'Turmas com professor único (EP)', t: 'number' }, { k: 'salas', l: 'Salas de aula', t: 'number' }, { k: 'anoEstatistico', l: 'Ano dos dados', t: 'number' }, { k: 'activa', l: 'Unidade activa', t: 'check' }, { k: 'observacoes', l: 'Observações' }],
     linhas: () => R.ordenarPor(R.dados.unidades, u => u.nome),
     chave: (d, ex) => (d.id && R.porId('unidades', d.id)) || (d.codigo && ex.find(u => String(u.codigo) === String(d.codigo))) || (d.nome && ex.find(u => R.chave(u.nome) === R.chave(d.nome)))
   },
@@ -64,7 +64,7 @@ R.MODELOS_DADOS = {
   },
   ausencias: {
     t: 'Férias, Faltas e Licenças', col: 'ausencias', perm: 'editar', ic: 'clock', func: true,
-    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }].concat(REF_FUNC, [{ k: 'tipo', l: 'Tipo', t: 'select', op: R.TIPOS_AUS, req: true }, { k: 'inicio', l: 'Início', t: 'date', req: true }, { k: 'fim', l: 'Fim', t: 'date' }, { k: 'dias', l: 'N.º de dias', t: 'number' }, { k: 'motivo', l: 'Motivo / documento' }, { k: 'estado', l: 'Estado' }, { k: 'observacoes', l: 'Observações' }]),
+    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }].concat(REF_FUNC, [{ k: 'tipo', l: 'Tipo', t: 'select', op: R.TIPOS_AUS, req: true }, { k: 'inicio', l: 'Início', t: 'date', req: true }, { k: 'fim', l: 'Fim', t: 'date' }, { k: 'dias', l: 'Nº de dias', t: 'number' }, { k: 'motivo', l: 'Motivo / documento' }, { k: 'estado', l: 'Estado' }, { k: 'observacoes', l: 'Observações' }]),
     linhas: () => (R.dados.ausencias || []).filter(a => !a.reservado).map(a => Object.assign({}, a, refFunc(a))),
     chave: (d, ex) => (d.id && R.porId('ausencias', d.id)) || ex.find(a => a.funcionarioId === d.funcionarioId && a.tipo === d.tipo && a.inicio === d.inicio)
   },
@@ -76,13 +76,13 @@ R.MODELOS_DADOS = {
   },
   movimentos: {
     t: 'Movimentos e Actos', col: 'movimentos', perm: 'editar', ic: 'repeat', func: true,
-    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }].concat(REF_FUNC, [{ k: 'tipo', l: 'Tipo de acto', t: 'select', op: () => R.TIPOS_MOV.map(t => t.t), req: true }, { k: 'data', l: 'Data do acto', t: 'date', req: true }, { k: 'dataEfeito', l: 'Produz efeitos a partir de', t: 'date' }, { k: 'estado', l: 'Estado da tramitação' }, { k: 'despacho', l: 'N.º do despacho' }, { k: 'entidade', l: 'Entidade que autoriza' }, { k: 'vistoTA', l: 'Data do visto do TA', t: 'date' }, { k: 'boletim', l: 'Publicação (BR / ordem de serviço)' }, { k: 'descricao', l: 'Descrição' }]),
+    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }].concat(REF_FUNC, [{ k: 'tipo', l: 'Tipo de acto', t: 'select', op: () => R.TIPOS_MOV.map(t => t.t), req: true }, { k: 'data', l: 'Data do acto', t: 'date', req: true }, { k: 'dataEfeito', l: 'Produz efeitos a partir de', t: 'date' }, { k: 'estado', l: 'Estado da tramitação' }, { k: 'despacho', l: 'Nº do despacho' }, { k: 'entidade', l: 'Entidade que autoriza' }, { k: 'vistoTA', l: 'Data do visto do TA', t: 'date' }, { k: 'boletim', l: 'Publicação (BR / ordem de serviço)' }, { k: 'descricao', l: 'Descrição' }]),
     linhas: () => (R.dados.movimentos || []).map(a => Object.assign({}, a, refFunc(a))),
     chave: (d, ex) => (d.id && R.porId('movimentos', d.id)) || ex.find(a => a.funcionarioId === d.funcionarioId && a.tipo === d.tipo && a.data === d.data)
   },
   previdencia: {
     t: 'Previdência Social (reservado)', col: 'previdencia', perm: 'previdencia', ic: 'shield-plus', func: true,
-    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }].concat(REF_FUNC, [{ k: 'tipo', l: 'Tipo de processo', t: 'select', op: R.TIPOS_PREV, req: true }, { k: 'data', l: 'Data de abertura', t: 'date', req: true }, { k: 'numero', l: 'N.º do processo' }, { k: 'estado', l: 'Estado', t: 'select', op: R.ESTADOS_PREV }, { k: 'entidade', l: 'Entidade onde corre' }, { k: 'prazo', l: 'Prazo', t: 'date' }, { k: 'proximoPasso', l: 'Próximo passo' }, { k: 'descricao', l: 'Descrição' }, { k: 'valor', l: 'Valor (MT)', t: 'number' }].concat(R.temAcesso('confidencial') ? [{ k: 'confidencial', l: 'Caso confidencial', t: 'check' }] : [])),
+    campos: () => [{ k: 'id', l: 'ID SGRH', ref: true }].concat(REF_FUNC, [{ k: 'tipo', l: 'Tipo de processo', t: 'select', op: R.TIPOS_PREV, req: true }, { k: 'data', l: 'Data de abertura', t: 'date', req: true }, { k: 'numero', l: 'Nº do processo' }, { k: 'estado', l: 'Estado', t: 'select', op: R.ESTADOS_PREV }, { k: 'entidade', l: 'Entidade onde corre' }, { k: 'prazo', l: 'Prazo', t: 'date' }, { k: 'proximoPasso', l: 'Próximo passo' }, { k: 'descricao', l: 'Descrição' }, { k: 'valor', l: 'Valor (MT)', t: 'number' }].concat(R.temAcesso('confidencial') ? [{ k: 'confidencial', l: 'Caso confidencial', t: 'check' }] : [])),
     linhas: () => (R.dados.previdencia || []).map(a => Object.assign({}, a, refFunc(a))),
     chave: (d, ex) => (d.id && R.porId('previdencia', d.id)) || ex.find(a => a.funcionarioId === d.funcionarioId && a.tipo === d.tipo && a.data === d.data)
   }

@@ -156,29 +156,5 @@
     desenhar();
   });
 
-  /* ---------------- 2.4 Sincronização em quatro separadores fixos ---------------- */
-  const SEP_SYNC = [
-    ['estado', 'activity', 'Estado', /^(Estado|Coerência|Aparelhos|Conflitos|Utilização do Serviço)/i],
-    ['ligacao', 'link', 'Ligação', /^(Ligação|Funcionamento|Chave de Recuperação|Mudar para Outra Conta|Trocar o Segredo|Usar o SGRH|Código)/i],
-    ['actualizacoes', 'download', 'Actualizações', /^(Actualizações|Pacote de Instalação|Publicar|Versão Web)/i],
-    ['ajuda', 'circle-help', 'Ajuda', /^(Como Funciona|O Que Está|Ajuda|Perguntas)/i]
-  ];
-  R.envolverRota && R.envolverRota('/sincronizacao', el => {
-    if (el.querySelector('#sy-tabs')) return;
-    const bar = document.createElement('div'); bar.id = 'sy-tabs'; bar.className = 'separadores cf-tabs'; bar.setAttribute('role', 'tablist');
-    bar.innerHTML = SEP_SYNC.map(([k, ic, l]) => `<a data-syt="${k}" role="tab">${R.ic(ic, 'p')} ${l}</a>`).join('');
-    const cab = el.querySelector('.cab-pagina'); (cab || el.firstElementChild || el).insertAdjacentElement(cab ? 'afterend' : 'beforebegin', bar);
-    R.iconizar && R.iconizar(bar);
-    const grupo = c => { const t = ((c.querySelector('h3') || {}).textContent || '').trim(); const g = SEP_SYNC.find(x => x[3].test(t)); return g ? g[0] : 'ligacao'; };
-    const aplicar = () => {
-      const k = R.estado.syncTab || 'estado';
-      bar.querySelectorAll('[data-syt]').forEach(a => { a.classList.toggle('activo', a.dataset.syt === k); a.setAttribute('aria-selected', a.dataset.syt === k); });
-      el.querySelectorAll('.cartao').forEach(c => { if (c.parentElement.closest('.cartao')) return; if (!c.dataset.syg) c.dataset.syg = grupo(c); c.style.display = c.dataset.syg === k ? '' : 'none'; });
-    };
-    bar.querySelectorAll('[data-syt]').forEach(a => a.onclick = () => { R.estado.syncTab = a.dataset.syt; aplicar(); });
-    aplicar();
-    const ob = new MutationObserver(() => { ob.disconnect(); aplicar(); ob.observe(el, { childList: true, subtree: true }); });
-    ob.observe(el, { childList: true, subtree: true });
-    const parar = () => { ob.disconnect(); window.removeEventListener('hashchange', parar); }; window.addEventListener('hashchange', parar);
-  });
+  /* 2.4 – 2.16.0 (8.1): retirada a segunda barra de separadores; a Sincronização usa a sua barra original (Estado, Ligação, Actualizações, Ajuda) */
 })();

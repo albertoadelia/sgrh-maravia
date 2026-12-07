@@ -6,6 +6,19 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.16.0', d: '2026-12-07', novidades: [
+      'Corrigida a «Sessão expirada» ao abrir e extrair documentos no programa (a causa era o motor da versão Web a ligar-se dentro do programa).',
+      'Nuvem com uma parte danificada: reparada sozinha na sincronização seguinte; um computador novo recebe o resto.',
+      'Ecrã de entrada novo, mais bonito no telemóvel: saudação, data, dica do dia e mostrar a palavra-passe.',
+      'Arrastar ficheiros para Anexar: escolhe primeiro a categoria e a descrição.',
+      'Sincronização com uma só barra; Configuração com o separador «Acesso e Portal».',
+      'Monitorização de Segurança com os números clicáveis; Auditoria a toda a largura.',
+      'Portal do Funcionário: BI caducado com aviso, endereço editável e, opcionalmente, na Internet com código por e-mail.',
+      'Documentos: as duas réguas juntas, «Nº», Parecer | Despacho em duas colunas e numeração própria por tipo de documento.',
+      'Regresso depois de uma ausência: resumo das pendências e som suave.'
+    ]
+  },
+  {
     v: '2.15.2', d: '2026-12-07', novidades: [
       'Sobre único (Visão, Missão, Valores e contactos), contactos da instituição em Configuração, botão do assistente que se arrasta.',
       'Menu: grupo «Remunerações e Finanças»; «Emitir em PDF» (recibo e evolução na horizontal); indicadores na Gestão Financeira.',

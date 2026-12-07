@@ -84,8 +84,6 @@
     if (el.querySelector('#guia-google')) return;
     const c = document.createElement('div'); c.className = 'cartao'; c.id = 'guia-google';
     c.innerHTML = `<h3>${R.ic('book-open', 'p')} Ajuda: Guia do Google Drive e da Entrada com Google</h3><ol class="guia-g">${R.GUIA_GOOGLE.map(([t, d]) => `<li><b>${R.esc(t.replace(/^\d+\.\s*/, ''))}</b><br><span class="mudo">${R.esc(d)}</span></li>`).join('')}</ol>`;
-    el.appendChild(c); R.iconizar && R.iconizar(c);
-    // a separação em separadores (2.4) coloca este cartão em «Ajuda»
-    c.dataset.syg = 'ajuda'; const k = (R.estado.syncTab || 'estado'); c.style.display = k === 'ajuda' ? '' : 'none';
+    (el.querySelector('#sy-tab-ajuda') || el).appendChild(c); R.iconizar && R.iconizar(c); // 2.16.0 (8.1): dentro do separador «Ajuda» original
   });
 })();

@@ -71,7 +71,7 @@ R.barraEditor = function (alvo, op = {}) {
       apagarColuna: () => { const c = celula(); if (!c) return; const i = c.cellIndex; c.closest('table').querySelectorAll('tr').forEach(tr => { if (tr.cells[i]) tr.cells[i].remove(); }); mudou(); },
       apagarTabela: () => { const c = celula(); if (c) { c.closest('table').remove(); mudou(); } },
       larguraTotal: () => { const c = celula(); if (c) { c.closest('table').style.width = '100%'; mudou(); } },
-      regua: () => { caixa.classList.toggle('sem-regua'); try { localStorage.setItem('sgrh-regua', caixa.classList.contains('sem-regua') ? '0' : '1'); } catch (e) { } }
+      regua: () => { caixa.classList.toggle('sem-regua'); /* 2.16.0 (10.1): as DUAS réguas juntas */ document.querySelectorAll('.ed-regua-v').forEach(v => v.classList.toggle('oculta-regua', caixa.classList.contains('sem-regua'))); try { localStorage.setItem('sgrh-regua', caixa.classList.contains('sem-regua') ? '0' : '1'); } catch (e) { } }
     };
     caixa.querySelectorAll('[data-cmd]').forEach(b => b.onmousedown = e => {
       e.preventDefault(); const c = b.dataset.cmd;
@@ -110,7 +110,7 @@ R.barraEditor = function (alvo, op = {}) {
     };
     if (window.ResizeObserver) new ResizeObserver(() => pintarRegua()).observe(el);
     pintarRegua();
-    try { if (localStorage.getItem('sgrh-regua') === '0') caixa.classList.add('sem-regua'); } catch (e) { }
+    try { if (localStorage.getItem('sgrh-regua') === '0') { caixa.classList.add('sem-regua'); setTimeout(() => document.querySelectorAll('.ed-regua-v').forEach(v => v.classList.add('oculta-regua')), 0); } } catch (e) { }
     // contagem de palavras
     const fora = el.parentElement && el.parentElement.classList.contains('ed-folha-env') ? el.parentElement : el;
     let rod = fora.nextElementSibling && fora.nextElementSibling.classList.contains('ed-estado') ? fora.nextElementSibling : null;

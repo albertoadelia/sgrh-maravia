@@ -107,9 +107,10 @@
 
   /* ---------------- 4.6 Portal do Funcionário no ecrã de entrada ---------------- */
   const ligarPortalEntrada = async () => {
-    if (WEB()) return;
     const f = document.getElementById('f-entrar'); if (!f || f.querySelector('#ent-portal')) return;
-    let o = null; try { const r = await fetch('/api/portal/estado', { credentials: 'same-origin' }); o = r.ok ? await r.json() : null; } catch (e) { }
+    let o = null;
+    if (WEB()) { if (window.SGRH_WEB && window.SGRH_WEB.p) o = { activo: true }; } // 2.16.0 (9.3): Portal na Internet
+    else { try { const r = await fetch('/api/portal/estado', { credentials: 'same-origin' }); o = r.ok ? await r.json() : null; } catch (e) { } }
     if (!o || !o.activo || f.querySelector('#ent-portal')) return;
     const p = document.createElement('p'); p.id = 'ent-portal'; p.className = 'mudo'; p.style.cssText = 'text-align:center;margin:10px 0 0';
     p.innerHTML = `${R.ic('id-card', 'p')} É funcionário? <a href="portal.html" data-externo>Consultar os meus dados (Portal do Funcionário)</a>`;
@@ -152,6 +153,18 @@
     return r;
   };
 
+  /* 2.16.0 (8.3): um cartão acrescentado depois dos separadores da Configuração fica num separador
+     próprio (antes aparecia repetido em todos: Instituição, Documentos, Tarefas…) */
+  R.enderecoPortalSugerido = () => { const h = location.hostname; return /^(127\.|localhost$)/.test(h) ? '(endereço da rede deste computador):' + (location.port || '') + '/portal.html' : location.origin + '/portal.html'; };
+  R.cfSeparadorProprio = function (el, cartao, chave, icone, rotulo) {
+    const bar = el.querySelector('#cf-tabs'); if (!bar) return;
+    cartao.dataset.cfGrupo = chave;
+    if (!bar.querySelector(`[data-cft="${chave}"]`)) { bar.insertAdjacentHTML('beforeend', `<a data-cft="${chave}">${R.ic(icone, 'p')} ${rotulo}</a>`); R.iconizar && R.iconizar(bar); }
+    const aplicar = () => { const k = R.estado.cfTab || 'inst'; el.querySelectorAll('.cartao[data-cf-grupo]').forEach(c => { if (!c.parentElement.closest('.cartao')) c.style.display = c.dataset.cfGrupo === k ? '' : 'none'; }); bar.querySelectorAll('[data-cft]').forEach(a => a.classList.toggle('activo', a.dataset.cft === k)); };
+    bar.querySelector(`[data-cft="${chave}"]`).onclick = () => { R.estado.cfTab = chave; aplicar(); };
+    if (!bar.dataset.v216) { bar.dataset.v216 = '1'; bar.addEventListener('click', e => { if (e.target.closest('[data-cft]')) setTimeout(aplicar, 0); }); }
+    aplicar();
+  };
   /* ---------------- Configuração: Google (Web) e Portal – só o Administrador máximo ---------------- */
   R.envolverRota && R.envolverRota('/configuracao', el => {
     if (!R.pode('maximo') || el.querySelector('#cf-gp')) return;
@@ -163,16 +176,21 @@
         <div class="campo w6"><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="gp-g" ${g.activo ? 'checked' : ''} style="width:auto;min-width:0"> Permitir «Continuar com o Google» na versão Web</label></div>
         <div class="campo w6"><label>ID de cliente Google (OAuth, aplicação Web)</label><input id="gp-gid" value="${R.esc(g.clienteId || '')}" placeholder="000000000000-xxxxxxxx.apps.googleusercontent.com" maxlength="120"><small class="mudo">Na consola Google Cloud, acrescente o endereço do site em «Origens JavaScript autorizadas». Depois de gravar, prepare e publique de novo a Pasta do Site (Sincronização › Versão Web) e actualize o script da nuvem. Só entra quem já tem conta activa e ligou o Google no seu próprio perfil, num aparelho concreto.</small></div>
         <div class="campo w6"><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="gp-p" ${p.activo ? 'checked' : ''} style="width:auto;min-width:0"> Activar o Portal do Funcionário (consulta só de leitura, com o BI e a data de nascimento)</label></div>
-        <div class="campo w3"><label>Tolerância para o BI caducado (dias, 0 a 30)</label><input id="gp-tol" type="number" min="0" max="30" value="${+p.toleranciaDias || 0}"></div>
-        <div class="campo w3"><label>Endereço do Portal</label><input readonly value="${R.esc(location.origin + '/portal.html')}"></div>
+        <div class="campo w3"><label>BI caducado</label><select id="gp-regra">${[['aviso', 'Entra e vê o aviso para renovar (recomendado)'], ['sempre', 'Entra sem aviso'], ['dias', 'Recusa depois dos dias indicados']].map(([v, l]) => `<option value="${v}" ${(p.regraBI || 'aviso') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="campo w3"><label>Dias de tolerância (se «Recusa», até 365)</label><input id="gp-tol" type="number" min="0" max="365" value="${+p.toleranciaDias || 0}"></div>
+        <div class="campo w6"><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="gp-pweb" ${p.web ? 'checked' : ''} style="width:auto;min-width:0"> Portal também na Internet (site), com um código enviado para o e-mail do funcionário</label><small class="mudo">Exige o e-mail na ficha do funcionário e o script 2.16.0. Os dados do Portal vão cifrados para a nuvem, um pacote por funcionário.</small></div>
+        <div class="campo w3"><label>Endereço do Portal (para os funcionários)</label><input id="gp-portal-end" value="${R.esc(p.endereco || R.enderecoPortalSugerido())}" placeholder="https://192.168.1.10:8443/portal.html"><small class="mudo">127.0.0.1 só funciona neste computador. Para os telemóveis use o endereço da rede (Sincronização › acesso pela rede) ou o do site.</small></div>
       </div>
-      <div class="accoes" style="margin-top:10px"><button class="btn prim" id="gp-grv">${R.ic('save', 'p')} Gravar</button><a class="btn" href="portal.html" data-externo target="_blank" rel="noopener">${R.ic('external-link', 'p')} Abrir o Portal</a></div>`;
+      <div class="accoes" style="margin-top:10px"><button class="btn prim" id="gp-grv">${R.ic('save', 'p')} Gravar</button><a class="btn" href="portal.html" data-externo target="_blank" rel="noopener">${R.ic('external-link', 'p')} Abrir o Portal</a><button class="btn" id="gp-copiar" type="button">${R.ic('copy', 'p')} Copiar o Endereço</button></div><p class="mudo" id="gp-estado" style="margin:8px 0 0">${(R.cfg.portal || {}).gravadoEm ? 'Gravado em ' + R.fdh(R.cfg.portal.gravadoEm) : ''}</p>`;
     el.appendChild(c); R.iconizar && R.iconizar(c);
+    R.cfSeparadorProprio(el, c, 'acesso', 'shield-check', 'Acesso e Portal');
+    if (WEB()) { c.querySelectorAll('input,button').forEach(x => { if (x.id !== 'gp-portal-end') x.disabled = true; }); c.querySelector('p.mudo').insertAdjacentHTML('afterend', '<div class="caixa-info aviso">Na versão Web estas opções só se vêem. Mude-as no programa do computador (Administrador máximo) e publique de novo a Pasta do Site.</div>'); }
+    c.querySelector('#gp-copiar').onclick = () => { const v = c.querySelector('#gp-portal-end').value; try { navigator.clipboard.writeText(v); R.aviso('Endereço copiado: ' + v, 'ok'); } catch (e) { R.aviso(v, 'info'); } };
     c.querySelector('#gp-grv').onclick = async () => {
       const id = c.querySelector('#gp-gid').value.trim(), gAct = c.querySelector('#gp-g').checked;
       if (gAct && !/^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/.test(id)) return R.aviso('O ID de cliente Google não tem o formato esperado (….apps.googleusercontent.com).', 'erro');
-      const tol = Math.max(0, Math.min(30, Math.round(+c.querySelector('#gp-tol').value || 0)));
-      try { await R.gravarConfig(Object.assign({}, R.cfg, { google: { activo: gAct, clienteId: id }, portal: { activo: c.querySelector('#gp-p').checked, toleranciaDias: tol } })); R.aviso('Opções gravadas.', 'ok'); }
+      const tol = Math.max(0, Math.min(365, Math.round(+c.querySelector('#gp-tol').value || 0)));
+      try { await R.gravarConfig(Object.assign({}, R.cfg, { google: { activo: gAct, clienteId: id }, portal: { activo: c.querySelector('#gp-p').checked, toleranciaDias: tol, regraBI: c.querySelector('#gp-regra').value, endereco: c.querySelector('#gp-portal-end').value.trim(), web: c.querySelector('#gp-pweb').checked } })); R.aviso('Opções gravadas: Google ' + (R.cfg.google && R.cfg.google.activo ? 'ligado' : 'desligado') + ', Portal ' + (R.cfg.portal && R.cfg.portal.activo ? 'ligado' : 'desligado') + '.', 'ok'); const e = c.querySelector('#gp-estado'); if (e) e.textContent = 'Gravado agora por ' + (R.eu.nome || R.eu.utilizador); }
       catch (e) { R.erro ? R.erro(e) : R.aviso(e.message, 'erro'); }
     };
   });

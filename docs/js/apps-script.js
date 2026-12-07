@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.15.2 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.16.0 – Serviço de sincronização e cópias (Apps Script)
  * 2.14.7 (auditoria pós-entrega 2.14.6):
  *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
  *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
@@ -63,7 +63,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.15.2';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+const VERSAO_SCRIPT = '2.16.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
 // 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
 // enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
 // serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
@@ -87,7 +87,9 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     contar('pedidos');
     if (d.accao === 'acesso_web') return acessoWeb();
-    if (d.accao === 'google_entrar') return googleEntrar(d); // 2.15.2: público, mas só devolve dados com um token Google válido e uma ligação feita pela própria conta
+    if (d.accao === 'google_entrar') return googleEntrar(d);
+    if (d.accao === 'portal_codigo') return portalCodigo(d); // 2.16.0: Portal do Funcionário na Internet (público, com código por e-mail)
+    if (d.accao === 'portal_obter') return portalObter(d); // 2.15.2: público, mas só devolve dados com um token Google válido e uma ligação feita pela própria conta
     // 2.14 – o script não funciona com o segredo de exemplo; um segredo curto (menos de 24 caracteres) é assinalado
     // ao programa, que recomenda «Trocar o Segredo» (gera um de 48 caracteres)
     if (SEGREDO === 'mude-este-segredo' || SEGREDO.length < 12) return resp({ ok: false, erro: 'o script ainda tem o segredo de exemplo (ou um segredo demasiado curto) – altere SEGREDO e publique uma nova versão' });
@@ -185,6 +187,52 @@ function acessoWeb() {
   const conteudo = f ? Utilities.base64Encode(f.getBlob().getBytes()) : '';
   if (conteudo.length < 90000) cache.put('acesso_web', conteudo, 60);
   return resp({ ok: true, conteudo: conteudo });
+}
+
+// ---------------------------------------------------------------- 2.16.0: Portal do Funcionário na Internet
+// O programa publica o objecto «portal-v1» (JSON): um pacote por funcionário activo, CIFRADO no programa
+// com uma chave derivada do número do BI e da data de nascimento (o script não o consegue abrir), com o
+// e-mail da ficha. Para o receber, a pessoa pede um código de 6 algarismos, que vai SÓ para esse e-mail;
+// 3 códigos por hora, 5 tentativas por código, 10 minutos de validade. Respostas iguais para BI inexistente.
+function portalPacotes() {
+  const cache = CacheService.getScriptCache(), c = cache.get('portal_v1');
+  if (c) { try { return JSON.parse(c); } catch (e) { } }
+  const p = PropertiesService.getScriptProperties().getProperty('PASTA_WEB');
+  if (!p) return null;
+  const f = ficheiro(sub({ pasta: p }, 'Objectos'), 'portal-v1');
+  if (!f) return null;
+  const t = f.getBlob().getDataAsString();
+  if (t.length < 95000) cache.put('portal_v1', t, 300);
+  try { return JSON.parse(t); } catch (e) { return null; }
+}
+function mascararEmail(e) { const m = String(e).split('@'); return m.length === 2 ? m[0].slice(0, 2) + '***@' + m[1] : '***'; }
+function portalCodigo(d) {
+  const idx = String(d.idx || '');
+  const neutro = resp({ ok: true, enviado: true, mensagem: 'Se os dados estiverem certos e houver e-mail na sua ficha, enviámos um código de 6 algarismos. Veja a caixa de entrada (e o lixo electrónico).' });
+  if (!/^[0-9a-f]{64}$/.test(idx)) return neutro;
+  const P = portalPacotes(); if (!P || P.activo !== true) return resp({ ok: false, erro: 'O Portal do Funcionário na Internet não está activo.' });
+  const e = (P.pessoas || {})[idx]; if (!e || !e.email) return neutro;
+  const cache = CacheService.getScriptCache(), kn = 'pcn:' + idx, n = Number(cache.get(kn) || 0);
+  if (n >= 3) return neutro;
+  cache.put(kn, String(n + 1), 3600);
+  const cod = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put('pcc:' + idx, JSON.stringify({ c: cod, t: 0 }), 600);
+  MailApp.sendEmail({ to: e.email, subject: '[SGRH-Marávia] Código do Portal do Funcionário', name: 'SGRH-Marávia',
+    body: 'O seu código para entrar no Portal do Funcionário é: ' + cod + '\\n\\nVale 10 minutos. Se não foi você a pedir, ignore esta mensagem e avise a Repartição de Recursos Humanos.' });
+  return resp({ ok: true, enviado: true, mensagem: 'Enviámos um código para ' + mascararEmail(e.email) + '. Vale 10 minutos.' });
+}
+function portalObter(d) {
+  const idx = String(d.idx || ''), cod = String(d.codigo || '');
+  const recusa = resp({ ok: false, erro: 'Código errado ou expirado. Peça um código novo.' });
+  if (!/^[0-9a-f]{64}$/.test(idx) || !/^\\d{6}$/.test(cod)) return recusa;
+  const cache = CacheService.getScriptCache(), k = 'pcc:' + idx, v = cache.get(k);
+  if (!v) return recusa;
+  const o = JSON.parse(v);
+  if (o.c !== cod) { o.t++; if (o.t >= 5) cache.remove(k); else cache.put(k, JSON.stringify(o), 600); return recusa; }
+  cache.remove(k);
+  const P = portalPacotes(); const e = P && (P.pessoas || {})[idx];
+  if (!e) return recusa;
+  return resp({ ok: true, pacote: e.pacote, sal: P.sal, iter: P.iter, instituicao: P.instituicao || '' });
 }
 
 // ---------------------------------------------------------------- 2.15.2: entrar com Google (versão Web)
@@ -422,6 +470,7 @@ function guardar(d) {
     // 2.14.5 (S-01): a tabela de contas e os correios conhecidos mudaram – as caches de 5 minutos saem
     if (nome === 'contas-web-v1') CacheService.getScriptCache().remove('cwtab');
     if (nome === 'correios-v1') CacheService.getScriptCache().remove('crlist');
+    if (nome === 'portal-v1') CacheService.getScriptCache().remove('portal_v1'); // 2.16.0: Portal na Internet
     return resp({ ok: true });
   } finally { lock.releaseLock(); }
 }

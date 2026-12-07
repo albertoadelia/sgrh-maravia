@@ -469,11 +469,15 @@ R.sepFicha.anexos = function (c, f) {
   c.querySelectorAll('[data-orig]').forEach(x => x.onclick = ev => { ev.preventDefault(); const a = ax.find(y => y.id === x.dataset.orig); if (a) R.verFicheiro('/api/anexos/' + a.id + '/original', a.nomeEnviado || a.nomeOriginal); }); // 2.13
   c.querySelectorAll('[data-verax]').forEach(x => x.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const a = ax.find(y => y.id === x.dataset.verax); if (a) R.verFicheiro('/anexos/' + a.ficheiro, a.nome || a.nomeOriginal, a.tipo || ''); }); // 2.14.1 (pedido 30): o olho continua a abrir no visualizador, sem disparar a edição da linha
   // 2.7 – arrastar e largar documentos para o processo digital
+  // 2.16.0 (7.6): largar ficheiros já NÃO anexa logo – entram na lista do campo «Ficheiros»;
+  // a pessoa escolhe a categoria e a descrição e carrega em «Anexar ao Processo Digital»
   if (R.pode('editar')) R.zonaLargar(c.querySelector('.cartao'), async fs => {
-    const cat = R.$('#up-cat', c).value === 'Fotografia' ? 'Outro' : R.$('#up-cat', c).value;
-    for (const fic of fs) { try { const d = await R.enviarFicheiro('/api/anexos/' + f.id, { ficheiro: fic, categoria: cat, descricao: R.$('#up-desc', c).value }); R.dados.anexos.push(d); } catch (e) { R.erro(e); } }
-    R.reindexar('anexos'); R.aviso(fs.length + ' documento(s) anexado(s) como «' + cat + '».', 'ok'); R.encaminhar();
-  }, 'Largue aqui os documentos para os anexar ao processo');
+    const inp = R.$('#up-fic', c); if (!inp) return;
+    const dt = new DataTransfer(); [...(inp.files || []), ...fs].forEach(x => dt.items.add(x)); inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    R.aviso(dt.files.length + ' ficheiro(s) prontos. Escolha a categoria e a descrição e carregue em «Anexar ao Processo Digital».', 'info');
+    const b = R.$('#up-b', c); if (b) { b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('a-chamar'); setTimeout(() => b.classList.remove('a-chamar'), 2500); }
+  }, 'Largue aqui os documentos: escolhe depois a categoria e anexa');
   c.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await R.confirmar('Remover este anexo da lista? (o ficheiro continua guardado na pasta de dados)')) { await R.eliminar('anexos', b.dataset.del); R.encaminhar(); } });
 };
 R.sepFicha.historico = async function (c, f) {

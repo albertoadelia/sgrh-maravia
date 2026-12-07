@@ -21,8 +21,14 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.15.2';
-  let MODO = window.SGRH_WEB ? 'web' : 'sonda'; // a «sonda» decide à primeira chamada /api
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.16.0';
+  /* 2.16.0 (7.1 – causa da «Sessão expirada» no computador): a sonda corria UMA vez; se o programa não
+     respondesse nesse instante (ex.: a versão anterior a fechar, o computador a acordar), o motor da Web
+     ligava-se DENTRO do programa e passava a responder «Sessão expirada» a abrir e a extrair documentos,
+     sem nada no registo do programa. Agora: num endereço do próprio computador ou da rede local o motor
+     NUNCA se liga (o site público está sempre num domínio https); noutros casos a sonda tenta 3 vezes. */
+  const ENDERECO_LOCAL = /^(127\.|localhost$|\[::1\]$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname) && location.protocol !== 'file:';
+  let MODO = window.SGRH_WEB ? 'web' : (ENDERECO_LOCAL ? 'local' : 'sonda'); // a «sonda» decide à primeira chamada /api
   const fetchOriginal = window.fetch.bind(window);
   const enc = new TextEncoder(), dec = new TextDecoder();
   const MAGIC = enc.encode('SGRHBAK2');
@@ -694,7 +700,7 @@
     const temLocal = await carregarLocal();
     if (!temLocal || !Object.keys(S.cols.utilizadores).length) {
       camada('A ligar à nuvem da Repartição…', 3);
-      try { await sincronizar('primeira entrada', (f, pct) => camada(f.replace(/^dados: /, 'a transferir: '), pct)); }
+      try { await sincronizar('primeira entrada', (f, pct) => camada(window.R && R.nomeFaseHumana ? R.nomeFaseHumana(f) : f.replace(/^dados: /, 'A receber: '), pct)); }
       catch (e) { camada(null); return [502, { erro: 'Não foi possível transferir os dados: ' + e.message }]; }
       camada(null);
     }
@@ -1459,10 +1465,14 @@
     if (MODO === 'sonda') {
       if (!/\/api\//.test(u.pathname)) return fetchOriginal(entrada, opcoes);
       let real = false;
-      try {
-        const p = await fetchOriginal('/api/estado', { cache: 'no-store' });
-        if (p && p.ok) { const j = await p.json().catch(() => null); real = !!(j && (j.assinatura === 'SGRH-MARAVIA-RRH' || j.assinatura === 'SGRH-Maravia')); }
-      } catch (e) { real = false; }
+      for (let t = 0; t < 3 && !real; t++) {
+        try {
+          const p = await fetchOriginal('/api/estado', { cache: 'no-store' });
+          if (p && p.ok) { const j = await p.json().catch(() => null); real = !!(j && (j.assinatura === 'SGRH-MARAVIA-RRH' || j.assinatura === 'SGRH-Maravia')); }
+          if (p && p.status === 404) break; // alojamento sem programa: não vale a pena repetir
+        } catch (e) { real = false; }
+        if (!real && t < 2) await new Promise(r => setTimeout(r, 800));
+      }
       MODO = real ? 'local' : 'web';
       if (MODO === 'web') arrancarMotor();
     }
@@ -1470,7 +1480,7 @@
     const cf = casarFich(url);
     if (cf) {
       try { const b = await obterFicheiro(cf.tipo, cf.rel); return new Response(b, { status: 200, headers: { 'Content-Type': b.type } }); }
-      catch (e) { return new Response(JSON.stringify({ erro: e.message }), { status: e.st || 502, headers: { 'Content-Type': 'application/json' } }); }
+      catch (e) { const msg = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Não foi possível trazer o documento da nuvem (sem ligação ou a nuvem não respondeu). Verifique a Internet e tente de novo.' : /authentication failed|danificad|incompleto/i.test(e.message) ? 'O documento está danificado na nuvem. O computador do Administrador volta a enviá-lo na próxima sincronização.' : e.message; return new Response(JSON.stringify({ erro: msg }), { status: e.st || 502, headers: { 'Content-Type': 'application/json' } }); } /* 2.16.0 (7.4): mensagens claras em vez de «Failed to fetch» */
     }
     if (u.origin !== location.origin || !/\/api\//.test(u.pathname)) return fetchOriginal(entrada, opcoes);
     const cam = u.pathname.slice(u.pathname.indexOf('/api/'));
