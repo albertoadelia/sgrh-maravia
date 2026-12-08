@@ -161,11 +161,11 @@
   const noBloqueio = async () => {
     const d = document.getElementById('ecra-bloqueio'); if (!d || d.dataset.hello) return; d.dataset.hello = '1';
     if (!(await R.helloPossivel())) return;
-    let est = null; try { est = await R.api('/api/eu/hello'); } catch (e) { return; }
+    let est = null; try { est = await R.api('/api/desbloquear/hello/estado'); } catch (e) { return; } // 2.20.0: /api/eu/hello dá 423 com a sessão bloqueada
     if (!est || !est.registados) return;
     const sair = d.querySelector('#bq-sair'); if (!sair) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'bq-hello'; b.style.cssText = 'width:100%;justify-content:center;margin-top:8px';
-    b.innerHTML = `${R.ic('fingerprint', 'p')} Desbloquear com Windows Hello`; sair.insertAdjacentElement('beforebegin', b); R.iconizar && R.iconizar(b);
+    b.innerHTML = `${R.ic('fingerprint', 'p')} Desbloquear com Windows Hello`; const pr = d.querySelector('form .btn.prim'); (pr || sair).insertAdjacentElement(pr ? 'afterend' : 'beforebegin', b); R.iconizar && R.iconizar(b); // 2.20.0: logo a seguir a «Desbloquear»
     b.onclick = async () => { b.disabled = true; try { await R.desbloquearHello(); R.removerBloqueio(); R.aviso('Sessão desbloqueada (Windows Hello).', 'ok'); } catch (e) { if (!(e && e.name === 'NotAllowedError')) R.aviso(e.message || String(e), 'erro'); b.disabled = false; } };
   };
   new MutationObserver(() => { if (document.getElementById('ecra-bloqueio')) noBloqueio(); }).observe(document.body || document.documentElement, { childList: true, subtree: true });

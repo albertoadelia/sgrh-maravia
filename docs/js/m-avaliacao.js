@@ -25,7 +25,7 @@ R.rota('/avaliacao', function (el) {
   R.$('#v-ano').value = st.ano; R.$('#v-un').value = st.un; R.$('#v-cat').value = st.cat; R.$('#v-estado').value = st.estado;
   ['ano', 'un', 'cat', 'estado'].forEach(k => R.$('#v-' + k).onchange = e => { st[k] = e.target.value; R.encaminhar(); });
   R.tabela(R.$('#t-av'), {
-    linhas, nomeExport: 'SAD ' + st.ano, ord: 0, cols: [{ l: 'Funcionário', v: l => l.f.nome, f: l => `<b>${R.esc(l.f.nome)}</b><br><small>${R.esc(l.f.carreira || '')} · ${R.esc(R.local(l.f))}</small>` }, { l: 'Ficha', v: l => ({ direccao: 'Direcção/Chefia', tecnico: 'Técnico/Adm.', apoio: 'Apoio' })[l.a ? l.a.categoria : R.categoriaSAD(l.f)] }, { l: 'I sem.', num: true, v: l => l.a && l.a.s1 !== '' ? +l.a.s1 : '', f: l => l.a && l.a.s1 !== '' && l.a.s1 != null ? R.num(+l.a.s1, 2) : '' }, { l: 'II sem.', num: true, v: l => l.a && l.a.s2 !== '' ? +l.a.s2 : '', f: l => l.a && l.a.s2 !== '' && l.a.s2 != null ? R.num(+l.a.s2, 2) : '' }, { l: 'Final', num: true, v: l => l.a && l.a.final !== '' ? +l.a.final : '', f: l => { if (!l.a || l.a.final === '' || l.a.final == null) return ''; const c = R.classificar(+l.a.final); return `<b>${R.num(+l.a.final, 2)}</b> <span class="etiqueta ${c.cls}">${c.n}</span>`; } }, { l: 'Estado', k: 'estado', f: l => `<span class="etiqueta ${l.estado === 'Homologada' ? 'verde' : l.estado === 'Sem ficha' ? 'cinza' : 'lar'}">${l.estado}</span>` }],
+    linhas, nomeExport: 'SAD ' + st.ano, ord: 0, cols: [{ l: 'Funcionário', v: l => l.f.nome, f: l => `<b>${R.esc(l.f.nome)}</b><br><small>${R.esc(l.f.carreira || '')} · ${R.esc(R.local(l.f))}</small>` }, { l: 'Ficha', v: l => l.a ? (R.nomeCurtoModelo ? R.nomeCurtoModelo(l.a.categoria) : l.a.categoria) : ({ direccao: 'Direcção/Chefia', tecnico: 'Técnico/Adm.', apoio: 'Apoio', docente: 'Docente' })[R.categoriaSAD(l.f)] || '' }, { l: 'I sem.', num: true, v: l => l.a && l.a.s1 !== '' ? +l.a.s1 : '', f: l => l.a && l.a.s1 !== '' && l.a.s1 != null ? R.num(+l.a.s1, 2) : '' }, { l: 'II sem.', num: true, v: l => l.a && l.a.s2 !== '' ? +l.a.s2 : '', f: l => l.a && l.a.s2 !== '' && l.a.s2 != null ? R.num(+l.a.s2, 2) : '' }, { l: 'Final', num: true, v: l => l.a && l.a.final !== '' ? +l.a.final : '', f: l => { if (!l.a || l.a.final === '' || l.a.final == null) return ''; const c = R.classificar(+l.a.final); return `<b>${R.num(+l.a.final, 2)}</b> <span class="etiqueta ${c.cls}">${c.n}</span>`; } }, { l: 'Estado', k: 'estado', f: l => `<span class="etiqueta ${l.estado === 'Homologada' ? 'verde' : l.estado === 'Sem ficha' ? 'cinza' : 'lar'}">${l.estado}</span>` }],
     aoClicar: async id => { const l = linhas.find(x => x.id === id); if (l.a) R.irPara('#/avaliacao/' + l.a.id); else if (R.pode('editar')) R.novaAvaliacao(id, st.ano); }
   });
   R.grafico(R.$('#g-sad'), { type: 'bar', data: { labels: Object.keys(dist), datasets: [{ data: Object.values(dist), backgroundColor: ['#136148', '#2a9d8f', '#1f5fa8', '#b86200', '#b3261e'] }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { precision: 0 } } } } });
@@ -85,9 +85,13 @@ R.rota('/avaliacao/:id', function (el, id) {
   const desenhar = () => {
     const def0 = R.SAD[a.categoria] || R.SAD.tecnico; const def = a.soAnual && !def0.anual ? Object.assign({}, def0, { anual: true, soAnual: true }) : def0;
     const anterior = R.dados.avaliacoes.find(x => x.funcionarioId === a.funcionarioId && +x.ano === +a.ano - 1);
-    const scans = (R.dados.anexos || []).filter(x => x.funcionarioId === a.funcionarioId && x.categoria === 'Ficha de avaliação' && String(x.ano || '') === String(a.ano));
-    el.innerHTML = `<div class="cab-pagina ${def.anual ? 'sad-anual' : ''}"><div class="tit"><a href="#/avaliacao" class="mudo" style="text-decoration:none">‹ Avaliação do desempenho</a><h1>${def0.anual ? 'Ficha de Classificação Anual do Pessoal Docente' : def.soAnual ? 'Ficha de Avaliação do Desempenho (Anual)' : 'Ficha de Avaliação do Desempenho'} – ${a.ano}</h1><p>${R.esc(f.nome)} · ${R.esc(f.carreira || '')} · ${R.esc(R.local(f))}</p></div>
-     <div class="accoes"><button class="btn" id="imp-av">🖨 Imprimir Ficha</button>${pode && anterior && anterior.pontos ? '<button class="btn" id="ant-av">↺ Copiar do Ano Anterior</button>' : ''}${pode ? '<label class="btn" style="cursor:pointer">📎 Anexar ficha digitalizada<input type="file" id="scan-av" accept=".pdf,image/*" hidden></label><button class="btn perigo" id="del-av">Eliminar</button><button class="btn prim" id="grv-av">💾 Gravar</button>' : ''}</div></div>
+    const scans = (R.dados.anexos || []).filter(x => x.funcionarioId === a.funcionarioId && ((x.categoria === 'Ficha de avaliação' && String(x.ano || '') === String(a.ano)) || x.id === a.anexoOrigem));
+    // 2.20.0: o título e o cartão dizem o MODELO da ficha (anual, três períodos ou semestral)
+    const info = R.infoModeloFicha ? R.infoModeloFicha(a.categoria) : { curto: def0.nome, periodo: def.anual ? 'Anual' : 'Semestral' };
+    const suspeita = R.fichaNoModeloErrado ? R.fichaNoModeloErrado(a, f) : null;
+    el.innerHTML = `<div class="cab-pagina ${def.anual ? 'sad-anual' : ''}"><div class="tit"><a href="#/avaliacao" class="mudo" style="text-decoration:none">‹ Avaliação do desempenho</a><h1>Ficha de Avaliação ${R.esc(info.curto)} – ${a.ano}</h1><p>${R.esc(f.nome)} · ${R.esc(f.carreira || '')} · ${R.esc(R.local(f))}</p></div>
+     <div class="accoes"><button class="btn" id="imp-av">🖨 Imprimir Ficha</button>${pode && anterior && anterior.pontos ? '<button class="btn" id="ant-av">↺ Copiar do Ano Anterior</button>' : ''}${pode && scans.length ? `<button class="btn" id="refazer-av" title="Apaga as notas, comentários e datas lidas e lê a ficha anexada de novo">${R.ic('rotate-ccw', 'p')} Limpar e Refazer a Leitura</button>` : ''}${pode ? '<label class="btn" style="cursor:pointer">📎 Anexar ficha digitalizada<input type="file" id="scan-av" accept=".pdf,image/*" hidden></label><button class="btn perigo" id="del-av">Eliminar</button><button class="btn prim" id="grv-av">💾 Gravar</button>' : ''}</div></div>
+     ${suspeita ? `<div class="caixa-info aviso" id="av-suspeita">${R.ic('alert-triangle', 'p')} <b>Modelo da ficha a rever.</b> ${R.esc(suspeita.razao)}${pode ? ` <button type="button" class="btn peq prim" id="av-corrigir" style="margin-left:6px">Passar para ${R.esc(suspeita.curto)}</button>` : ''}</div>` : ''}
      ${anterior && anterior.final !== '' && anterior.final != null ? `<div class="caixa-info">Classificação obtida no ano anterior (${anterior.ano}): <b>${R.num(+anterior.final, 2)}</b> – ${(R.classificar(+anterior.final) || {}).n || ''}.</div>` : ''}
      ${scans.length ? `<div class="caixa-info">${R.ic('paperclip', 'p')} Fichas digitalizadas: ${scans.map(x => `<a href="#" data-ver-scan="${R.esc(x.id)}">${R.esc(x.nomeOriginal || x.nome || x.descricao || 'ficha')}</a>${x.id === a.anexoOrigem ? ' <span class="etiqueta verde">origem dos valores</span>' : ''} <small class="mudo">(${R.esc(String(x.criadoEm || '').replace('T', ' ').slice(0, 16))})</small>${pode ? ` <button class="btn peq" data-ler-scan="${R.esc(x.id)}">${R.ic('scan-text', 'p')} Ler a ficha</button>` : ''}`).join(' · ')}</div>` : ''}
      ${a.anexoOrigem && !scans.some(x => x.id === a.anexoOrigem) && R.porId('anexos', a.anexoOrigem) ? `<div class="caixa-info">Valores lidos da ficha <a href="#" data-ver-scan="${R.esc(a.anexoOrigem)}">${R.esc(R.porId('anexos', a.anexoOrigem).nomeOriginal || 'anexada')}</a>.</div>` : ''}
@@ -95,7 +99,7 @@ R.rota('/avaliacao/:id', function (el, id) {
       <div class="kpi"><span class="rot">Classificação final</span><span class="val" id="k-fin"></span><span class="sub" id="k-cl"></span></div>
       <div class="kpi"><span class="rot">Assiduidade registada ${a.ano}</span><span class="val" style="font-size:20px">${nFaltas} faltas · ${nAtrasos} atrasos</span><span class="sub">sugestão: assiduidade ${R.sugestaoAssiduidade(nFaltas)} · pontualidade ${R.sugestaoPontualidade(nAtrasos)}</span></div></div>
      <div class="cartao" style="margin-top:16px"><div class="form">
-      <div class="campo w4"><label>Ficha (art. 20)</label><select id="av-cat" ${pode ? '' : 'disabled'}>${Object.entries(R.SAD).map(([k, v]) => `<option value="${k}" ${k === a.categoria ? 'selected' : ''}>${v.nome}</option>`).join('')}</select></div>
+      <div class="campo w4"><label>Modelo da ficha</label><select id="av-cat" ${pode ? '' : 'disabled'}>${R.opcoesModeloFicha ? R.opcoesModeloFicha(a.categoria) : Object.entries(R.SAD).map(([k, v]) => `<option value="${k}" ${k === a.categoria ? 'selected' : ''}>${v.nome}</option>`).join('')}</select><small class="mudo" id="av-cat-info">${R.esc(info.periodo || '')}${info.fonte ? ' · ' + R.esc(info.fonte) : ''}</small></div>
       <div class="campo w2"><label>Avaliador (superior hierárquico directo)</label><input id="av-avaliador" value="${R.esc(a.avaliador || '')}"></div>
       <div class="campo w2"><label>Função do avaliador</label><input id="av-funcAval" value="${R.esc(a.funcaoAvaliador || '')}"></div>
       <div class="campo w2"><label>Data da notificação ao avaliado</label><input type="date" id="av-notif" value="${R.esc(a.dataNotificacao || '')}"></div>
@@ -112,16 +116,53 @@ R.rota('/avaliacao/:id', function (el, id) {
        <div class="sad-crit" style="font-weight:600"><span>Classificação do Grupo ${g.g} (${def.anual ? 'soma/' + g.c.length : 'média'} × ${String(g.peso).replace('.', ',')})</span><span style="text-align:center" data-g1="${gi}"></span><span style="text-align:center" data-g2="${gi}"></span><span></span></div></div>`).join('')}</div>
      <div class="grelha g2"><div class="cartao"><h3>Comentários e Desenvolvimento</h3><div class="form">
        ${[['comAval1', 'Comentários gerais do avaliador – I semestre'], ['comAvd1', 'Comentários do avaliado – I semestre'], ['comAval2', 'Comentários gerais do avaliador – II semestre'], ['comAvd2', 'Comentários do avaliado – II semestre'], ['reconhecimento', 'Reconhecimento do desempenho (verbal ou escrito, art. 12)'], ['necessidadesFormacao', 'Necessidades de formação e desenvolvimento (art. 14)'], ['recomendacoes', 'Recomendações para melhoria (art. 13)']].map(([k, l]) => `<div class="campo w6"><label>${l}</label><textarea data-t="${k}" rows="2" ${pode ? '' : 'readonly'}>${R.esc(a[k] || '')}</textarea></div>`).join('')}</div></div>
-      <div class="cartao"><h3>Homologação e Reclamação</h3><div class="form">
-       <div class="campo w3"><label>Entidade que homologa</label><input data-t="entidadeHomologacao" list="ent-hom" value="${R.esc(a.entidadeHomologacao || '')}"><datalist id="ent-hom"><option>Administrador Distrital</option><option>Secretário Permanente Distrital</option><option>Director do Serviço Distrital</option></datalist></div>
-       <div class="campo w3"><label>Data da homologação (até 31 de Março)</label><input type="date" data-t="dataHomologacao" value="${R.esc(a.dataHomologacao || '')}"></div>
+      <div class="cartao"><h3>Assinaturas, Homologação e Reclamação</h3>
+       ${a.nomeAvaliadoLido && R.nomesParecidos && !R.nomesParecidos(a.nomeAvaliadoLido, f.nome) ? `<div class="caixa-info aviso">${R.ic('alert-triangle', 'p')} O nome escrito na folha («${R.esc(a.nomeAvaliadoLido)}») não parece o de ${R.esc(f.nome)}. Confirme que a ficha é desta pessoa.</div>` : ''}
+       <div class="tabela-env"><table class="simples assin-tab"><thead><tr><th>Quem</th><th>Nome (como está na folha)</th><th>Data da assinatura</th></tr></thead><tbody>
+        <tr><td><b>Avaliado</b></td><td><input data-t="nomeAvaliadoLido" value="${R.esc(a.nomeAvaliadoLido || '')}" placeholder="${R.esc(f.nome || '')}"></td><td><input type="date" data-t="dataAssAvaliado" value="${R.esc(String(a.dataAssAvaliado || '').slice(0, 10))}"></td></tr>
+        <tr><td><b>Avaliador</b></td><td><input data-t="avaliadorAss" value="${R.esc(a.avaliador || '')}" placeholder="o mesmo do cartão acima" disabled title="Altere no campo «Avaliador» acima"></td><td><input type="date" data-t="dataAssAvaliador" value="${R.esc(String(a.dataAssAvaliador || '').slice(0, 10))}"></td></tr>
+        <tr><td><b>Quem homologa</b></td><td><input data-t="nomeHomologador" value="${R.esc(a.nomeHomologador || '')}" placeholder="nome de quem homologou"></td><td><input type="date" data-t="dataHomologacao" value="${R.esc(String(a.dataHomologacao || '').slice(0, 10))}"></td></tr></tbody></table></div>
+       <div class="form">
+       <div class="campo w3"><label>Cargo de quem homologa</label><input data-t="entidadeHomologacao" list="ent-hom" value="${R.esc(a.entidadeHomologacao || '')}"><datalist id="ent-hom"><option>Administrador Distrital</option><option>Secretário Permanente Distrital</option><option>Director do Serviço Distrital</option></datalist></div>
+       <div class="campo w3"><label>Homologação</label><div class="mudo" style="padding-top:8px">${a.dataHomologacao ? 'Homologada em ' + R.esc(R.fd(String(a.dataHomologacao).slice(0, 10))) : 'Até 31 de Março do ano seguinte'}</div></div>
        <div class="campo w6"><label>Reclamação ou recurso (art. 18)</label><textarea data-t="reclamacao" rows="2">${R.esc(a.reclamacao || '')}</textarea></div>
        <div class="campo w3"><label>Decisão da reclamação</label><input data-t="decisaoReclamacao" value="${R.esc(a.decisaoReclamacao || '')}"></div></div>
        <p class="mudo">O processo de avaliação tem carácter confidencial (art. 4, al. j). As avaliações são arquivadas no processo individual (art. 19, al. e).</p></div></div>`;
     // eventos
     el.querySelectorAll('input[data-s]').forEach(i => i.onchange = () => { let v = i.value === '' ? '' : Math.max(0, Math.min(20, +i.value)); if (v !== '' && String(v) !== i.value) i.value = v; a.pontos[i.dataset.s][i.dataset.c] = v; calcular(); });
     calcular();
-    const cat = R.$('#av-cat'); cat.onchange = async () => { if (Object.keys(a.pontos.s1).length && !await R.confirmar('Mudar a ficha apaga as pontuações já lançadas. Continuar?')) { cat.value = a.categoria; return; } lerResto(); a.categoria = cat.value; a.pontos = { s1: {}, s2: {} }; desenhar(); };
+    // 2.20.0: mudar o modelo de uma ficha CONVERTE as notas (R.converterFicha): os critérios com o mesmo
+    // sentido passam; de semestral para anual usa-se a média dos dois semestres. Nada se perde: o modelo
+    // e as notas anteriores ficam em «modeloAnterior» até gravar outra vez.
+    const mudarModelo = async (para) => {
+      if (para === a.categoria) return;
+      lerResto();
+      if (para === 'docente200') {
+        if (!await R.confirmar('A folha de 200 pontos (Docente 2002) tem outra escala (opções por indicador, três períodos): as notas actuais não passam. A ficha abre no editor próprio dessa folha. Continuar?', 'Mudar para Docente 2002')) { cat.value = a.categoria; return; }
+        return R.editarFicha200(f, a.ano, Object.assign({}, a, { categoria: 'docente200', modeloAnterior: { categoria: a.categoria, pontos: a.pontos } }));
+      }
+      const temNotas = ['s1', 's2'].some(p => Object.values(a.pontos[p] || {}).some(v => v !== '' && v != null));
+      if (temNotas && R.converterFicha) {
+        const prev = R.converterFicha(JSON.parse(JSON.stringify(a)), para);
+        if (!await R.confirmar(`Mudar de <b>${R.esc(R.nomeCurtoModelo(a.categoria))}</b> para <b>${R.esc(R.nomeCurtoModelo(para))}</b>: ${prev.passaram} nota(s) passam para o novo modelo${prev.media ? ' (média dos dois semestres)' : ''}; ${prev.ficaram} critério(s) ficam por preencher (nunca a 0). Continuar?`, 'Mudar o modelo da ficha')) { cat.value = a.categoria; return; }
+        R.converterFicha(a, para);
+      } else { a.categoria = para; a.pontos = { s1: {}, s2: {} }; }
+      desenhar(); R.aviso('Modelo mudado. Reveja as notas e carregue em «Gravar».', 'ok');
+    };
+    const cat = R.$('#av-cat'); cat.onchange = () => mudarModelo(cat.value);
+    const corr = R.$('#av-corrigir'); if (corr && suspeita) corr.onclick = () => { cat.value = suspeita.cat; mudarModelo(suspeita.cat); };
+    // 2.20.0: «Limpar e refazer» – apaga o que foi lido da folha e lê de novo (a ficha anexada fica)
+    const rf = R.$('#refazer-av'); if (rf) rf.onclick = async () => {
+      let alvo = scans.find(x => x.id === a.anexoOrigem) || (scans.length === 1 ? scans[0] : null);
+      if (!alvo) {
+        const esc = await R.modal({ titulo: 'Que Ficha Ler de Novo?', largura: 'estreito', corpo: `<p style="margin-top:0">Há ${scans.length} fichas anexadas a ${a.ano}. Escolha a que vai ser lida.</p>${scans.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="rf-x" value="${R.esc(x.id)}" ${i ? '' : 'checked'} style="width:auto;min-width:0"> ${R.esc(x.nomeOriginal || x.descricao || 'ficha')} <small class="mudo">${R.esc(String(x.criadoEm || '').slice(0, 10))}</small></label>`).join('')}`, botoes: [{ l: 'Cancelar', v: null }, { l: 'Continuar', cls: 'prim', acc: m => (m.querySelector('input[name=rf-x]:checked') || {}).value }] });
+        if (!esc || esc === true) return; alvo = scans.find(x => x.id === esc);
+      }
+      if (!alvo || !await R.confirmar(`Apagar as notas, os comentários, as datas e os nomes lidos da ficha de ${a.ano} e ler <b>${R.esc(alvo.nomeOriginal || 'a ficha anexada')}</b> de novo? A ficha anexada não é apagada; nada fica gravado até carregar em «Gravar».`, 'Limpar e refazer a leitura', 'perigo', 'Limpar e Ler de Novo')) return;
+      lerResto(); if (R.limparLeituraFicha) R.limparLeituraFicha(a); else { a.pontos = { s1: {}, s2: {} }; a.s1 = a.s2 = a.final = ''; }
+      desenhar();
+      const b = el.querySelector(`[data-ler-scan="${CSS.escape(alvo.id)}"]`); if (b) b.click();
+    };
     R.$('#av-inf').onchange = e => { lerResto(); a.periodoInferior = e.target.checked; desenhar(); };
     const an1 = R.$('#av-anual'); if (an1) an1.onchange = e => { lerResto(); a.soAnual = e.target.checked; if (a.soAnual) a.pontos.s2 = {}; desenhar(); };
     el.querySelectorAll('#plano [data-p]').forEach(i => i.onchange = () => { a.plano[+i.closest('tr').dataset.i][i.dataset.p] = i.value; });
@@ -138,9 +179,16 @@ R.rota('/avaliacao/:id', function (el, id) {
       try {
         const r = await R.lerFichaAnexada({ anexo: x, categoria: a.categoria, ano: a.ano, soAnual: !!a.soAnual });
         if (!r) return;
+        // 2.20.0: folha trocada → as notas passam para o modelo certo da carreira (como na extracção em lote)
+        const escF = R._ultimaEscolhaFicha || {};
+        if (escF.converterPara && r.categoria && escF.converterPara !== r.categoria && R.converterPontos) {
+          ['s1', 's2'].forEach(p => { if (r.notas[p]) r.notas[p] = R.converterPontos(r.categoria, escF.converterPara, r.notas[p]).pontos; });
+          r.categoria = escF.converterPara;
+        }
+        if (r.categoria === 'docente200') { R.aviso('Esta folha é a de 200 pontos (Docente 2002): abra-a no editor próprio («Folha antiga (200 pontos)» no separador Avaliações do funcionário).', 'aviso'); return; }
         if (r.categoria !== a.categoria) { a.categoria = r.categoria; a.pontos = { s1: {}, s2: {} }; }
         ['s1', 's2'].forEach(p => { if (r.notas[p]) Object.assign(a.pontos[p], r.notas[p]); });
-        Object.entries(r.campos).forEach(([k, v]) => { if (v) a[k] = v; });
+        Object.entries(r.campos).forEach(([k, v]) => { if (v && k !== '_duvidas') a[k] = v; });
         a.anexoOrigem = x.id; a.lidoDaFichaEm = r.lidoEm || R.agoraISO();
         desenhar(); R.aviso('Valores lidos da ficha. Reveja-os e carregue em «Gravar».', 'ok');
       } catch (e) { R.erro(e); }
@@ -150,7 +198,7 @@ R.rota('/avaliacao/:id', function (el, id) {
   };
   const lerResto = () => {
     a.avaliador = (R.$('#av-avaliador') || {}).value || a.avaliador || ''; a.funcaoAvaliador = (R.$('#av-funcAval') || {}).value || a.funcaoAvaliador || ''; a.dataNotificacao = (R.$('#av-notif') || {}).value || '';
-    el.querySelectorAll('[data-t]').forEach(t => a[t.dataset.t] = t.value);
+    el.querySelectorAll('[data-t]').forEach(t => { if (!t.disabled) a[t.dataset.t] = t.value; });
     el.querySelectorAll('#plano tr[data-i]').forEach(tr => tr.querySelectorAll('[data-p]').forEach(i => a.plano[+tr.dataset.i][i.dataset.p] = i.value));
   };
   desenhar();

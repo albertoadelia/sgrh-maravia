@@ -138,9 +138,9 @@
       const r = await R.modal({ titulo: 'Ver antes de decidir', largura: 'largo',
         corpo: `<p class="mudo" style="margin-top:0">Eliminado em ${R.esc(R.fdh ? R.fdh(det.data) : det.data)} por <b>${R.esc(det.utilizador || '')}</b>. Veja o conteúdo e decida: repor, eliminar definitivamente, ou deixar ficar (sai sozinho ao fim de 30 dias).</p>
           ${temDoc ? `<div class="rec-previa"><div class="rec-papel">${R.sanitizarHTML ? R.sanitizarHTML(reg.html) : R.esc(reg.html)}</div></div>` : ''}
-          ${temFic ? `<p><button type="button" class="btn" id="rec-fic">${R.ic('eye', 'p')} Pré-visualizar o ficheiro «${R.esc(reg.nomeOriginal || reg.ficheiro)}»</button></p>` : ''}
+          ${temFic ? `<p><button type="button" class="btn" id="rec-fic">${R.ic('eye', 'p')} Abrir o Ficheiro «${R.esc(reg.nomeOriginal || reg.ficheiro)}»</button></p>` : ''}
           <table class="tab"><tbody>${campos.map(([k, v]) => `<tr><th style="width:34%">${R.esc(rotulo(k))}</th><td>${R.esc(valorLegivel(k, v).slice(0, 400))}</td></tr>`).join('')}</tbody></table>`,
-        aoAbrir: m => { const bf = m.querySelector('#rec-fic'); if (bf) bf.onclick = () => R.verFicheiro('/anexos/' + reg.ficheiro, reg.nomeOriginal || reg.ficheiro); },
+        aoAbrir: m => { const bf = m.querySelector('#rec-fic'); if (bf) { const url = '/api/reciclagem/ficheiro?' + new URLSearchParams({ colecao, id, data: det.data || data }).toString(); bf.onclick = () => R.verFicheiro(url, reg.nomeOriginal || reg.ficheiro); setTimeout(() => bf.click(), 120); } }, // 2.20.0 (5.1): abre logo o próprio ficheiro (o «/anexos/» só serve registos vivos)
         botoes: [{ l: 'Fechar', v: null }].concat(R.ehMaximo && R.ehMaximo() ? [{ l: 'Eliminar Definitivamente', cls: 'perigo', v: 'elim' }] : []).concat([{ l: 'Repor', cls: 'prim', v: 'rep' }]) });
       const alvo = r === 'rep' ? t.querySelector(`button[data-rep="${CSS.escape(b.dataset.ver)}"]`) : r === 'elim' ? t.querySelector(`button[data-elim="${CSS.escape(b.dataset.ver)}"]`) : null;
       if (alvo) alvo.click();

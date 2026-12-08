@@ -101,9 +101,7 @@ R.rota('/carreira', function (el) {
     const bw = R.$('#mud-word'); if (bw) bw.onclick = async () => {
       const it = [...plano.values()].sort((a, b) => a.ano - b.ano || a.nome.localeCompare(b.nome)); const pa = porAno();
       const html = `<h1>Plano de Mudanças e Conversões de Carreira</h1><p>Elaborado em ${R.extenso(R.hoje())} pelo SGRH-Marávia. Impacto orçamental por ano: ${Object.keys(pa).sort().map(a => a + ': ' + pa[a].n + ' acto(s)').join(' · ') || 'nenhum acto no plano'}.</p><table><tr><th>Ano</th><th>Nome</th><th>Acto</th><th>Carreira actual</th><th>Carreira de destino</th><th>Novo nível</th><th class="num">Diferença mensal (MT)</th><th class="num">Impacto anual com o 13.º (MT)</th></tr>${it.map(x => `<tr><td>${x.ano}</td><td>${R.esc(x.nome)}</td><td>${R.esc(x.acto)}</td><td>${R.esc(x.de)}</td><td>${R.esc(x.para)}</td><td>${R.esc(x.novaPos)}</td><td style="text-align:right">${Math.round((x.dif || 0) * 100) / 100}</td><td style="text-align:right">${Math.round((x.dif > 0 ? x.dif : 0) * 1300) / 100}</td></tr>`).join('')}</table><p class="mudo">Mudança de carreira: mesma família, por habilitação. Conversão de carreira: outra carreira pelas funções que de facto exerce. Confirme com o Decreto n.º 36/2025.</p>`;
-      const blob = await R.htmlParaDocx(html, { titulo: 'Plano de mudanças e conversões de carreira', assunto: 'Plano de carreiras – impacto orçamental', palavras: 'carreiras; plano; TSU; SDEJT; Marávia', categoria: 'Planificação' });
-      R.baixar('Plano-de-mudancas-de-carreira.docx', blob, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      R.aviso('Plano em Word preparado.', 'ok');
+      await R.baixarWord('Plano-de-mudancas-de-carreira', html, 'Plano de mudanças e conversões de carreira', { assunto: 'Plano de carreiras – impacto orçamental', palavras: 'carreiras; plano; TSU; SDEJT; Marávia', categoria: 'Planificação' }); // 2.20.0: pré-visualização antes de guardar
     };
   } else if (st.sep === 'impacto') {
     const tem = Object.keys(R.cfg.tabelaSalarial || {}).length;

@@ -48,6 +48,9 @@
       await R.carregarPdfJs();
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
       cvs.paginasPdf = pdf.numPages;
+      // 2.20.0: fichas com 7–8 páginas lêem-se TODAS; com muitas páginas reduz-se a resolução para não
+      // esgotar a memória do aparelho (cada página a 2200 px ocupa ~27 MB)
+      if (pdf.numPages > 8) larg = Math.min(larg, 1600);
       for (let i = 1; i <= Math.min(pdf.numPages, max); i++) {
         try {
           const pg = await pdf.getPage(i); const v0 = pg.getViewport({ scale: 1 }); const esc = Math.min(3, larg / v0.width);
@@ -395,7 +398,8 @@
     const blob = await R.obterBlob('/anexos/' + ctx.anexo.ficheiro);
     if (!blob.name) try { Object.defineProperty(blob, 'name', { value: ctx.anexo.nomeOriginal || ctx.anexo.ficheiro }); } catch (e) { }
     R.aviso('A preparar a ficha…');
-    const pags = await R.paginasDeFicheiro(blob, 4, 2200);
+    const pags = await R.paginasDeFicheiro(blob, 20, 2200); // 2.20.0: todas as páginas (antes só 4)
+    if (pags.paginasPdf > 20) R.aviso(`O PDF tem ${pags.paginasPdf} páginas; lêem-se as primeiras 20.`, 'aviso');
     // 2.14.3 (102): ANTES da leitura, o utilizador escolhe o modelo da ficha (a proposta por omissão
     // depende do ANO AVALIADO e da carreira, não da data de hoje) – resolve «não encontrou campos
     // para a classificação 2017»: com o modelo antigo escolhido, os campos dessa ficha existem.
@@ -470,7 +474,8 @@
     const textos = cat === 'docente200' ? [['observacoes', 'Observações'], ['despacho', 'Despacho']]
       : anualSig ? [['comAvd1', 'Comentários gerais do avaliado'], ['comAval1', 'Comentários gerais do avaliador'], ['recomendacoes', 'Recomendações para a melhoria do desempenho']]
       : [['comAval1', 'Comentários do avaliador – I semestre'], ['comAvd1', 'Comentários do avaliado – I semestre'], ['comAval2', 'Comentários do avaliador – II semestre'], ['comAvd2', 'Comentários do avaliado – II semestre'], ['reconhecimento', 'Reconhecimento do desempenho'], ['necessidadesFormacao', 'Necessidades de formação'], ['recomendacoes', 'Recomendações']];
-    const extras = [['avaliador', 'Nome do avaliador'], ['funcaoAvaliador', 'Função do avaliador'], ['dataAssAvaliado', 'Data da assinatura do avaliado'], ['dataAssAvaliador', 'Data da assinatura do avaliador'], ['entidadeHomologacao', 'Quem homologou (cargo)'], ['dataHomologacao', 'Data da homologação'], ['carimbo', 'Tem carimbo (sim/não)'], ['classificacaoEscrita', 'Classificação final escrita na folha']];
+    // 2.20.0: as TRÊS pessoas da folha – avaliado, avaliador e quem homologa – com o nome e a data de cada assinatura
+    const extras = [['avaliador', 'Nome do avaliador'], ['funcaoAvaliador', 'Função do avaliador'], ['nomeAvaliadoLido', 'Nome do avaliado (como está escrito na folha)'], ['dataAssAvaliado', 'Data da assinatura do avaliado'], ['dataAssAvaliador', 'Data da assinatura do avaliador'], ['nomeHomologador', 'Nome de quem homologou'], ['entidadeHomologacao', 'Cargo de quem homologou'], ['dataHomologacao', 'Data da homologação'], ['carimbo', 'Tem carimbo (sim/não)'], ['classificacaoEscrita', 'Classificação final escrita na folha']];
     R.aviso('A ler os recortes da ficha…');
     try {
       for (const z of zonas) {
@@ -501,9 +506,18 @@
     let recalc = null;
     try { if (cat === 'docente200') { let t = 0, n = 0; mod.criterios.forEach(c => { const vs = mod.periodos.map(p => notas[p][c.k]).filter(v => v != null); if (vs.length) { t += vs.reduce((a, b) => a + b, 0) / vs.length; n++; } }); if (n) recalc = R.num(t, 1) + ' pontos'; }
       else if (R.calcSAD && R.SAD[cat] && R.SAD[cat].grupos) { const x = R.calcSAD(cat, notas.s1 || {}); if (x && x.total) recalc = R.num(x.total, 2) + (x.completo ? '' : ' (incompleta)'); } } catch (e) { }
+    // 2.20.0: conferência LADO A LADO – a folha à esquerda (rolagem e zoom), os critérios e as datas à
+    // direita; no telemóvel, empilhado (folha em cima). As páginas mostram-se a partir das imagens já feitas.
+    const urlsFolha = [];
+    for (const cv of pags) { try { const bl = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85)); if (bl) urlsFolha.push(URL.createObjectURL(bl)); } catch (e) { } }
     const r = await R.modal({
-      titulo: 'Confirmar o que foi Lido', largura: 'mlargo', corpo: `
-        <p class="mudo" style="margin-top:0">Lido em ${R.esc(String(quando || '').replace('T', ' às ').slice(0, 19))}. Confira cada valor com a ficha original – os campos a laranja são incertos ou estão fora do permitido. Nada é gravado até carregar em «Gravar» na ficha.</p>
+      titulo: 'Confirmar o que foi Lido', largura: 'enorme', corpo: `<div class="conf-lado">
+        <section class="conf-folha" aria-label="Folha original">
+          <div class="conf-folha-barra"><button type="button" class="btn peq" data-zoom="-1" title="Afastar">${R.ic('zoom-out', 'p')}</button><span class="conf-zoom" aria-live="polite">100%</span><button type="button" class="btn peq" data-zoom="1" title="Aproximar">${R.ic('zoom-in', 'p')}</button><button type="button" class="btn peq" data-zoom="0" title="Ajustar à largura">${R.ic('maximize', 'p')} Ajustar</button><small class="mudo">${pags.length} página(s)</small></div>
+          <div class="conf-folha-rolo" tabindex="0">${urlsFolha.map((u, i) => `<figure><img src="${u}" alt="Página ${i + 1} da ficha"><figcaption>Página ${i + 1}</figcaption></figure>`).join('')}</div>
+        </section>
+        <section class="conf-dados">
+        <p class="mudo" style="margin-top:0">Lido em ${R.esc(String(quando || '').replace('T', ' às ').slice(0, 19))}. Confira cada valor com a folha à esquerda – os campos a laranja são incertos ou estão fora do permitido. Nada é gravado até carregar em «Gravar» na ficha.</p>
         <div class="form"><div class="campo w2"><label>Modelo</label><input value="${R.esc((R.SAD[cat] || {}).nome || cat)}" readonly></div>
           <div class="campo w2"><label>Ano</label><input type="number" id="lc-ano" value="${R.esc(det.ano || ctx.ano || '')}"></div>
           <div class="campo w2"><label>Período</label><input value="${R.esc(mod.rotPer.join(' · '))}" readonly></div>
@@ -515,7 +529,15 @@
         ${det.modelo && det.modelo !== cat ? `<div class="caixa-info aviso">O texto impresso sugere o modelo «${R.esc((R.SAD[det.modelo] || {}).nome || det.modelo)}». Se for esse, mude a ficha para esse modelo e leia de novo.</div>` : ''}
         <div class="tabela-env"><table class="tab"><thead><tr><th>Critério</th>${mod.rotPer.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>
           ${mod.criterios.map(c => `<tr><td>${R.esc(c.t)} <small class="mudo">(máx. ${c.max})</small></td>${mod.periodos.map(p => cel(p, c)).join('')}</tr>`).join('')}</tbody></table></div>
-        <div class="form">${textos.map(([k, l]) => `<div class="campo w3"><label>${l}</label><textarea data-tx="${k}" rows="2">${R.esc(campos[k] || '')}</textarea></div>`).join('')}</div>`,
+        <div class="form">${textos.map(([k, l]) => `<div class="campo w6"><label>${l}</label><textarea data-tx="${k}" rows="2">${R.esc(campos[k] || '')}</textarea></div>`).join('')}</div>
+        </section></div>`,
+      aoAbrir: m => {
+        const rolo = m.querySelector('.conf-folha-rolo'); const ind = m.querySelector('.conf-zoom'); let z = 1;
+        const aplicar = () => { rolo.style.setProperty('--zoom', z); ind.textContent = Math.round(z * 100) + '%'; };
+        m.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => { const d = +b.dataset.zoom; z = d === 0 ? 1 : Math.max(0.5, Math.min(3, Math.round((z + d * 0.25) * 100) / 100)); aplicar(); });
+        rolo.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); z = Math.max(0.5, Math.min(3, z + (e.deltaY < 0 ? 0.1 : -0.1))); aplicar(); }, { passive: false });
+        aplicar();
+      },
       botoes: [{ l: 'Cancelar', v: null }, { l: 'Aplicar à Ficha', cls: 'prim', acc: m => {
         const out = { categoria: cat, ano: m.querySelector('#lc-ano').value, notas: {}, campos: {}, anexoOrigem: ctx.anexo.id, lidoEm: quando };
         mod.periodos.forEach(p => out.notas[p] = {});
@@ -528,6 +550,7 @@
         return out;
       } }]
     });
+    setTimeout(() => urlsFolha.forEach(u => URL.revokeObjectURL(u)), 1000);
     return r && r !== true ? r : null;
   };
 

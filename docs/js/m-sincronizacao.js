@@ -127,9 +127,16 @@ R.rota('/sincronizacao', async function (el) {
       const vp = e.versaoPrograma || R.versao, vs = e.versaoScript || '';
       const coerente = e.pacoteCoerente !== false && (!vs || vs === vp || R.scriptCompativel(e.protocoloScript || vs)); // 2.14.9: versões compatíveis
       const semResposta = e.configurada && !vs;
-      pc.innerHTML = `<div class="estado-sync"><div><small>${window.SGRH_WEB ? 'Esta versão Web' : 'Este programa'}</small><b>${R.esc(vp)}</b></div><div><small>Script da nuvem</small><b>${vs ? R.esc(vs) : 'sem resposta'}</b></div><div><small>Web publicada</small><b>${R.esc(R.versao)}</b></div><div><small>Pacote</small><b>${coerente && !semResposta ? '<span class="etiqueta verde">coerente</span>' : '<span class="etiqueta verm">incoerente</span>'}</b></div></div>
+      pc.innerHTML = `<div class="estado-sync"><div><small>${window.SGRH_WEB ? 'Esta versão Web' : 'Este programa'}</small><b>${R.esc(vp)}</b></div><div><small>Script da nuvem</small><b>${vs ? R.esc(vs) : 'sem resposta'}</b></div><div><small>Web publicada</small><b id="sy-web-pub">${window.SGRH_WEB ? R.esc(R.versao) : '<span class="mudo">a confirmar…</span>'}</b></div><div><small>Pacote</small><b>${coerente && !semResposta ? '<span class="etiqueta verde">coerente</span>' : '<span class="etiqueta verm">incoerente</span>'}</b></div></div>
         ${!coerente ? `<div class="caixa-info aviso">O script da nuvem é de outra versão${vs ? ' (' + R.esc(vs) + ')' : ''} – actualize-o com o código desta versão: <b>Ligação › Código do Script › Copiar Código</b> (traz o SEGREDO e o NOTIFICAR já preenchidos), cole no editor do Apps Script depois de o esvaziar (Ctrl+A, apagar, colar uma só vez) e faça Implementar › Nova versão. Depois sincronize.</div>` : ''}
         ${semResposta && coerente ? '<p class="mudo">O script ainda não respondeu com a versão (pedidos desta sessão); sincronize para a conferir.</p>' : ''}`;
+      // 2.20.0 (7.2): no programa, a «Web publicada» é a versão REAL do site (antes mostrava a deste programa)
+      if (!window.SGRH_WEB && R.pode('admin')) R.api('/api/versao-web/publicada').then(o => {
+        const b = R.$('#sy-web-pub'); if (!b) return;
+        if (!o || !o.versao) { b.innerHTML = `<span class="mudo" title="${R.esc((o && o.erro) || '')}">não confirmada</span>`; return; }
+        b.textContent = o.versao;
+        if (o.versao !== vp) pc.insertAdjacentHTML('beforeend', `<div class="caixa-info aviso">A Web publicada ainda é a <b>${R.esc(o.versao)}</b> e este programa é a <b>${R.esc(vp)}</b>. Publique a pasta do site desta versão (Sincronização › Versão Web › Preparar a Pasta do Site) e envie-a para o GitHub Pages; em 1 a 2 minutos o site muda e os navegadores recebem o aviso «Nova versão – Actualizar».</div>`);
+      }).catch(() => { const b = R.$('#sy-web-pub'); if (b) b.innerHTML = '<span class="mudo">não confirmada</span>'; });
     }
     if (adm) { const dg = R.$('#sy-diag'); if (dg) dg.onclick = () => R.diagnosticoNuvem(); }
     if (and.activa) setTimeout(() => { if (R.$('#sy-est')) desenharEstado(); }, 2000);

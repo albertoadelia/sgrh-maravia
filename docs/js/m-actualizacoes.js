@@ -6,6 +6,22 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.20.0', d: '2026-12-09', novidades: [
+      'Fichas de avaliação: o editor mostra o modelo (SIGEDAP anual, Docente 2002 em três períodos, SAD 2026 semestral só a partir de 2027); mudar o modelo converte as notas e pode desfazer-se; as fichas que ficaram no modelo semestral antes de 2027 são assinaladas e corrigem-se uma a uma ou em lote.',
+      'Leitura das fichas: todas as páginas (antes só 4), os nomes e as datas do avaliado, do avaliador e de quem homologa, conferência lado a lado (folha à esquerda, notas à direita) e «Limpar e refazer a leitura». «Extrair Fichas Anexadas» mostra cada ficha antes de a ler e faz o balanço no fim. O assistente aceita PDF.',
+      'Portal do Funcionário: entram também os Transferidos e os Aposentados (com o mesmo controlo por BI e código); para os Falecidos, o Portal pede aos familiares que se dirijam à Repartição de Recursos Humanos. Botões «Voltar» e «Iniciar sessão», estado do processo e anexos para ver e descarregar.',
+      'Avisos que levam ao sítio certo (por exemplo, aos pedidos para repor a palavra-passe) e Centro de Notificações redesenhado, agrupado por dia, com filtros e botão «Abrir». E-mails com o desenho do SGRH (actualize o script da nuvem para a 2.20.0).',
+      '«Publicar uma Versão Nova»: o envio continua num cartão no canto, sem prender a janela. Botão «Entrar com o Google» com o desenho do programa.',
+      'Windows Hello: o botão «Desbloquear com Windows Hello» volta a aparecer no ecrã de bloqueio (a causa era o próprio bloqueio recusar a pergunta). Fotografias da instituição (até 5) no ecrã de entrada e de bloqueio.',
+      'Reciclagem: abre o próprio ficheiro apagado. Pré-visualização antes de guardar Word e PDF em todo o lado. Word com páginas largas sem cortes; Excel com rolagem horizontal e separadores das folhas em baixo.',
+      '«Documentos Emitidos» no menu. Remunerações: atalhos na ficha para emitir recibo, declaração de rendimentos, extracto e declaração para crédito; impacto orçamental ao longo do tempo (mês de efeito, 13.º proporcional, horizonte).',
+      'Web: Remunerações já aparecem nas contas criadas ou editadas na Web; a Biblioteca abre os documentos com nomes acentuados; o site actualiza-se sozinho (sem ficar preso na versão antiga); a Coerência do Pacote lê a versão realmente publicada; Cópias de Segurança explicadas.',
+      'Mensagens: as imagens enviadas pelo computador passam a abrir na Web (chave compatível) e as que ficaram por enviar seguem na sincronização seguinte.',
+      'Ajuda: visita guiada sobre o próprio ecrã na primeira entrada; marca «Novo» no menu nas páginas que mudaram desde a sua última entrada; Guião do Utilizador com capítulos e imagens novos.',
+      'Pesquisa do topo redesenhada: funcionários, escolas e páginas em grupos, a parte encontrada realçada, teclado (↑ ↓ Enter Esc) e pesquisas recentes. Animações discretas nas listas e nos separadores (desligam-se com «Reduzir animações»).'
+    ]
+  },
+  {
     v: '2.19.0', d: '2026-12-08', novidades: [
       'Ecrã de bloqueio: desbloquear com a palavra-passe, o PIN deste aparelho, o Windows Hello ou a conta Google associada (a confirmação do Google só serve para a mesma conta, uma vez, durante 5 minutos).',
       'Bloqueio programado a horas certas (Configuração › Segurança da Sessão, por exemplo 12:30, 15:30), além do bloqueio por inactividade (30 minutos por omissão) e do cadeado/Ctrl+L.',

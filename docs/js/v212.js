@@ -131,11 +131,11 @@
         <button type="button" class="vis2-b fechar" data-a="fechar" title="Fechar (Esc)">${R.ic('x', 'p')}</button></div>
       <div class="vis2-area" id="vis2-area"><div class="vis2-esp">${R.ic('loader', 'roda')} A abrir…</div></div>`;
     document.body.appendChild(v); R.iconizar && R.iconizar(v); requestAnimationFrame(() => v.classList.add('aberto'));
-    const area = v.querySelector('#vis2-area'); let zoom = 1, redesenhar = null;
+    const area = v.querySelector('#vis2-area'); let zoom = 1, redesenhar = null, ajustar = null; // 2.20.0: «ajustar» = caber na largura (Word e Excel)
     const fechar = () => { v.classList.remove('aberto'); document.removeEventListener('keydown', tecla, true); setTimeout(() => v.remove(), 200); };
     const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=')) { e.preventDefault(); mudarZoom('+'); } if ((e.ctrlKey || e.metaKey) && e.key === '-') { e.preventDefault(); mudarZoom('-'); } };
     document.addEventListener('keydown', tecla, true);
-    const mudarZoom = d => { zoom = d === '0' ? 1 : Math.min(4, Math.max(0.4, zoom * (d === '+' ? 1.2 : 1 / 1.2))); v.querySelector('#vis2-z').textContent = Math.round(zoom * 100) + '%'; redesenhar && redesenhar(); };
+    const mudarZoom = d => { zoom = d === '0' ? (ajustar ? ajustar() : 1) : Math.min(4, Math.max(0.4, zoom * (d === '+' ? 1.2 : 1 / 1.2))); v.querySelector('#vis2-z').textContent = Math.round(zoom * 100) + '%'; redesenhar && redesenhar(); };
     v.querySelectorAll('[data-z]').forEach(b => b.onclick = () => mudarZoom(b.dataset.z));
     v.querySelector('[data-a="fechar"]').onclick = fechar;
     v.querySelector('[data-a="baixar"]').onclick = () => transferir(baixar, nome);
@@ -184,6 +184,12 @@
           area.innerHTML = '<div class="vis2-docx"></div>';
           try { await window.docx.renderAsync(buf, area.querySelector('.vis2-docx'), null, { className: 'docxp', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, useBase64URL: true, experimental: true });
             const pg = v.querySelector('#vis2-pag'); const n = area.querySelectorAll('section.docxp').length; if (pg && n) pg.textContent = n + (n === 1 ? ' página' : ' páginas');
+            // 2.20.0 (5.3): folhas largas (ex.: SIGEDAP de Chefia, em paisagem) cabem: zoom e «ajustar à largura»
+            const dv = area.querySelector('.vis2-docx'); v.querySelector('.vis2-gr').style.visibility = '';
+            const largMax = () => Math.max(0, ...Array.from(dv.querySelectorAll('section.docxp')).map(x => x.offsetWidth));
+            redesenhar = () => { dv.style.zoom = zoom; };
+            ajustar = () => { const lm = largMax(); return lm > 0 ? Math.min(1, (area.clientWidth - 28) / lm) : 1; };
+            if (largMax() > area.clientWidth - 28) mudarZoom('0');
           } catch (e2) { area.innerHTML = `<div class="vis2-papel"><div class="vis-doc">${await R.docxParaHTML(buf)}</div></div>`; }
         } else if (ext === 'docx') area.innerHTML = `<div class="vis2-papel"><div class="vis-doc">${await R.docxParaHTML(buf)}</div></div>`;
         else if (ext === 'doc') {
@@ -200,8 +206,10 @@
         }
         else if (['xlsx', 'xls', 'ods', 'csv'].includes(ext) && window.XLSX) {
           const wb = XLSX.read(buf, { type: 'array' });
-          area.innerHTML = `<div class="vis2-papel largo"><div class="vis-abas">${wb.SheetNames.map((n, i) => `<button type="button" class="btn peq ${i ? '' : 'prim'}" data-aba="${i}">${R.esc(n)}</button>`).join('')}</div><div class="vis-tab"></div></div>`;
-          const mostrar = i => { area.querySelector('.vis-tab').innerHTML = R.sanitizarHTML(XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false })).replace(/<table/, '<table class="simples"'); area.querySelectorAll('[data-aba]').forEach(b => b.classList.toggle('prim', +b.dataset.aba === i)); }; // 2.14.5 (auditoria B): HTML da biblioteca externa passa sempre pela sanitização central
+          area.classList.add('com-xls'); v.querySelector('.vis2-gr').style.visibility = ''; // 2.20.0 (5.4): rolagem horizontal à vista e separadores das folhas em baixo
+          area.innerHTML = `<div class="vis2-xls"><div class="vis-tab" tabindex="0"></div><div class="vis-abas xls-abas" role="tablist" aria-label="Folhas">${wb.SheetNames.map((n, i) => `<button type="button" role="tab" class="xls-aba ${i ? '' : 'prim'}" data-aba="${i}" aria-selected="${!i}">${R.ic('table', 'p')} ${R.esc(n)}</button>`).join('')}<span class="xls-info mudo" id="xls-info"></span></div></div>`;
+          redesenhar = () => { const t = area.querySelector('.vis-tab table'); if (t) t.style.zoom = zoom; };
+          const mostrar = i => { area.querySelector('.vis-tab').innerHTML = R.sanitizarHTML(XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]], { editable: false })).replace(/<table/, '<table class="simples"'); area.querySelectorAll('[data-aba]').forEach(b => { b.classList.toggle('prim', +b.dataset.aba === i); b.setAttribute('aria-selected', +b.dataset.aba === i); }); const rf = wb.Sheets[wb.SheetNames[i]]['!ref']; const inf = area.querySelector('#xls-info'); if (inf) inf.textContent = rf ? 'Células ' + rf : ''; redesenhar && redesenhar(); area.querySelector('.vis-tab').scrollTo(0, 0); }; // 2.14.5 (auditoria B): HTML da biblioteca externa passa sempre pela sanitização central
           area.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => mostrar(+b.dataset.aba)); mostrar(0);
         } else if (['txt', 'md', 'json', 'log', 'xml'].includes(ext) || /^text\/plain/.test(tipo || '')) area.innerHTML = `<div class="vis2-papel"><pre class="vis-txt">${R.esc(new TextDecoder().decode(buf).slice(0, 400000))}</pre></div>`;
         else area.innerHTML = `<div class="vis2-esp">${R.ic('file', 'g')}<p>Este tipo de ficheiro (.${R.esc(ext || '?')}) não tem pré-visualização.<br>Use «Guardar uma Cópia» para o abrir no programa próprio.</p></div>`;

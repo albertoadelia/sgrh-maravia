@@ -139,7 +139,7 @@
     const r = depoisAnt && depoisAnt.apply(this, arguments);
     if (!WEB() && R.eu && R.eu.perfil === 'Administrador') setTimeout(async () => {
       const l = await lerPedidos();
-      if (l.length) R.aviso(`${l.length} pedido(s) para repor a palavra-passe (${l.slice(0, 3).map(p => p.utilizador).join(', ')}${l.length > 3 ? '…' : ''}). Veja em Utilizadores.`, 'aviso');
+      if (l.length) R.aviso(`${l.length} pedido(s) para repor a palavra-passe (${l.slice(0, 3).map(p => p.utilizador).join(', ')}${l.length > 3 ? '…' : ''}). Clique para os ver.`, 'aviso', { ir: '#/utilizadores', alvo: '#rep-pedidos', titulo: 'Pedidos para repor a palavra-passe', tipoNotif: 'senha', botao: 'Ver os pedidos' });
     }, 2500);
     return r;
   };

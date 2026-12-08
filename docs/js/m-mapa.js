@@ -107,7 +107,8 @@ R.mapaCartao = async function (el, op = {}) {
   leg.addTo(mapa);
   const alvo = g.distrito ? L.geoJSON(g.distrito).getBounds() : (limites ? limites.getBounds() : null);
   if (alvo && alvo.isValid()) mapa.fitBounds(alvo, { padding: [12, 12], animate: false }); else mapa.setView([-14.9, 32.2], 8, { animate: false });
-  setTimeout(() => mapa.invalidateSize(), 200);
+  // 2.20.0: só se o mapa ainda estiver na página (mudar de página em menos de 200 ms dava «_leaflet_pos»)
+  setTimeout(() => { if (el.isConnected && R.mapaActivo === mapa) try { mapa.invalidateSize(); } catch (e) { } }, 200);
   return { mapa, g, funcArea, valores, comCoord, fc };
 };
 
@@ -195,7 +196,7 @@ R.localizarEscolas = async function () {
         R.aviso(`${u.nome}: posição gravada${pa ? ' · posto ' + u.postoAdministrativo : ''}.`, 'ok'); desenharLista();
       };
       desenharLista(); if (sel) escolher(sel);
-      setTimeout(() => mapa.invalidateSize(), 250);
+      setTimeout(() => { if (m.isConnected) try { mapa.invalidateSize(); } catch (e) { } }, 250);
     }
   });
   if (mapa) mapa.remove();

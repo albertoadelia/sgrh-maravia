@@ -21,7 +21,7 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.19.0';
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.20.0';
   /* 2.16.0 (7.1 – causa da «Sessão expirada» no computador): a sonda corria UMA vez; se o programa não
      respondesse nesse instante (ex.: a versão anterior a fechar, o computador a acordar), o motor da Web
      ligava-se DENTRO do programa e passava a responder «Sessão expirada» a abrir e a extrair documentos,
@@ -80,8 +80,18 @@
   /* 2.14.1 (pedido 1) – catálogo da Biblioteca igual ao do programa (handlers.go › catalogoBiblioteca).
      Passou para o nível do módulo: estava dentro do bloco de sincronização e o pedido /api/biblioteca
      não o alcançava («catalogoBibWeb is not defined»). */
+  /* 2.20.0 (5.5): no Windows os nomes não distinguem maiúsculas e os acentos podem vir decompostos (NFD);
+     o catálogo e a nuvem podem diferir nisso. Procura-se primeiro o nome exacto e depois o equivalente. */
+  const normChave = k => String(k || '').normalize('NFC').toLowerCase().split(String.fromCharCode(92)).join('/');
+  const entradaFlex = (ent, k) => {
+    if (!ent || !k) return null;
+    const e = ent[k]; if (e && !e.apagado) return e;
+    const n = normChave(k);
+    for (const x of Object.keys(ent)) if (!ent[x].apagado && normChave(x) === n) return ent[x];
+    return e || null;
+  };
   const catalogoBibWeb = (cat, arr, ent) => {
-    const presente = rel => { const e = rel && ent['biblioteca/' + rel]; return !!(e && !e.apagado); };
+    const presente = rel => { const e = rel && entradaFlex(ent, 'biblioteca/' + rel); return !!(e && !e.apagado); };
     const extra = {}, sub = {}, apagados = new Set();
     arr.forEach(d => {
       if (d.apagado) apagados.add(String(d.apagado).toLowerCase()); if (d.reposto) apagados.delete(String(d.reposto).toLowerCase());
@@ -501,7 +511,9 @@
         if (!d || !destinatarioMsg(d) || !a) { const e = new Error('Anexo inexistente.'); e.st = 404; throw e; }
         if (a.expirado === true || (a.expira && String(a.expira) < agora().slice(0, 10))) { const e = new Error('Este anexo já não está disponível (passou o prazo de guarda).'); e.st = 410; throw e; }
         if (!a.obj) { const e = new Error('O anexo ainda não chegou à nuvem: o computador de onde foi enviado tem de sincronizar.'); e.st = 404; throw e; }
-        const cif = await obterObjecto(a.obj, a.partes);
+        // 2.20.0 (7.4): os computadores com versões anteriores cifravam o envelope com a chave-mestra,
+        // que a Web não tem – explicar em vez de «danificado»
+        let cif; try { cif = await obterObjecto(a.obj, a.partes); } catch (e0) { if (a.ck === 'g' || /inexistente/.test(e0.message || '')) throw e0; const e = new Error('Este anexo foi enviado por um computador com uma versão anterior à 2.20.0 e só abre nesse computador (ou depois de o reenviar).'); e.st = 409; throw e; }
         return new Blob([await decifrar(await chaveDaMsg(d), cif)], { type: a.tipo || mimeDe(a.nome) });
       }
       if (tipo === 'orig') {
@@ -521,9 +533,9 @@
       // última sincronização) não falha logo: sincroniza uma vez e tenta outra vez; só depois
       // devolve a razão clara.
       const achar = async () => {
-        let e2 = S.man && S.man.entradas[k];
+        let e2 = S.man && entradaFlex(S.man.entradas, k);
         if (!e2 || e2.apagado) { const pf = ((await lerCifrado('pend-fich').catch(() => null)) || []).find(x => x.k === k); if (pf) e2 = pf; }
-        if (!e2 || e2.apagado) { const [m2] = await obterManifesto(); S.man = m2; e2 = m2.entradas[k]; }
+        if (!e2 || e2.apagado) { const [m2] = await obterManifesto(); S.man = m2; e2 = entradaFlex(m2.entradas, k); }
         return e2;
       };
       let ent = await achar();
@@ -1029,8 +1041,13 @@
     const acessos = Array.isArray(u.acessos) ? u.acessos : String(u.acessos || '').split(/[,;]\s*/).filter(Boolean);
     const contaTem = a => u.maximo === true || acessos.includes(a);
     const kr = {};
-    if (contaTem('remuneracoes')) kr.remuneracoes = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|remuneracoes'));
-    if (contaTem('previdencia') || contaTem('confidencial')) kr.previdencia = b64(await hmacBytes(S.chave, 'sgrh-chave-reservada-v1|previdencia'));
+    /* 2.20.0 (6.2) – CAUSA das Remunerações em branco na Web: aqui S.chave é a chave GERAL (2.14.5, R-01),
+       mas o programa deriva as chaves reservadas da chave-MESTRA (chaves_reservadas.go). A conta criada ou
+       alterada na Web levava chaves erradas e não conseguia abrir as Remunerações. Agora passa-se a chave
+       reservada que a sessão de quem edita já tem (se a tiver); sem ela, o programa completa o envelope. */
+    const minha = nome => S.kr && S.kr[nome] ? b64(chaveBytes(S.kr[nome])) : null;
+    if (contaTem('remuneracoes') && minha('remuneracoes')) kr.remuneracoes = minha('remuneracoes');
+    if ((contaTem('previdencia') || contaTem('confidencial')) && minha('previdencia')) kr.previdencia = minha('previdencia');
     return Object.keys(kr).length ? kr : null;
   };
   /* envelope com o desenho do ponto 0: fora da cifra só o sal (su) e as iterações (it) da conta;
@@ -1325,7 +1342,7 @@
     if (cam === '/api/eu/preferencias' || cam === '/api/eu') {
       const u0 = S.cols.utilizadores[S.sess.uid]; if (!u0) return ERR(400, 'Utilizador inexistente.');
       const u = structuredClone(u0); S.cols.utilizadores[S.sess.uid] = u;
-      if (cam === '/api/eu/preferencias') { const perm = ['fundoChat', 'visita', 'tema', 'letra', 'densidade', 'animacoes', 'inicio', 'som', 'destaque', 'formatoData', 'formacao', 'formacaoRH', 'novidadesVistas', 'notifLidas', 'somTipo', 'somVolume']; u.prefs = Object.assign({}, u.prefs || {}); Object.entries(corpo || {}).forEach(([k, v]) => { if (perm.includes(k)) u.prefs[k] = v; }); }
+      if (cam === '/api/eu/preferencias') { const perm = ['fundoChat', 'visita', 'tema', 'letra', 'densidade', 'animacoes', 'inicio', 'som', 'destaque', 'formatoData', 'formacao', 'formacaoRH', 'novidadesVistas', 'versaoVista', 'notifLidas', 'somTipo', 'somVolume']; u.prefs = Object.assign({}, u.prefs || {}); Object.entries(corpo || {}).forEach(([k, v]) => { if (perm.includes(k)) u.prefs[k] = v; }); }
       else ['nome', 'email', 'telefone', 'cargo', 'tema'].forEach(k => { if (corpo && corpo[k] !== undefined) u[k] = corpo[k]; });
       u.actualizadoEm = agora(); await persistir('utilizadores'); alterou();
       return R200(cam === '/api/eu' ? publicUser(u) : { ok: true, prefs: u.prefs || {} });
@@ -1485,7 +1502,7 @@
       const ent = S.man ? S.man.entradas : {};
       const apagados = new Set(); (S.cols.documentos || []).forEach(d => { if (d.apagado) apagados.add(String(d.apagado).toLowerCase()); });
       const itens = (Array.isArray(l) ? l : []).filter(d => d.ficheiro).map(d => {
-        const e = ent['biblioteca/' + d.ficheiro];
+        const e = entradaFlex(ent, 'biblioteca/' + d.ficheiro);
         if (apagados.has(String(d.ficheiro).toLowerCase())) return { titulo: d.titulo, ficheiro: d.ficheiro, categoria: d.categoria, estado: 'apagado', razao: 'Documento apagado da Biblioteca por decisão do Administrador.' };
         if (e && !e.apagado) return { titulo: d.titulo, ficheiro: d.ficheiro, categoria: d.categoria, estado: 'abre', tamanho: e.tam || 0 };
         return { titulo: d.titulo, ficheiro: d.ficheiro, categoria: d.categoria, estado: 'falta', razao: 'Ainda não chegou à nuvem: sincronize o computador de origem, ou traga o ficheiro outra vez (Sincronização › Estado mostra se há documentos adiados).' };
@@ -1563,7 +1580,7 @@
   window.SGRH_MOSAICOS = { osm: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', satelite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' };
   /* aplicação instalável */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => { });    // 2.14.5 (119 + auditoria A): aviso ACESSÍVEL de nova versão, com «Actualizar»; a versão
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { /* 2.20.0 (7.1): procura logo a versão nova e de hora a hora */ try { reg.update(); setInterval(() => reg.update().catch(() => { }), 3600000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => { }); }); } catch (e) { } }).catch(() => { });    // 2.14.5 (119 + auditoria A): aviso ACESSÍVEL de nova versão, com «Actualizar»; a versão
     // anterior continua a servir até a pessoa aceitar (o worker novo só assume depois do toque)
     const pedirActivacao = () => { try { if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('sgrh-actualizar'); } catch (e) { } };
     const avisoVersao = v => {
@@ -1623,5 +1640,5 @@
   // pedidos vão assinados com a credencial de cada conta, que não muda com a troca de segredo;
   // nada há a adoptar aqui (o aviso cifrado segue a servir ao programa de computador).
   const verificarSegredoNovo = async () => { };
-  window.SGRH_WEB_INTERNO = { S, sincronizar, goJSON, serializar, obterEnvelopes, urlServico, modo: () => MODO };
+  window.SGRH_WEB_INTERNO = { S, sincronizar, goJSON, serializar, obterEnvelopes, urlServico, modo: () => MODO, chavesReservadas: () => Object.keys(S.kr || {}) };
 })();

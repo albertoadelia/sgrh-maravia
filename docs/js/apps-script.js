@@ -1,8 +1,9 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.19.0 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.20.0 – Serviço de sincronização e cópias (Apps Script)
  * 2.18.0: e-mails assinados (enviarEmail), mensagens próprias no Portal, «Esqueceu?» da Web (senha_pedido).
+ * 2.20.0: e-mails com emblema, cores do SGRH, botão de acção e rodapé assinado; Portal com Transferidos e Aposentados.
  * 2.14.7 (auditoria pós-entrega 2.14.6):
  *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
  *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
@@ -64,7 +65,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.19.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+const VERSAO_SCRIPT = '2.20.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
 // 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
 // enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
 // serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
@@ -212,20 +213,44 @@ function portalPacotes() {
 const ASSINATURA = 'Repartição de Recursos Humanos – SDEJT de Marávia';
 function notificarConfigurado() { return /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(NOTIFICAR) && NOTIFICAR !== 'seu.email@exemplo.com'; }
 function escHtml(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function emailHtml(titulo, paragrafos, destaque) {
-  return '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #d9e3dd;border-radius:12px;overflow:hidden">' +
-    '<div style="background:#13684b;color:#fff;padding:14px 20px;font-size:17px;font-weight:600">SGRH·Marávia</div>' +
-    '<div style="padding:20px;color:#1d2b24;font-size:15px;line-height:1.55"><h2 style="margin:0 0 12px;font-size:19px">' + escHtml(titulo) + '</h2>' +
-    (destaque ? '<div style="font-size:32px;letter-spacing:6px;font-weight:700;background:#eef6f1;border-radius:10px;padding:14px;text-align:center;margin:14px 0">' + escHtml(destaque) + '</div>' : '') +
-    paragrafos.map(function (p) { return '<p style="margin:0 0 10px">' + escHtml(p).replace(/\\n/g, '<br>') + '</p>'; }).join('') +
-    '<p style="margin:18px 0 0;color:#46584e">Com os melhores cumprimentos,<br><b>' + escHtml(ASSINATURA) + '</b>' + (notificarConfigurado() ? '<br>' + escHtml(NOTIFICAR) : '') + '</p></div></div>';
+/* 2.20.0: TODAS as mensagens com o mesmo desenho – emblema da República, cores do SGRH, título, destaque,
+   botão de acção (só para o endereço FIXO do site, nunca um endereço vindo do pedido) e rodapé assinado. */
+const SITE_SGRH = 'https://albertoadelia.github.io/sgrh-maravia/'; // endereço do site da Repartição (GitHub Pages)
+const EMBLEMA_PNG_B64 = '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';
+function emblemaBlob() { try { return Utilities.newBlob(Utilities.base64Decode(EMBLEMA_PNG_B64), 'image/png', 'emblema.png'); } catch (e) { return null; } }
+function botaoSeguro(accao) {
+  if (!accao || !accao.texto) return null;
+  const url = accao.url === 'portal' ? SITE_SGRH + 'portal.html' : SITE_SGRH; // só o site fixo da Repartição
+  return { texto: String(accao.texto).slice(0, 60), url: url };
 }
-function enviarEmail(para, assunto, titulo, paragrafos, destaque) {
+function emailHtml(titulo, paragrafos, destaque, accao) {
+  const b = botaoSeguro(accao);
+  const hoje = Utilities.formatDate(new Date(), 'GMT+2', 'dd/MM/yyyy');
+  return '<div style="background:#eef3f0;padding:24px 10px;font-family:Segoe UI,Arial,sans-serif">' +
+    '<div style="max-width:580px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #d9e3dd">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#13684b"><tr>' +
+    '<td style="padding:14px 18px;width:52px"><img src="cid:emblema" width="44" height="47" alt="Emblema da República de Moçambique" style="display:block"></td>' +
+    '<td style="padding:14px 18px 14px 0;color:#fff"><div style="font-size:17px;font-weight:700">SGRH·Marávia</div><div style="font-size:12.5px;opacity:.9">Serviço Distrital de Educação, Juventude e Tecnologia de Marávia</div></td></tr></table>' +
+    '<div style="height:4px;background:linear-gradient(90deg,#f2b705,#13684b)"></div>' +
+    '<div style="padding:22px 24px;color:#1d2b24;font-size:15px;line-height:1.6"><h2 style="margin:0 0 14px;font-size:20px;color:#0f4f39">' + escHtml(titulo) + '</h2>' +
+    (destaque ? '<div style="font-size:32px;letter-spacing:6px;font-weight:700;background:#eef6f1;border:1px dashed #13684b;border-radius:10px;padding:14px;text-align:center;margin:14px 0;color:#0f4f39">' + escHtml(destaque) + '</div>' : '') +
+    paragrafos.map(function (p) { return '<p style="margin:0 0 12px">' + escHtml(p).replace(/\\n/g, '<br>') + '</p>'; }).join('') +
+    (b ? '<p style="margin:20px 0 6px"><a href="' + escHtml(b.url) + '" style="display:inline-block;background:#13684b;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:9px">' + escHtml(b.texto) + '</a></p>' : '') +
+    '</div><div style="padding:16px 24px;background:#f6f9f7;border-top:1px solid #e3ebe6;color:#46584e;font-size:13px;line-height:1.5">' +
+    'Com os melhores cumprimentos,<br><b>' + escHtml(ASSINATURA) + '</b>' + (notificarConfigurado() ? '<br>' + escHtml(NOTIFICAR) : '') +
+    '<br><span style="color:#6b7c72;font-size:12px">Mensagem enviada pelo SGRH-Marávia em ' + hoje + '. Se não reconhece este pedido, ignore-a e avise a Repartição.</span></div></div></div>';
+}
+// tira a assinatura que já vinha no corpo (o rodapé assina sempre)
+function semAssinatura(pars) { return pars.filter(function (p, i) { return !(i === pars.length - 1 && /^(Com os melhores cumprimentos,?\\s*)?Reparti[çc][ãa]o de Recursos Humanos\\.?$/i.test(String(p).trim())); }); }
+function enviarEmail(para, assunto, titulo, paragrafos, destaque, accao, opcoes) {
   try {
     if (MailApp.getRemainingDailyQuota() < 1) return 'o limite diário de e-mails da conta Google foi atingido – tente amanhã';
-    const texto = titulo + '\\n\\n' + (destaque ? destaque + '\\n\\n' : '') + paragrafos.join('\\n\\n') + '\\n\\nCom os melhores cumprimentos,\\n' + ASSINATURA + (notificarConfigurado() ? '\\n' + NOTIFICAR : '');
-    const o = { to: para, subject: assunto, body: texto, htmlBody: emailHtml(titulo, paragrafos, destaque), name: 'SGRH-Marávia' };
-    if (notificarConfigurado()) o.replyTo = NOTIFICAR;
+    paragrafos = semAssinatura(paragrafos || []);
+    const b = botaoSeguro(accao);
+    const texto = titulo + '\\n\\n' + (destaque ? destaque + '\\n\\n' : '') + paragrafos.join('\\n\\n') + (b ? '\\n\\n' + b.texto + ': ' + b.url : '') + '\\n\\nCom os melhores cumprimentos,\\n' + ASSINATURA + (notificarConfigurado() ? '\\n' + NOTIFICAR : '');
+    const o = { to: para, subject: assunto, body: texto, htmlBody: emailHtml(titulo, paragrafos, destaque, accao), name: 'SGRH-Marávia' };
+    const em = emblemaBlob(); if (em) o.inlineImages = { emblema: em };
+    if (opcoes && opcoes.replyTo) o.replyTo = opcoes.replyTo; else if (notificarConfigurado()) o.replyTo = NOTIFICAR;
     MailApp.sendEmail(o);
     return '';
   } catch (err) {
@@ -247,11 +272,15 @@ function portalCodigo(d) {
   cache.put(kn, String(n + 1), 3600);
   const e = (P.pessoas || {})[idx];
   if (!e) return resp({ ok: false, erro: 'O número do BI não corresponde a nenhum funcionário do cadastro. Confira o número ou fale com a ' + ASSINATURA + '.' });
+  // 2.20.0 (decisão do Alberto): Transferidos e Aposentados entram; Falecidos não – os familiares vão à Repartição
+  if (e.estado === 'falecido') return resp({ ok: false, estado: 'falecido', erro: 'Esta ficha está registada no cadastro como de um funcionário falecido, por isso o Portal não mostra os dados. Os familiares devem dirigir-se à Repartição de Recursos Humanos do SDEJT de Marávia.' });
+  if (e.estado === 'inactivo') return resp({ ok: false, estado: 'inactivo', erro: 'A ficha deste BI não está activa no cadastro (por exemplo, por exoneração, demissão, rescisão ou abandono), por isso o Portal não mostra os dados. Dirija-se à Repartição de Recursos Humanos do SDEJT de Marávia.' });
+  if (e.estado === 'incompleto') return resp({ ok: false, estado: 'incompleto', erro: 'O seu BI está no cadastro, mas a ficha não tem a data de nascimento, que é a chave do Portal. Dirija-se à ' + ASSINATURA + ' para completar a ficha.' });
   if (!e.email) return resp({ ok: false, semEmail: true, erro: 'O seu BI está no cadastro, mas a sua ficha não tem e-mail, por isso não é possível enviar o código. Dirija-se à ' + ASSINATURA + ' para acrescentar o seu e-mail.' });
   const cod = String(Math.floor(100000 + Math.random() * 900000));
   cache.put('pcc:' + idx, JSON.stringify({ c: cod, t: 0 }), 600);
   const falha = enviarEmail(e.email, '[SGRH-Marávia] Código do Portal do Funcionário', 'Código para entrar no Portal do Funcionário',
-    ['Use este código no Portal do Funcionário. Vale 10 minutos e só pode ser usado uma vez.', 'Se não foi você a pedir o código, ignore esta mensagem e avise a Repartição de Recursos Humanos.'], cod);
+    ['Use este código no Portal do Funcionário. Vale 10 minutos e só pode ser usado uma vez.', 'Se não foi você a pedir o código, ignore esta mensagem e avise a Repartição de Recursos Humanos.'], cod, { texto: 'Abrir o Portal do Funcionário', url: 'portal' });
   if (falha) { cache.remove('pcc:' + idx); return resp({ ok: false, erro: 'Não foi possível enviar o código: ' + falha + '.' }); }
   return resp({ ok: true, enviado: true, mensagem: 'Enviámos um código de 6 algarismos para ' + mascararEmail(e.email) + '. Vale 10 minutos. Veja também o lixo electrónico.' });
 }
@@ -265,7 +294,7 @@ function senhaPedido(d) {
   if (reservarContador('rep_' + u.toLowerCase() + '_' + hoje, 3, 1) < 0) return resp({ ok: false, erro: 'Já enviou 3 pedidos hoje. Os Administradores já foram avisados.' });
   if (reservarContador('rep_total_' + hoje, 30, 1) < 0) return resp({ ok: false, erro: 'Há demasiados pedidos hoje. Fale directamente com a ' + ASSINATURA + '.' });
   const falha = enviarEmail(NOTIFICAR, '[SGRH-Marávia] Pedido de reposição da palavra-passe: ' + u, 'Pedido de reposição da palavra-passe',
-    ['O utilizador «' + u + '» pediu, no ecrã de entrada da versão Web, que lhe reponham a palavra-passe.', 'Motivo: ' + (motivo || '–'), 'Contacto deixado: ' + (contacto || '–'), 'Para repor: entre no programa como Administrador › Utilizadores e escolha a conta. Se não reconhece este pedido, ignore-o: nada foi alterado na conta.']);
+    ['O utilizador «' + u + '» pediu, no ecrã de entrada da versão Web, que lhe reponham a palavra-passe.', 'Motivo: ' + (motivo || '–'), 'Contacto deixado: ' + (contacto || '–'), 'Para repor: entre no programa como Administrador › Utilizadores › Pedidos e escolha a conta. Se não reconhece este pedido, ignore-o: nada foi alterado na conta.'], '', { texto: 'Abrir o SGRH-Marávia' });
   if (falha) return resp({ ok: false, erro: 'O pedido não seguiu: ' + falha + '. Fale directamente com a ' + ASSINATURA + '.' });
   return resp({ ok: true, mensagem: 'Pedido enviado aos Administradores do SGRH. Vão contactá-lo depois de repor a palavra-passe.' });
 }
@@ -279,7 +308,7 @@ function portalObter(d) {
   if (o.c !== cod) { o.t++; if (o.t >= 5) cache.remove(k); else cache.put(k, JSON.stringify(o), 600); return recusa; }
   cache.remove(k);
   const P = portalPacotes(); const e = P && (P.pessoas || {})[idx];
-  if (!e) return recusa;
+  if (!e || !e.pacote) return recusa; // 2.20.0: as fichas com «estado» não têm pacote
   return resp({ ok: true, pacote: e.pacote, sal: P.sal, iter: P.iter, instituicao: P.instituicao || '' });
 }
 
@@ -594,10 +623,11 @@ function sugestao(d) {
     // o correio de notificação vai SEMPRE para o NOTIFICAR configurado; o «replyTo» é o endereço
     // do remetente SÓ SE já estiver registado na lista de correios conhecidos
     const replyTo = (sug.email && enderecoConhecido(d, sug.email)) ? sug.email : NOTIFICAR;
-    MailApp.sendEmail({ to: NOTIFICAR, subject: '[SGRH-Marávia] Nova sugestão: ' + sug.titulo.slice(0, 120), replyTo: replyTo,
-      body: 'Nova sugestão no SGRH-Marávia.\\n\\nTipo: ' + sug.tipo + '\\nMódulo: ' + sug.modulo + '\\nPrioridade: ' + sug.prioridade + '\\nDe: ' + (sug.autor || sug.criadoPor) + '\\n\\n' + sug.descricao });
+    const fSug = enviarEmail(NOTIFICAR, '[SGRH-Marávia] Nova sugestão: ' + sug.titulo.slice(0, 120), 'Nova sugestão: ' + sug.titulo.slice(0, 120),
+      ['Tipo: ' + sug.tipo + ' · Módulo: ' + sug.modulo + ' · Prioridade: ' + sug.prioridade, 'De: ' + (sug.autor || sug.criadoPor), sug.descricao], '', { texto: 'Abrir o SGRH-Marávia' }, { replyTo: replyTo }); // 2.20.0: com o mesmo desenho
+    if (fSug) throw new Error(fSug);
     // confirmação ao autor SÓ para endereços conhecidos (nunca destinatário arbitrário do cliente)
-    if (sug.email && enderecoConhecido(d, sug.email)) enviarEmail(sug.email, '[SGRH-Marávia] Recebemos a sua sugestão', 'Recebemos a sua sugestão', ['Obrigado. A sua sugestão «' + sug.titulo + '» foi recebida e será analisada.']); // 2.18.0: e-mail assinado
+    if (sug.email && enderecoConhecido(d, sug.email)) enviarEmail(sug.email, '[SGRH-Marávia] Recebemos a sua sugestão', 'Recebemos a sua sugestão', ['Obrigado. A sua sugestão «' + sug.titulo + '» foi recebida e será analisada.']); // 2.18.0: e-mail assinado; 2.20.0: novo desenho
     return resp({ ok: true });
   } catch (err) {
     anularContador('sugw_' + cid8 + '_' + hoje);
@@ -640,7 +670,7 @@ function aviso(d) {
     if (n < 0) return resp({ ok: false, erro: 'limite diário de avisos atingido' });
     reservas.push('avisos_' + hoje);
     const assunto = String(d.assunto || '[SGRH-Marávia] Aviso').slice(0, 200);
-    const falha = enviarEmail(para, assunto, assunto.replace(/^\\[SGRH-Marávia\\]\\s*/, ''), String(d.corpo || '').slice(0, 8000).split(/\\n\\n+/));
+    const falha = enviarEmail(para, assunto, assunto.replace(/^\\[SGRH-Marávia\\]\\s*/, ''), String(d.corpo || '').slice(0, 8000).split(/\\n\\n+/), '', { texto: 'Abrir o SGRH-Marávia' }); // 2.20.0: botão para o site fixo
     if (falha) { reservas.forEach(k => anularContador(k)); return resp({ ok: false, erro: falha }); }
     return resp({ ok: true, conta: cid8 ? 'web' : 'computador', quota: MailApp.getRemainingDailyQuota(), notificar: notificarConfigurado() ? mascararEmail(NOTIFICAR) : '' });
   } catch (err) {

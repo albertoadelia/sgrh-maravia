@@ -79,9 +79,7 @@ R.rota('/financeiro', function (el) {
         <h2>Por Escola e Sector</h2><table><tr><th>Escola / Sector</th><th class="num">Bruto (MT)</th><th class="num">% do bruto</th></tr>${Object.entries(porLocal).sort((a, b) => b[1].bruto - a[1].bruto).map(([k, v]) => `<tr><td>${R.esc(k)}</td><td class="num">${R.num(v.bruto, 2)}</td><td class="num">${R.pct(v.bruto, totB)}</td></tr>`).join('')}</table>
         <h2>Descontos por Tipo</h2><table><tr><th>Código – Desconto</th><th>Natureza</th><th class="num">Total (MT)</th></tr>${Object.entries(porDesc).sort((a, b) => b[1].v - a[1].v).slice(0, 20).map(([k, v]) => `<tr><td>${R.esc(v.k)}</td><td>${v.b ? 'Bancário / crédito' : 'Legal / social'}</td><td class="num">${R.num(v.v, 2)}</td></tr>`).join('')}</table>
         <p class="mudo">Documento reservado (Remunerações). Os valores vêm das folhas do e-CAF guardadas no programa; confirmação pela Contabilidade.</p>`;
-      const blob = await R.htmlParaDocx(html, { titulo: 'Gestão Financeira ' + ano, assunto: 'Gasto com pessoal – ' + ano, palavras: 'gestão financeira; remunerações; gasto com pessoal; SDEJT Marávia', categoria: 'Remunerações (reservado)' });
-      R.baixar('Gestao-Financeira-' + ano + '.docx', blob, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-      R.aviso('Documento em Word preparado.', 'ok');
+      await R.baixarWord('Gestao-Financeira-' + ano, html, 'Gestão Financeira ' + ano, { assunto: 'Gasto com pessoal – ' + ano, palavras: 'gestão financeira; remunerações; gasto com pessoal; SDEJT Marávia', categoria: 'Remunerações (reservado)' }); // 2.20.0: pré-visualização antes de guardar
     };
   }, 30);
 });
