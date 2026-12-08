@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Portal do Funcionário – SGRH-Marávia</title>
+<link rel="stylesheet" href="paginas.css">
+</head>
+<body>
+<div class="topo"><b>Portal do Funcionário</b><small id="inst">SGRH-Marávia</small></div>
+<main>
+  <div id="p-fora" class="cartao" hidden>
+    <h1>Consultar os meus dados</h1>
+    <p class="mudo">Entre com o número do seu Bilhete de Identidade e a data de nascimento. O Portal só mostra os seus dados e não permite alterar nada; para corrigir alguma coisa, dirija-se à Repartição de Recursos Humanos.</p>
+    <form id="p-form" autocomplete="off">
+      <label for="p-bi">Número do BI</label><input id="p-bi" inputmode="text" maxlength="20" required>
+      <label for="p-nasc">Data de nascimento</label><input id="p-nasc" type="date" required>
+      <div id="p-cod-zona" hidden><label for="p-cod">Código recebido por e-mail (6 algarismos)</label><input id="p-cod" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+      <p class="mudo" id="p-msg"></p>
+      <button type="submit" id="p-entrar">Entrar</button>
+      <div class="erro" id="p-erro" role="alert"></div>
+    </form>
+  </div>
+  <div id="p-inactivo" class="cartao" hidden><h1>Portal indisponível</h1><p>O Portal do Funcionário não está activo nesta instituição. Para consultar os seus dados, dirija-se à Repartição de Recursos Humanos.</p></div>
+  <div id="p-dentro" hidden>
+    <h1 id="p-nome"></h1>
+    <p class="mudo">Sessão de consulta (só leitura). Termina sozinha ao fim de 30 minutos. <button class="sec" id="p-sair" type="button">Sair</button></p>
+    <div class="cartao"><h2>Identificação e Carreira</h2><table id="p-dados"></table></div>
+    <div class="cartao"><h2>Avaliação do Desempenho</h2><div id="p-aval"></div></div>
+    <div class="cartao"><h2>Formações</h2><div id="p-form-l"></div></div>
+    <div class="cartao"><h2>Férias, Faltas e Licenças</h2><div id="p-aus"></div></div>
+    <div class="cartao"><h2>Movimentos e Actos</h2><div id="p-mov"></div></div>
+  </div>
+</main>
+<footer><a href="privacidade.html">Política de Privacidade</a> · <a href="termos.html">Termos de Utilização</a></footer>
+<script src="config-web.js"></script>
+<script src="js/portal.js"></script>
+</body>
+</html>
