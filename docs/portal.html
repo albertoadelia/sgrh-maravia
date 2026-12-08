@@ -39,13 +39,19 @@
   <div id="p-dentro" hidden>
     <h1 id="p-nome"></h1>
     <p class="mudo">Sessão de consulta (só leitura). Termina sozinha ao fim de 30 minutos. <button class="sec" id="p-sair" type="button">Sair</button></p>
+    <div class="portal-resumo" id="p-resumo"></div>
+    <div class="cartao"><h2>Estado do Processo Individual</h2><div id="p-proc"></div></div>
+    <div class="cartao"><h2>Os Meus Documentos</h2><div id="p-anx"></div></div>
     <div class="cartao"><h2>Identificação e Carreira</h2><table id="p-dados"></table></div>
+    <div class="cartao"><h2>Salário do Mês</h2><div id="p-sal"></div></div>
     <div class="cartao"><h2>Avaliação do Desempenho</h2><div id="p-aval"></div></div>
+    <div class="cartao"><h2>Férias, Faltas e Licenças</h2><div id="p-fer"></div><div id="p-aus"></div></div>
     <div class="cartao"><h2>Formações</h2><div id="p-form-l"></div></div>
-    <div class="cartao"><h2>Férias, Faltas e Licenças</h2><div id="p-aus"></div></div>
     <div class="cartao"><h2>Movimentos e Actos</h2><div id="p-mov"></div></div>
   </div>
+  <dialog id="p-ver" class="portal-ver" aria-labelledby="p-ver-t"><div class="portal-ver-cab"><b id="p-ver-t"></b><span><a id="p-ver-baixar" class="botao-ligacao" href="#">Descarregar</a><button type="button" class="sec" id="p-ver-fechar">Fechar</button></span></div><div id="p-ver-corpo"></div></dialog>
 </main>
+<nav class="portal-fundo" aria-label="Sair do Portal"><a class="botao-ligacao sec" id="p-voltar" href="./">&larr; Voltar</a><a class="botao-ligacao" id="p-sgrh" href="./" title="Para os técnicos e Administradores do SGRH-Marávia">Iniciar Sessão no SGRH</a></nav>
 <footer><a href="privacidade.html">Política de Privacidade</a> · <a href="termos.html">Termos de Utilização</a></footer>
 <script src="config-web.js"></script>
 <script src="js/portal.js"></script>

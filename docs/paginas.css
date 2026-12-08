@@ -40,3 +40,33 @@ footer a{color:var(--verde)}
 .apoio-contacto span:empty{display:none}
 .apoio-contacto span+span::before{content:" · "}
 @media (max-width:760px){.portal-entrada{grid-template-columns:1fr}.portal-apoio{order:2}}
+/* 2.20.0 – Portal: botões no fundo, estado do processo, documentos, salário e férias */
+.portal-fundo{max-width:860px;margin:6px auto 0;padding:0 18px 16px;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.botao-ligacao{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:9px;background:var(--verde);color:#fff;font-weight:600;text-decoration:none;border:1px solid var(--verde)}
+.botao-ligacao.sec{background:#fff;color:var(--verde)}
+.botao-ligacao:focus-visible,button:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+.portal-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.portal-resumo .kpi{background:#fff;border:1px solid var(--linha);border-radius:12px;padding:12px 14px}
+.portal-resumo .kpi small{display:block;color:var(--tinta-2);font-size:12.5px}
+.portal-resumo .kpi b{font-size:20px}
+.portal-resumo .kpi.alerta{border-color:#e0a100;background:#fff8e6}
+.barra-proc{height:10px;border-radius:6px;background:#e3ece7;overflow:hidden;margin:6px 0 12px}
+.barra-proc i{display:block;height:100%;background:var(--verde)}
+.lista-docs{list-style:none;padding:0;margin:6px 0 0;columns:2 260px}
+.lista-docs li{padding:3px 0;break-inside:avoid}
+.lista-docs .ok::before{content:"✓ ";color:var(--verde);font-weight:700}
+.lista-docs .falta::before{content:"○ ";color:#b86200;font-weight:700}
+.doc-linha{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--linha);flex-wrap:wrap}
+.doc-linha .doc-nome{flex:1;min-width:180px}
+.doc-linha .doc-nome small{display:block;color:var(--tinta-2)}
+.doc-linha button,.doc-linha a{margin:0;min-height:40px;padding:0 14px}
+.portal-ver{width:min(980px,96vw);height:min(88vh,900px);padding:0;border:0;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.portal-ver::backdrop{background:rgba(10,25,18,.55)}
+.portal-ver-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--linha)}
+.portal-ver-cab button,.portal-ver-cab a{margin:0 0 0 8px;min-height:40px}
+#p-ver-corpo{height:calc(100% - 62px);overflow:auto;background:#eef2ef}
+#p-ver-corpo iframe{width:100%;height:100%;border:0}
+#p-ver-corpo img{display:block;max-width:100%;margin:auto}
+.salario-tab td{text-align:right;font-variant-numeric:tabular-nums}
+.salario-tab th{text-align:left}
+@media(max-width:600px){.portal-fundo{flex-direction:column}.portal-fundo a{width:100%}}
