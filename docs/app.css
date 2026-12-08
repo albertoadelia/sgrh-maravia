@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – estilos e temas. Autor: Alberto Adélia Manhice */
 :root,[data-tema="floresta"]{
   --p1:#0d4a36; --p2:#13684b; --p3:#1d8a63; --pc:#e5f3ec; --a1:#c9a227; --ac:#fbf3dc;
-  --fundo:#f2f5f4; --sup:#ffffff; --sup2:#f7faf9; --tinta:#17222c; --tinta-2:#46545f; --tinta-3:#7a8792; --linha:#dde5e2;
+  --fundo:#f2f5f4; --sup:#ffffff; --sup2:#f7faf9; --tinta:#17222c; --tinta-2:#46545f; --tinta-3:#5f6b75; --linha:#dde5e2;
   --lat1:#0b3d2c; --lat2:#0f5039; --lat-txt:#d9ece4; --lat-sub:#86bba7; --lat-act:rgba(255,255,255,.13);
   --hero1:#0d4a36; --hero2:#1d8a63; --hero3:#c9a227;
   --g1:#13684b; --g2:#c9a227; --g3:#2563a8; --g4:#c2410c; --g5:#7c3aed; --g6:#0e9488; --g7:#be123c; --g8:#64748b;
@@ -1267,3 +1267,55 @@ input::-ms-reveal,input::-ms-clear{display:none}
 @keyframes act-desce{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
 @keyframes act-pulso{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.act-canto,.act-canto.sai,.act-canto.descarrega .act-ic svg,.act-canto.pronta .act-ic{animation:none}.act-barra i{transition:none}}
+
+/* ================= 2.18.0 (8/12/2026) ================= */
+/* janelas: saída curta (encolhe e esmaece) */
+.fundo-modal.a-fechar{animation:modal-sai .17s ease-in forwards;pointer-events:none}
+.fundo-modal.a-fechar .modal{animation:modal-sai-c .17s ease-in forwards}
+@keyframes modal-sai{to{opacity:0}}
+@keyframes modal-sai-c{to{transform:translateY(8px) scale(.97);opacity:0}}
+/* avisos de ficheiro gravado: caminho e X legíveis sobre qualquer cor */
+.aviso-ficheiro .af-txt small{opacity:1;color:inherit;font-weight:500}
+.avisos .aviso .btn-icone{color:inherit;background:rgba(255,255,255,.22);border-radius:50%;width:32px;height:32px;min-width:32px;display:inline-flex;align-items:center;justify-content:center;opacity:1}
+.avisos .aviso .btn-icone:hover{background:rgba(255,255,255,.38)}
+/* ecrã de entrada: nome do serviço legível sobre o fundo animado; Google e Portal lado a lado até 300 px */
+.ent-cab{background:rgba(6,30,22,.42);padding:10px 14px;border-radius:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ent-cab small{opacity:1;color:#fff;font-weight:500;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+@media(max-width:360px){.ent-alt{grid-template-columns:1fr 1fr}}
+@media(max-width:300px){.ent-alt{grid-template-columns:1fr}}
+/* radar por ano */
+.radar-anos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
+.radar-ano{min-width:52px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--linha);background:var(--sup);color:var(--tinta);font:inherit;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,transform .12s ease-out}
+.radar-ano:hover{border-color:var(--p2)}
+.radar-ano:active{transform:scale(.96)}
+.radar-ano.activo{background:var(--p2);border-color:var(--p2);color:#fff}
+.radar-ano.comp{border-color:var(--a1,#c05621);box-shadow:inset 0 0 0 2px var(--a1,#c05621)}
+.radar-ano.sem{color:var(--tinta-3);border-style:dashed;cursor:help}
+.radar-comp{display:inline-flex;gap:6px;align-items:center;margin-left:6px;font-size:13px;color:var(--tinta-2)}
+.radar-comp input{width:auto;min-width:0}
+/* caixa de anexos: três botões grandes */
+.campo-ficheiro.anx-v2{flex-direction:column;align-items:stretch;gap:8px;padding:10px}
+.anx-v2 .zona-txt{display:flex;gap:6px;align-items:center;color:var(--tinta-2);font-size:13px}
+.anx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.anx-tile{display:grid!important;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:10px 12px!important;min-height:56px;border:1px solid var(--linha)!important;border-radius:12px!important;background:var(--sup)!important;color:var(--tinta)!important;text-decoration:none!important;white-space:normal!important;cursor:pointer;transition:border-color .15s,background .15s,transform .12s ease-out}
+.anx-tile:hover{border-color:var(--p2)!important;background:var(--pc,var(--sup2))!important}
+.anx-tile:active{transform:scale(.98)}
+.anx-tile .anx-ic{grid-row:1/3;width:36px;height:36px;border-radius:10px;background:var(--pc,var(--sup2));color:var(--p2);display:flex;align-items:center;justify-content:center}
+.anx-tile .anx-t{font-weight:600;font-size:13.5px}
+.anx-tile .anx-d{font-size:12px;color:var(--tinta-2)}
+.campo-ficheiro.com-escolhido .anx-tiles,.campo-ficheiro.com-escolhido.anx-v2 .zona-txt{display:none}
+.campo-ficheiro.anx-v2.activa{border-style:solid;border-color:var(--p2);background:var(--pc,var(--sup2))}
+/* separadores da ficha: a barra fica fixa no topo enquanto se desce */
+#conteudo .ficha-hero~.separadores{position:sticky;top:0;z-index:20;background:var(--fundo);box-shadow:0 1px 0 var(--linha)}
+/* Reciclagem: pré-visualização do documento apagado */
+.rec-previa{max-height:52vh;overflow:auto;background:#e9eef0;border-radius:10px;padding:14px;margin:8px 0 12px}
+.rec-papel{background:#fff;color:#111;max-width:780px;margin:auto;padding:28px 34px;box-shadow:0 2px 10px rgba(0,0,0,.12);border-radius:4px}
+/* Word fiel (docx-preview) dentro do visualizador */
+.vis2-docx{padding:12px 0}
+.vis2-docx .docxp-wrapper{background:transparent!important;padding:10px!important}
+.vis2-docx section.docxp{box-shadow:0 2px 12px rgba(0,0,0,.18)!important;margin:0 auto 18px!important}
+@media(max-width:700px){.vis2-docx section.docxp{transform-origin:top left}}
+@media(prefers-reduced-motion:reduce){.fundo-modal.a-fechar,.fundo-modal.a-fechar .modal{animation:none}.radar-ano,.anx-tile{transition:none}}
+.sel-sit{display:inline-flex;align-items:center;gap:6px;color:var(--tinta-2)}
+.sel-sit select{min-height:38px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
