@@ -21,7 +21,7 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.16.0';
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.16.1';
   /* 2.16.0 (7.1 – causa da «Sessão expirada» no computador): a sonda corria UMA vez; se o programa não
      respondesse nesse instante (ex.: a versão anterior a fechar, o computador a acordar), o motor da Web
      ligava-se DENTRO do programa e passava a responder «Sessão expirada» a abrir e a extrair documentos,
@@ -124,10 +124,15 @@
   /* 2.14.3 (54): chaves reservadas do envelope («kr») – só as colecções a que a conta tem acesso.
      Uma colecção reservada sem chave própria não é lida nem escrita: sem a chave, nem o navegador
      nem a API conseguem abrir os dados (GCM). */
+  /* 2.16.1 – CAUSA do «Há um ficheiro incompleto ou danificado na nuvem» na Web: as chaves reservadas
+     (S.kr) já ficam em bytes quando a sessão abre, mas eram descodificadas de novo como texto base64.
+     O atob falhava em qualquer colecção reservada (Remunerações, Previdência) – sempre para o
+     Administrador máximo, que tem todas as chaves – e a sincronização parava com essa mensagem. */
+  const chaveBytes = v => v instanceof Uint8Array ? v : (Array.isArray(v) ? new Uint8Array(v) : deB64(v));
   const chaveReservadaWeb = ent => {
     if (ent && typeof ent.cif === 'string' && ent.cif.startsWith('res:')) {
       const nome = ent.cif.slice(4);
-      return S.kr && S.kr[nome] ? deB64(S.kr[nome]) : null;
+      return S.kr && S.kr[nome] ? chaveBytes(S.kr[nome]) : null;
     }
     return S.chave;
   };
@@ -149,7 +154,17 @@
     S.est.ultimoErro = rede ? 'O serviço da nuvem (Google Apps Script) não respondeu. Confirme que a implementação do script está activa (Implementar › Gerir implementações) e com acesso «Qualquer pessoa»; o programa volta a tentar sozinho.' : String((e && e.message) || e);
   };
   const nuvemRespondeu = () => { S.semInternet = false; if (S.est && S.est.ultimoErro && !syncEmCurso) S.est.ultimoErro = ''; };
+  // 2.16.1: no máximo 3 pedidos ao script ao mesmo tempo. Com a pré-visualização, a extracção e a
+  // sincronização em simultâneo, o Apps Script recusava execuções a mais com uma página sem CORS, que o
+  // navegador mostra como «Failed to fetch».
+  let emCursoNuvem = 0; const filaNuvem = [];
   const pedidoNuvem = async (corpo) => {
+    if (emCursoNuvem >= 3) await new Promise(ok => filaNuvem.push(ok));
+    emCursoNuvem++;
+    try { return await pedidoNuvemDirecto(corpo); }
+    finally { emCursoNuvem--; const prox = filaNuvem.shift(); if (prox) prox(); }
+  };
+  const pedidoNuvemDirecto = async (corpo) => {
     const ts = String(Math.floor(Date.now() / 1000));
     corpo.ts = ts; corpo.pasta = S.lig.p; corpo.sistema = 'SGRH-Maravia'; corpo.versaoSistema = W.versao + '-web';
     // 2.14.5 (S-01): os pedidos da Web são assinados com a CREDENCIAL PRÓPRIA da conta (cs do
@@ -159,8 +174,8 @@
     corpo.assinatura = await hmacHex(S.cs || '', [corpo.accao || '', corpo.nome || '', corpo.sha || '', ts].join('|'));
     const campo = k => corpo[k] == null ? '' : String(corpo[k]);
     let ultimo;
-    for (let t = 0; t < 3; t++) {
-      if (t) await new Promise(r => setTimeout(r, t * t * 3000));
+    for (let t = 0; t < 4; t++) {
+      if (t) await new Promise(r => setTimeout(r, t * t * 2500 + Math.random() * 800));
       // 2.11 – assinatura canónica (v2) com número único por tentativa
       corpo.nonce = aleat(12);
       corpo.assinatura2 = await hmacHex(S.cs || '', ['2', campo('accao'), campo('nome'), campo('sha'), campo('ts'), campo('pasta'), campo('revisaoBase'), campo('nonce')].join('|'));
@@ -319,7 +334,7 @@
             prog('a enviar: ' + col, 6 + Math.round(80 * i / cols.length));
             // 2.14.3 (54): as colecções reservadas sobem com a chave do próprio acesso e a marca «res:»; sem a chave, não sobem (não se pode regravar o que não se consegue ler)
             const sub = colecaoReservadaWeb(col);
-            const kCol = sub ? (S.kr && S.kr[sub] ? deB64(S.kr[sub]) : null) : S.chave;
+            const kCol = sub ? (S.kr && S.kr[sub] ? chaveBytes(S.kr[sub]) : null) : S.chave;
             if (sub && !kCol) { resumo.colecoes++; S.base[col] = structuredClone(fundido); await persistirBase(col); continue; }
             const obj = (ent && ent.obj) || aleat(16);
             const cif = await cifrar(kCol, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
@@ -535,7 +550,10 @@
     return urlsBlob.get(k);
   };
   // usado pelo visualizador (R.verFicheiro) e pelas ligações «Transferir»
-  window.SGRH_FICHEIRO = async url => { const c = casarFich(url); if (!c) return null; return { url: await urlDoFicheiro(c.tipo, c.rel), nome: nomeFich(c.tipo, c.rel), baixar: c.baixar }; };
+  /* 2.16.1 – CAUSA da «Sessão expirada» no PROGRAMA ao abrir e extrair documentos: esta função do
+     motor da Web estava sempre activa, também dentro do programa, onde não há sessão Web → «Sessão
+     expirada». Agora só funciona na versão Web; no programa devolve null e o ficheiro vem do programa. */
+  window.SGRH_FICHEIRO = async url => { if (MODO !== 'web') return null; const c = casarFich(url); if (!c) return null; return { url: await urlDoFicheiro(c.tipo, c.rel), nome: nomeFich(c.tipo, c.rel), baixar: c.baixar }; };
   const trocarFonte = el => {
     const atr = el.tagName === 'OBJECT' ? 'data' : 'src';
     const v = el.getAttribute(atr); if (!v || v.startsWith('blob:') || v.startsWith('data:')) return;
@@ -1171,6 +1189,18 @@
     }
     if (cam === '/api/novo/estado') return R200({ embutida: true, web: true });
     if (cam === '/api/entrar' || cam === '/api/novo/entrar') return entrar(corpo.utilizador, corpo.senha);
+    // 2.16.1: entrada automática – só «sim/não», sem contar falhas, com limite de 15 perguntas em 5 minutos
+    if (cam === '/api/senha-confere' || cam === '/api/desbloquear/confere') {
+      const ag = Date.now(); S._confere = (S._confere || []).filter(t => ag - t < 300000);
+      const senha = String((corpo || {}).senha || ''); if (senha.length < 4 || S._confere.length >= 15) return R200({ ok: false, limite: S._confere.length >= 15 });
+      S._confere.push(ag);
+      try {
+        if (cam === '/api/desbloquear/confere') { const u = S.sess && S.cols.utilizadores[S.sess.uid]; return R200({ ok: !!(u && await verificaSenha(u, senha)) }); }
+        const login = String((corpo || {}).utilizador || '').trim().toLowerCase(); if (!login) return R200({ ok: false });
+        const envs = await obterEnvelopes(false); const id = await idWeb(login); const p = envs[id] ? await abrirEnvelope(envs[id], senha) : null;
+        return R200({ ok: !!(p && p.u === login) });
+      } catch (e) { return R200({ ok: false }); }
+    }
     // 2.15.2 (4.5): entrar com Google neste aparelho (versão Web). O bloco cifrado vem da nuvem só com
     // um token Google válido; a chave que o abre nunca sai deste navegador (IndexedDB, não exportável).
     if (cam === '/api/google/estado') { let l = null; try { l = JSON.parse(localStorage.getItem('sgrh-google') || 'null'); } catch (e) { } return R200({ disponivel: !!W.g, cliente: W.g || '', ligado: l }); }
@@ -1277,7 +1307,7 @@
     if (cam === '/api/configuracao') {
       if (met === 'GET') return R200(cfgSessao());
       if (S.sess.perfil !== 'Administrador') return ERR(403, 'Apenas o Administrador pode alterar a configuração.');
-      const integ = S.cfg.integracao; S.cfg = Object.assign({}, corpo); S.cfg.integracao = integ;
+      const integ = S.cfg.integracao, ant = S.cfg; S.cfg = Object.assign({}, corpo); delete S.cfg._blocos; S.cfg.integracao = integ; ['google', 'portal'].forEach(k => { if (ant[k] !== undefined) S.cfg[k] = ant[k]; else delete S.cfg[k]; }); ['contactos', 'seriesDoc'].forEach(k => { if (!(k in (corpo || {})) && ant[k] !== undefined) S.cfg[k] = ant[k]; }); /* 2.16.1: Google e Portal só mudam no programa; blocos ausentes não se apagam */
       await guardarCifrado('cfg', S.cfg); auditar('configurar', 'configuracao', '', 'Configuração alterada (versão Web)'); alterou();
       return R200(cfgSessao());
     }
@@ -1359,6 +1389,7 @@
       return R200({ ok: true });
     }
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
+    if (cam === '/api/sync/estado' && !S.versaoScript && !S._pingScript && S.lig) { S._pingScript = true; pedidoNuvem({ accao: 'versao' }).catch(() => { }).finally(() => { setTimeout(() => { S._pingScript = false; }, 60000); }); } // 2.16.1: «sem resposta» até haver um pedido – pergunta-se logo
     if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false, versaoScript: S.versaoScript || '', protocoloScript: S.protocoloScript || '', versaoPrograma: W.versao, pacoteCoerente: scriptCompativel(S.protocoloScript || '') });
     if (cam === '/api/sync/agora') { clearTimeout(temporizadorSync); temporizadorSync = null; try { return R200(await sincronizar('manual')); } catch (e) { return ERR(502, e.message); } }
     if (cam === '/api/sync/dispositivos') { const l = await listarAparelhos(); return R200({ aparelhos: l, segVerActual: (await sha256hex(enc.encode((S.lig || {}).s || ''))).slice(0, 8), segredoMudadoEm: (S.cfg || {}).segredoMudadoEm || '' }); } // 2.14.1 (pedido 20): mesma forma do programa

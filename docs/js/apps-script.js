@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.16.0 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.16.1 – Serviço de sincronização e cópias (Apps Script)
  * 2.14.7 (auditoria pós-entrega 2.14.6):
  *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
  *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
@@ -63,7 +63,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.16.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+const VERSAO_SCRIPT = '2.16.1';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
 // 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
 // enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
 // serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
@@ -351,8 +351,18 @@ function sha(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.S
 // conferirem que o pacote é coerente (o programa recusa um script de outra versão)
 function resp(o) { o.versao = VERSAO_PROTOCOLO; o.versaoCodigo = VERSAO_SCRIPT; return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function pasta(d) { if (!d.pasta) throw new Error('ID da pasta em falta'); return DriveApp.getFolderById(String(d.pasta).trim()); }
-function sub(d, nome) { const p = pasta(d); const it = p.getFoldersByName(nome); return it.hasNext() ? it.next() : p.createFolder(nome); }
-function ficheiro(dir, nome) { const it = dir.getFilesByName(nome); return it.hasNext() ? it.next() : null; }
+function sub(d, nome) { const p = pasta(d); const it = p.getFoldersByName(nome); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return p.createFolder(nome); } // 2.16.1: ignora pastas no lixo
+// 2.16.1 – CAUSA de «ficheiro incompleto ou danificado»: getFilesByName devolve TAMBÉM os ficheiros que
+// estão no lixo, e por ordem incerta. Depois de um «guardar» (cria o novo e põe o antigo no lixo), a
+// leitura seguinte podia trazer a versão ANTIGA – e, num objecto em várias partes, misturar partes de
+// envios diferentes (a autenticação AES-GCM falha). Agora: ignora o lixo e escolhe o mais recente.
+function ficheiro(dir, nome) {
+  const it = dir.getFilesByName(nome); let m = null;
+  while (it.hasNext()) { const f = it.next(); if (f.isTrashed()) continue; if (!m || f.getLastUpdated().getTime() > m.getLastUpdated().getTime()) m = f; }
+  return m;
+}
+// todos os ficheiros com este nome que não estão no lixo (para pôr no lixo os antigos de uma vez)
+function ficheirosVivos(dir, nome) { const it = dir.getFilesByName(nome), l = []; while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) l.push(f); } return l; }
 function validarNome(n) { if (!/^[A-Za-z0-9._-]{1,80}$/.test(n || '')) throw new Error('nome inválido'); return n; }
 
 // 2.14 – contadores de utilização (memória rápida, não gastam a quota das propriedades)
@@ -464,8 +474,9 @@ function guardar(d) {
       const actual = ant ? sha(ant.getBlob().getBytes()) : '';
       if (actual !== String(d.shaBase)) return resp({ ok: true, conflito: true, shaActual: actual });
     }
-    dir.createFile(Utilities.newBlob(bytes, 'application/octet-stream', nome));
-    if (ant) ant.setTrashed(true);
+    const antigos = ficheirosVivos(dir, nome); // 2.16.1: todos os anteriores (podia haver duplicados de execuções simultâneas)
+    const novo = dir.createFile(Utilities.newBlob(bytes, 'application/octet-stream', nome));
+    antigos.forEach(function (f) { if (f.getId() !== novo.getId()) { try { f.setTrashed(true); } catch (e) { } } });
     if (nome === 'acesso-web-v1') CacheService.getScriptCache().remove('acesso_web'); // 2.14 – contas novas entram logo na versão Web
     // 2.14.5 (S-01): a tabela de contas e os correios conhecidos mudaram – as caches de 5 minutos saem
     if (nome === 'contas-web-v1') CacheService.getScriptCache().remove('cwtab');
@@ -480,7 +491,7 @@ function copia(d) {
   if (sha(bytes) !== d.sha) return resp({ ok: false, erro: 'cópia corrompida no envio' });
   const dir = sub(d, 'Cópias');
   dir.createFile(Utilities.newBlob(bytes, 'application/octet-stream', validarNome(d.nome)));
-  const fs = []; const it = dir.getFiles(); while (it.hasNext()) fs.push(it.next());
+  const fs = []; const it = dir.getFiles(); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) fs.push(f); } // 2.16.1: o lixo não conta
   fs.sort((a, b) => b.getDateCreated() - a.getDateCreated());
   fs.slice(MANTER_COPIAS).forEach(f => f.setTrashed(true));
   return resp({ ok: true, ficheiro: d.nome });

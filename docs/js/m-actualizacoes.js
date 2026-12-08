@@ -6,6 +6,23 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.16.1', d: '2026-12-08', novidades: [
+      'Web: corrigido o «ficheiro incompleto ou danificado» – as chaves das colecções reservadas eram lidas mal na Web e o script da nuvem podia devolver uma versão antiga de um objecto (do lixo do Drive). Actualize o script para a 2.16.1.',
+      'Programa: corrigida a «Sessão expirada» ao abrir documentos da Biblioteca e ao extrair fichas anexadas.',
+      'Já não aparece «A sua sessão expirou» por trás do ecrã «A preparar este navegador».',
+      'Entrada automática: com a palavra-passe certa escrita, entra sozinho (também no ecrã de bloqueio), sem premir Enter.',
+      'Windows Hello: desbloqueie com o PIN, o rosto ou a impressão digital do próprio Windows (O Meu Perfil › Activar o Windows Hello). A janela passa a abrir em «localhost»: na primeira vez entra-se de novo.',
+      'Configuração: o Google e o Portal já não «desaparecem» quando se grava outro cartão.',
+      'Telemóvel: mudar de separador na ficha do funcionário já não volta ao topo.',
+      'Troca de tema com uma varredura diagonal que cobre o ecrã todo.',
+      'Sincronização: cada cartão no seu separador (Estado, Ligação, Actualizações, Ajuda); aspecto próprio na versão Web.',
+      'Anexos: «Melhorar a resolução» também para PDF digitalizados; o digitalizador abre PDF.',
+      'Centro de Notificações vivo, com filtros, «há x min» e resumo diário (alertas urgentes e aniversariantes).',
+      'Documentos: Declaração de Efectividade (mensal) e Ofício livre com referência, local do destinatário e cópias.',
+      'Acessibilidade: «Saltar para o conteúdo», foco visível e nomes nos botões só com ícone.'
+    ]
+  },
+  {
     v: '2.16.0', d: '2026-12-07', novidades: [
       'Corrigida a «Sessão expirada» ao abrir e extrair documentos no programa (a causa era o motor da versão Web a ligar-se dentro do programa).',
       'Nuvem com uma parte danificada: reparada sozinha na sincronização seguinte; um computador novo recebe o resto.',

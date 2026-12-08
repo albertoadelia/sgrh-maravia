@@ -270,7 +270,7 @@
       const tecla = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); if (raiz.querySelector('.dgp-ed')) mostrarPaginas(); else fechar(null); } };
       document.addEventListener('keydown', tecla, true);
       const ent = (ficheiros) => juntar([...ficheiros]);
-      const inputFic = (capturar) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !capturar; if (capturar) i.setAttribute('capture', 'environment'); i.onchange = () => ent(i.files); i.click(); };
+      const inputFic = (capturar) => { const i = document.createElement('input'); i.type = 'file'; i.accept = capturar ? 'image/*' : 'image/*,application/pdf'; i.multiple = !capturar; if (capturar) i.setAttribute('capture', 'environment'); i.onchange = () => ent(i.files); i.click(); };
 
       /* ---------- 1. ecrã inicial / visor ---------- */
       const ecraInicial = async () => {
@@ -327,7 +327,15 @@
       const juntar = async fs => {
         if (!fs.length) return;
         const aviso = R.aviso ? R.aviso('A preparar ' + fs.length + ' imagem(ns)…', 'ok') : null;
-        for (const f of fs) { try { await acrescentar(await carregarImagem(f)); } catch (e) { R.aviso && R.aviso('Não foi possível abrir «' + (f.name || 'imagem') + '».', 'erro'); } }
+        for (const f of fs) { try {
+          // 2.16.1: um PDF também entra (cada página em 200 ppp), para cortar, endireitar e melhorar como as fotografias
+          if (/pdf$/i.test(f.type || '') || /\.pdf$/i.test(f.name || '')) {
+            if (!window.pdfjsLib && R.carregarPdfJs) await R.carregarPdfJs();
+            const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+            for (let k = 1; k <= Math.min(doc.numPages, 40); k++) { const pg = await doc.getPage(k); const v1 = pg.getViewport({ scale: 1 }); const vp = pg.getViewport({ scale: Math.min(200 / 72, 3508 / Math.max(v1.width, v1.height)) }); const c = novoCanvas(vp.width, vp.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: vp }).promise; st.pags.push({ orig: c, cantos: [{ x: 0, y: 0 }, { x: c.width, y: 0 }, { x: c.width, y: c.height }, { x: 0, y: c.height }], rot: 0, filtro: 'melhorado', aj: { brilho: 0, contraste: 0, nitidez: 0 }, pronto: null, auto: false }); }
+            continue;
+          }
+          await acrescentar(await carregarImagem(f)); } catch (e) { R.aviso && R.aviso('Não foi possível abrir «' + (f.name || 'imagem') + '».', 'erro'); } }
         pararCamara();
         if (fs.length === 1 && st.pags.length === 1) editar(0); else mostrarPaginas();
       };

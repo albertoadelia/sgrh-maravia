@@ -183,7 +183,9 @@ R.rota('/sincronizacao', async function (el) {
   el.querySelectorAll('[data-sy]').forEach(b => b.onclick = () => {
     el.querySelectorAll('[data-sy]').forEach(x => x.classList.toggle('prim', x === b));
     ['estado', 'ligacao', 'actualizacoes', 'ajuda'].forEach(t => { const d = R.$('#sy-tab-' + t); if (d) d.classList.toggle('oculto', t !== b.dataset.sy); });
+    R._sySep = b.dataset.sy; // 2.16.1: o separador escolhido mantém-se quando a página se redesenha (fim da sincronização)
   });
+  if (R._sySep && R._sySep !== 'estado') { const b0 = el.querySelector('[data-sy="' + R._sySep + '"]'); if (b0) b0.click(); }
   R.$('#sy-agora').onclick = async () => { try { await R.api('/api/sync/agora', { method: 'POST' }); R._syncEsperar = true; R.aviso('Sincronização iniciada.'); setTimeout(desenharEstado, 600); } catch (e) { R.erro(e); } };
   R.desenharActualizacoes(R.$('#sy-act'), max);
   if (!adm) return;

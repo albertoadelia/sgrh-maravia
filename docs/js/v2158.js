@@ -64,6 +64,29 @@
     };
   });
 
+  /* 2.16.1: cartões acrescentados por outros módulos à Sincronização apareciam em TODOS os separadores
+     (Mudar para Outra Conta, Documentos, Versão Web, Utilização do Serviço, Trocar o Segredo…).
+     Cada um passa para o separador certo; o que não se reconhece vai para «Ligação». */
+  const SEP_DE = [
+    [/^(Estado|Coerência|Aparelhos|Conflitos|Utilização do Serviço|Reparar a Nuvem|Diagnóstico|Documentos \(Fotos)/i, 'estado'],
+    [/^(Ligação|Funcionamento|Chave|Mudar para Outra Conta|Trocar o Segredo|Usar o SGRH|Código do Script|Acesso pela Rede)/i, 'ligacao'],
+    [/^(Actualizações|Pacote|Publicar|Versão Web|Pasta do Site)/i, 'actualizacoes'],
+    [/^(Ajuda|Guia|Como Funciona|O Que Está|Perguntas)/i, 'ajuda']
+  ];
+  const arrumarSync = el => {
+    if (!el.querySelector('#sy-tab-estado')) return;
+    Array.from(el.children).concat(Array.from((el.querySelector('.grelha') || { children: [] }).children)).forEach(c => {
+      if (!c.classList || !c.classList.contains('cartao') || c.closest('[id^="sy-tab-"]')) return;
+      const t = ((c.querySelector('h3') || {}).textContent || '').replace(/^[^A-Za-zÀ-ú]+/, '').trim();
+      const g = (SEP_DE.find(x => x[0].test(t)) || [null, 'ligacao'])[1];
+      const alvo = el.querySelector('#sy-tab-' + g); if (alvo) alvo.appendChild(c);
+    });
+  };
+  R.envolverRota && R.envolverRota('/sincronizacao', el => {
+    arrumarSync(el); setTimeout(() => arrumarSync(el), 600); setTimeout(() => arrumarSync(el), 2000);
+    if (!el.dataset.v2161) { el.dataset.v2161 = '1'; const ob = new MutationObserver(() => arrumarSync(el)); ob.observe(el, { childList: true }); window.addEventListener('hashchange', () => ob.disconnect(), { once: true }); }
+  });
+
   /* 11.1 regresso depois de uma ausência */
   let saiu = 0;
   document.addEventListener('visibilitychange', () => {

@@ -304,10 +304,13 @@ R.encaminhar = async function () {
     if (m) {
       // 2.14.2 (83): a posição de deslocamento guarda-se e repõe-se quando a MESMA página se
       // redesenha (gravar, filtrar, fechar janelas); só volta ao topo quando se muda de página
-      const mesmaPagina = R._ultimaRota === caminho;
+      // 2.16.1: mudar de separador na ficha (Dados, Percurso, Carreira, Acesso…) é a MESMA página – no
+      // telemóvel voltava ao topo e obrigava a descer outra vez até aos separadores
+      const raizRota = c => { const p = String(c || '').split('/'); return /^(funcionario|unidade|avaliacao|processo)$/.test(p[1] || '') && p[2] !== 'novo' && p[3] !== 'editar' ? p.slice(0, 3).join('/') : c; };
+      const mesmaPagina = R._ultimaRota === caminho || (R._ultimaRota && raizRota(R._ultimaRota) === raizRota(caminho));
       R._ultimaRota = caminho;
-      const posAnterior = el.scrollTop;
-      try { R.registarNavegacao(h); await r.fn(el, ...m.slice(1).map(decodeURIComponent)); if (nav !== R._nav) return; el.scrollTop = mesmaPagina ? Math.min(posAnterior, Math.max(0, el.scrollHeight - el.clientHeight)) : 0; R.navegacaoPagina(el, base); R.iconizar(el); R.contarNumeros(el); el.classList.remove('pagina-entra'); void el.offsetWidth; el.classList.add('pagina-entra'); }
+      const posAnterior = el.scrollTop, posJanela = window.scrollY;
+      try { R.registarNavegacao(h); await r.fn(el, ...m.slice(1).map(decodeURIComponent)); if (nav !== R._nav) return; el.scrollTop = mesmaPagina ? Math.min(posAnterior, Math.max(0, el.scrollHeight - el.clientHeight)) : 0; if (mesmaPagina && posJanela) window.scrollTo(0, Math.min(posJanela, document.documentElement.scrollHeight)); else if (!mesmaPagina) window.scrollTo(0, 0); R.navegacaoPagina(el, base); R.iconizar(el); R.contarNumeros(el); el.classList.remove('pagina-entra'); void el.offsetWidth; el.classList.add('pagina-entra'); }
       catch (e) { if (nav !== R._nav || e.name === 'AbortError' || e.cancelado) return; R.erro(e); el.innerHTML = `<div class="caixa-info perigo">Ocorreu um erro ao abrir esta página: ${R.esc(e.message)}</div>`; }
       return;
     }

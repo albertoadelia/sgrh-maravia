@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.16.0',
+  versao: '2.16.1',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -13,7 +13,7 @@ const R = window.R = {
 R.versaoScriptMinima = '2.14.8';
 R.cmpVersoes = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 R.scriptCompativel = v => !!v && (v === R.versao || R.cmpVersoes(v, R.versaoScriptMinima) >= 0);
-R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2', '2.16.0']; // (compatibilidade com código antigo)
+R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2', '2.16.0', '2.16.1']; // (compatibilidade com código antigo)
 // 2.15.0 (0.5): o nome do cookie leva a porta (sgrh_csrf_8732), como o cookie da sessão – dois
 // SGRH-Marávia no mesmo computador já não se expulsam um ao outro.
 R.csrfToken = function () {
@@ -99,7 +99,9 @@ R.api = async function (url, opcoes = {}) {
   let dados = null;
   const tipo = resp.headers.get('Content-Type') || '';
   if (tipo.includes('json')) dados = await resp.json(); else dados = await resp.text();
-  if (resp.status === 401 && !url.includes('/api/entrar')) { R.mostrarEntrada && R.mostrarEntrada('A sua sessão expirou. Entre novamente.'); throw new Error('Sessão expirada'); }
+  // 2.16.1: enquanto o navegador está a ser preparado (ou sem ninguém dentro), um 401 de um pedido de fundo
+  // não é «sessão expirada» – não se mostra o aviso por cima do ecrã de entrada
+  if (resp.status === 401 && !url.includes('/api/entrar')) { const aPreparar = !!document.getElementById('web-prog') || !R.eu; if (!aPreparar) { R.mostrarEntrada && R.mostrarEntrada('A sua sessão expirou. Entre novamente.'); } const e = new Error(aPreparar ? 'A preparar…' : 'Sessão expirada'); e.cancelado = aPreparar; throw e; }
   if (resp.status === 423) { R.mostrarBloqueio && R.mostrarBloqueio('Sessão bloqueada'); const e = new Error('Sessão bloqueada'); e.cancelado = true; throw e; }
   if (!resp.ok) { const e = new Error((dados && dados.erro) || ('Erro ' + resp.status)); e.status = resp.status; e.dados = dados; throw e; } // 2.14 – o resto da resposta fica disponível
   return dados;
