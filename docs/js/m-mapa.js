@@ -69,6 +69,9 @@ R.mapaCartao = async function (el, op = {}) {
   el.innerHTML = '';
   const mapa = L.map(el, { zoomSnap: 0.25, zoomControl: true, attributionControl: true, preferCanvas: true }).setView([-15.05, 31.95], 8);
   R.mapaActivo = mapa;
+  // 2.17.0: ao mudar de página a meio de uma animação, o Leaflet tentava mexer num mapa já retirado
+  // («Cannot read properties of undefined (reading '_leaflet_pos')»): o mapa pára e é desmontado.
+  window.addEventListener('hashchange', () => { try { mapa.stop(); mapa.off(); mapa.remove(); } catch (e) { } if (R.mapaActivo === mapa) R.mapaActivo = null; }, { once: true });
   if (st.fundo === 'osm') L.tileLayer((window.SGRH_MOSAICOS || {}).osm || '/mosaicos/osm/{z}/{x}/{y}', { maxZoom: 18, attribution: '© colaboradores do OpenStreetMap' }).addTo(mapa);
   if (st.fundo === 'satelite') L.tileLayer((window.SGRH_MOSAICOS || {}).satelite || '/mosaicos/satelite/{z}/{x}/{y}', { maxZoom: 18, attribution: '© Esri' }).addTo(mapa);
   if (g.contexto) L.geoJSON(g.contexto, { style: { color: R.cssVar('--tinta-3'), weight: 1, fillColor: R.cssVar('--sup2'), fillOpacity: st.fundo === 'nenhum' ? 0.6 : 0.1, dashArray: '3 3' }, onEachFeature: (ft, ly) => ly.bindTooltip(R.nomeArea(ft), { sticky: true }) }).addTo(mapa);
@@ -96,14 +99,14 @@ R.mapaCartao = async function (el, op = {}) {
       const n = (porUn[u.id] || []).length;
       const mk = L.circleMarker([+u.lat, +u.lon], { radius: 4 + 10 * Math.sqrt(n / maxE), color: '#fff', weight: 1.5, fillColor: /Secund/.test(u.tipo || '') ? R.CORES[3] : u.tipo === 'Serviço Distrital' ? R.CORES[1] : R.CORES[2], fillOpacity: 0.95 })
         .bindTooltip(`<b>${R.esc(u.nome)}</b><br>${n} funcionário(s)`).bindPopup(`<b>${R.esc(u.nome)}</b><br><small>${R.esc(u.tipo || '')}</small><br>${n} funcionário(s) activo(s)<br>${R.esc(u.postoAdministrativo || '')}${u.localidade ? ' · ' + R.esc(u.localidade) : ''}<br><a href="#/unidade/${u.id}">Ver pessoal da escola ›</a>`).addTo(mapa);
-      if (R.estado.mapaFoco === u.id) setTimeout(() => { mapa.setView([+u.lat, +u.lon], 12); mk.openPopup(); R.estado.mapaFoco = null; }, 300);
+      if (R.estado.mapaFoco === u.id) setTimeout(() => { if (!el.isConnected || R.mapaActivo !== mapa) return; mapa.setView([+u.lat, +u.lon], 12, { animate: false }); mk.openPopup(); R.estado.mapaFoco = null; }, 300);
     });
   }
   const leg = L.control({ position: 'bottomright' });
   leg.onAdd = () => { const d = L.DomUtil.create('div', 'legenda-mapa'); const passos = [0, .25, .5, .75, 1].map(t => Math.round(t * max)); const reais = Object.values(valores).filter(v => v > 0); d.innerHTML = `<b>${ind[1]}</b><br>${reais.length ? [...new Set(passos)].map(v => `<i style="background:${corHex(v)}"></i>${v}${ind[3] || ''}`).join('<br>') : '<small>Sem dados por área:<br>indique o posto ou as<br>coordenadas das escolas</small>'}${st.escolas && comCoord.length ? `<br><i style="background:${R.CORES[2]};border-radius:50%"></i>Escola primária<br><i style="background:${R.CORES[3]};border-radius:50%"></i>Escola secundária` : ''}`; return d; };
   leg.addTo(mapa);
   const alvo = g.distrito ? L.geoJSON(g.distrito).getBounds() : (limites ? limites.getBounds() : null);
-  if (alvo && alvo.isValid()) mapa.fitBounds(alvo, { padding: [12, 12] }); else mapa.setView([-14.9, 32.2], 8);
+  if (alvo && alvo.isValid()) mapa.fitBounds(alvo, { padding: [12, 12], animate: false }); else mapa.setView([-14.9, 32.2], 8, { animate: false });
   setTimeout(() => mapa.invalidateSize(), 200);
   return { mapa, g, funcArea, valores, comCoord, fc };
 };
@@ -176,7 +179,7 @@ R.localizarEscolas = async function () {
       L.tileLayer((window.SGRH_MOSAICOS || {}).osm || '/mosaicos/osm/{z}/{x}/{y}', { maxZoom: 18, attribution: '© colaboradores do OpenStreetMap' }).addTo(mapa);
       const d = pj('distrito'); const pts = pj('postos'), loc = pj('localidades');
       if (pts) L.geoJSON(pts, { style: { color: '#0d4a36', weight: 1.5, fillOpacity: 0.05 }, onEachFeature: (ft, ly) => ly.bindTooltip(R.nomeArea(ft)) }).addTo(mapa);
-      if (d) mapa.fitBounds(L.geoJSON(d).getBounds()); else mapa.setView([-14.9, 32.2], 8);
+      if (d) mapa.fitBounds(L.geoJSON(d).getBounds(), { animate: false }); else mapa.setView([-14.9, 32.2], 8, { animate: false });
       const desenharLista = () => { const q = R.semAcento(m.querySelector('#lz-q').value); m.querySelector('#lz-l').innerHTML = lista.filter(u => !q || R.semAcento(u.nome).includes(q)).map(u => `<a class="alerta-item" data-u="${u.id}" style="margin-bottom:4px;${sel && sel.id === u.id ? 'border-color:var(--p2)' : ''}">${R.ic(u.lat ? 'map-pin' : 'circle-help')}<span>${R.esc(u.nome)}<br><small>${u.lat ? R.num(+u.lat, 4) + ', ' + R.num(+u.lon, 4) : 'sem localização'}${u.postoAdministrativo ? ' · ' + R.esc(u.postoAdministrativo) : ''}</small></span></a>`).join(''); m.querySelectorAll('[data-u]').forEach(a => a.onclick = () => escolher(R.porId('unidades', a.dataset.u))); };
       const escolher = u => { sel = u; m.querySelector('#lz-lat').value = u.lat || ''; m.querySelector('#lz-lon').value = u.lon || ''; if (mk) mk.remove(); if (u.lat) { mk = L.marker([+u.lat, +u.lon]).addTo(mapa); mapa.setView([+u.lat, +u.lon], 12); } desenharLista(); };
       m.querySelector('#lz-q').oninput = desenharLista;

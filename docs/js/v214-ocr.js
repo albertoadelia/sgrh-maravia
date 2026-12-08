@@ -120,7 +120,7 @@
     if (/200\s*pontos|1\s*[ºo°]?\s*per[íi]odo.{0,40}2\s*[ºo°]?\s*per[íi]odo|trimestr/i.test(t)) { modelo = 'docente200'; periodo = 'trimestral (3 períodos)'; }
     else if (/folha\s+de\s+classifica[çc][ãa]o|classifica[çc][ãa]o\s+anual\s+do\s+pessoal/i.test(t) && (!ano || +ano <= 2018)) { modelo = 'antiga'; periodo = 'anual'; }
     else if (/classifica[çc][ãa]o\s+anual|resolu[çc][ãa]o\s+n\.?\s*[ºo°]?\s*19\s*\/\s*2019|pessoal\s+docente/i.test(t)) { modelo = 'docente'; periodo = 'anual'; }
-    else if (/sigedap|plano\s+individual\s+de\s+actividades/i.test(t)) { modelo = 'sigedap'; periodo = 'anual'; }
+    else if (/sigedap|plano\s+individual\s+de\s+actividades|grupo\s+iv\s*\(\s*10\s*%/i.test(t) || (/ficha\s+de\s+avalia[çc][ãa]o\s+do\s+desempenho\s+individual/i.test(t) && ano && +ano < 2026)) { modelo = /direc[cç][ãa]o,?\s+chefia/i.test(t) ? 'sigedapChefia' : /apoio\s+geral/i.test(t) ? 'sigedapApoio' : 'sigedapTec'; periodo = 'anual'; }
     else if (/dire[cç][çc][ãa]o,?\s+chefia/i.test(t)) { modelo = 'direccao'; periodo = 'semestral'; }
     else if (/apoio\s+geral/i.test(t)) { modelo = 'apoio'; periodo = 'semestral'; }
     else if (/t[ée]cnico\s+e\s+administrativo|semestre/i.test(t)) { modelo = 'tecnico'; periodo = 'semestral'; }
@@ -524,6 +524,14 @@
       if (r.campos.observacoes) av.observacoes = r.campos.observacoes;
       if (r.campos.despacho) av.despacho = r.campos.despacho;
     } else {
+      // 2.17.0: folha trocada (ex.: de Apoio usada para um Técnico) → as notas passam para o modelo certo da carreira
+      const esc = R._ultimaEscolhaFicha || {};
+      if (esc.converterPara && r.categoria && esc.converterPara !== r.categoria && R.converterPontos) {
+        let p0 = 0, f0 = 0;
+        ['s1', 's2'].forEach(p => { if (r.notas[p]) { const c = R.converterPontos(r.categoria, esc.converterPara, r.notas[p]); r.notas[p] = c.pontos; p0 += c.passaram; f0 += c.ficaram; } });
+        R.aviso(`Folha trocada: ${p0} nota(s) passaram para o modelo certo da carreira; ${f0} critério(s) ficam por preencher.`, 'aviso');
+        r.categoria = esc.converterPara;
+      }
       if (r.categoria && r.categoria !== av.categoria && (R.SAD[r.categoria] || {}).grupos) { av.categoria = r.categoria; av.pontos = { s1: {}, s2: {} }; }
       if (!av.pontos) av.pontos = { s1: {}, s2: {} };
       ['s1', 's2'].forEach(p => { if (r.notas[p]) Object.assign(av.pontos[p], r.notas[p]); });

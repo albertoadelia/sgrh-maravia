@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.16.1',
+  versao: '2.17.0',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -13,7 +13,7 @@ const R = window.R = {
 R.versaoScriptMinima = '2.14.8';
 R.cmpVersoes = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 R.scriptCompativel = v => !!v && (v === R.versao || R.cmpVersoes(v, R.versaoScriptMinima) >= 0);
-R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2', '2.16.0', '2.16.1']; // (compatibilidade com código antigo)
+R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2', '2.16.0', '2.16.1', '2.17.0']; // (compatibilidade com código antigo)
 // 2.15.0 (0.5): o nome do cookie leva a porta (sgrh_csrf_8732), como o cookie da sessão – dois
 // SGRH-Marávia no mesmo computador já não se expulsam um ao outro.
 R.csrfToken = function () {

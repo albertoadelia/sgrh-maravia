@@ -71,7 +71,8 @@
     [/^(Estado|Coerência|Aparelhos|Conflitos|Utilização do Serviço|Reparar a Nuvem|Diagnóstico|Documentos \(Fotos)/i, 'estado'],
     [/^(Ligação|Funcionamento|Chave|Mudar para Outra Conta|Trocar o Segredo|Usar o SGRH|Código do Script|Acesso pela Rede)/i, 'ligacao'],
     [/^(Actualizações|Pacote|Publicar|Versão Web|Pasta do Site)/i, 'actualizacoes'],
-    [/^(Ajuda|Guia|Como Funciona|O Que Está|Perguntas)/i, 'ajuda']
+    [/^(Ajuda|Guia|Como Funciona|O Que Está|Perguntas)/i, 'ajuda'],
+    [/^(Entrada com Google|Portal do Funcionário|Acesso e Portal)/i, 'acesso'] // 2.17.0
   ];
   const arrumarSync = el => {
     if (!el.querySelector('#sy-tab-estado')) return;

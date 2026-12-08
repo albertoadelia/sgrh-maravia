@@ -1,4 +1,4 @@
-/* SGRH-Marávia 2.15.2 – Portal do Funcionário (página pública, só leitura) */
+/* SGRH-Marávia 2.15.2 – Portal do Funcionário (página pública, só leitura); 2.17.0 – data dd/mm/aaaa */
 'use strict';
 (function () {
   const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@
   const W = window.SGRH_WEB || {};
   let WEB = false, idxActual = '';
   const normBI = b => String(b || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const normData = d => { d = String(d || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10); const m = /^(\d{2})[\/-](\d{2})[\/-](\d{4})$/.exec(d); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+  const normData = d => { d = String(d || '').trim(); if (/^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10); const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(d); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const sha = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
   const nuvem = async corpo => { const r = await fetch(W.p, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) }); return r.json(); };
@@ -64,9 +64,23 @@
     if (!est.activo) return mostrar('#p-inactivo');
     try { await dentro(); } catch (e) { mostrar('#p-fora'); }
   };
+  // 2.17.0: data de nascimento escrita como dd/mm/aaaa (as barras aparecem sozinhas); o pedido leva AAAA-MM-DD
+  const nascIn = $('#p-nasc');
+  const valida = t => { const iso = normData(t); if (!iso) return ''; const [a, m, d] = iso.split('-').map(Number); const x = new Date(Date.UTC(a, m - 1, d)); return x.getUTCFullYear() === a && x.getUTCMonth() === m - 1 && x.getUTCDate() === d && a > 1900 ? iso : ''; };
+  nascIn.addEventListener('input', ev => {
+    if (ev.inputType && ev.inputType.startsWith('delete')) return;
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nascIn.value.trim()); // colado no formato AAAA-MM-DD
+    if (iso) { nascIn.value = iso[3] + '/' + iso[2] + '/' + iso[1]; nascIn.classList.toggle('invalida', !valida(nascIn.value)); return; }
+    if (/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}$/.test(nascIn.value.trim())) { nascIn.classList.toggle('invalida', !valida(nascIn.value)); return; } // já com separadores
+    const d = nascIn.value.replace(/\D/g, '').slice(0, 8);
+    nascIn.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+    nascIn.classList.toggle('invalida', nascIn.value.length === 10 && !valida(nascIn.value));
+  });
   $('#p-form').addEventListener('submit', async ev => {
-    ev.preventDefault(); $('#p-erro').textContent = ''; $('#p-entrar').disabled = true;
-    try { if (WEB) { await entrarWeb(); return; } await api('/api/portal/entrar', { bi: $('#p-bi').value, nascimento: $('#p-nasc').value }); $('#p-bi').value = ''; await dentro(); }
+    ev.preventDefault(); $('#p-erro').textContent = '';
+    if (!valida(nascIn.value)) { nascIn.classList.add('invalida'); $('#p-erro').textContent = 'Escreva a data de nascimento como dia/mês/ano, por exemplo 21/10/1985.'; nascIn.focus(); return; }
+    $('#p-entrar').disabled = true;
+    try { if (WEB) { await entrarWeb(); return; } await api('/api/portal/entrar', { bi: $('#p-bi').value, nascimento: valida(nascIn.value) }); $('#p-bi').value = ''; await dentro(); }
     catch (e) { $('#p-erro').textContent = e.message; }
     finally { $('#p-entrar').disabled = false; }
   });

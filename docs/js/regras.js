@@ -216,6 +216,47 @@ R.SAD.sigedap = {
     { g: 'III', t: 'Comportamentos e atitudes', peso: 0.20, c: ['Pontualidade', 'Assiduidade', 'Disciplina', 'Apresentação e postura'] },
   ]
 };
+/* 2.17.0 – as TRÊS fichas reais do SIGEDAP (Decreto n.º 55/2009), transcritas das fichas em uso
+   (Biblioteca › 06 SIGEDAP, «Ficha de Avaliação … 23 Jul 09»). Antes havia um só modelo «sigedap»
+   com pesos aproximados; cada grupo tem os critérios e o peso impressos na folha:
+   Técnico e Administrativo: I 50% · II 25% · III 15% · IV 10%;  Apoio Geral e Técnico: I 60% · II 25% · III 15%;
+   Direcção, Chefia e Confiança: I 50% · II 25% · III 15% · IV 10%. Classificação de cada grupo = soma ÷ n.º de critérios × peso. */
+R.SAD.sigedapTec = {
+  nome: 'SIGEDAP – Pessoal Técnico e Administrativo (Decreto n.º 55/2009)', anual: true, familia: 'sigedap', classe: 'tecnico',
+  grupos: [
+    { g: 'I', t: 'Resultados e cumprimento das metas', peso: 0.50, c: ['Cumprimento dos objectivos e planos', 'Cumprimento das metas', 'Cumprimento dos prazos', 'Qualidade dos resultados', 'Responsabilidade'] },
+    { g: 'II', t: 'Competências e capacidades', peso: 0.25, c: ['Criatividade', 'Inovação', 'Competência técnica', 'Comunicação', 'Capacidade de trabalho em equipa'] },
+    { g: 'III', t: 'Formação', peso: 0.15, c: ['Aproveitamento em programas de formação', 'Competências reveladas após a formação'] },
+    { g: 'IV', t: 'Comportamentos e atitudes', peso: 0.10, c: ['Pontualidade', 'Assiduidade', 'Disciplina', 'Apresentação e postura'] },
+  ]
+};
+R.SAD.sigedapApoio = {
+  nome: 'SIGEDAP – Pessoal de Apoio Geral e Técnico (Decreto n.º 55/2009)', anual: true, familia: 'sigedap', classe: 'apoio',
+  grupos: [
+    { g: 'I', t: 'Resultados e cumprimento das metas', peso: 0.60, c: ['Cumprimento dos objectivos e planos', 'Cumprimento das metas', 'Cumprimento dos prazos', 'Qualidade dos resultados', 'Uso e conservação dos meios'] },
+    { g: 'II', t: 'Formação', peso: 0.25, c: ['Aproveitamento em programas de formação', 'Competências reveladas após a formação'] },
+    { g: 'III', t: 'Comportamentos e atitudes', peso: 0.15, c: ['Pontualidade', 'Assiduidade', 'Disciplina', 'Apresentação e postura'] },
+  ]
+};
+R.SAD.sigedapChefia = {
+  nome: 'SIGEDAP – Pessoal com Função de Direcção, Chefia e Confiança (Decreto n.º 55/2009)', anual: true, familia: 'sigedap', classe: 'direccao',
+  grupos: [
+    { g: 'I', t: 'Resultados e cumprimento das metas', peso: 0.50, c: ['Cumprimento dos objectivos e planos', 'Cumprimento das metas', 'Cumprimento dos prazos', 'Qualidade dos resultados', 'Responsabilidade'] },
+    { g: 'II', t: 'Competências e capacidades', peso: 0.25, c: ['Criatividade', 'Inovação', 'Competência de liderança', 'Competência técnica', 'Competência de gestão', 'Comunicação', 'Capacidade de trabalho em equipa'] },
+    { g: 'III', t: 'Formação', peso: 0.15, c: ['Aproveitamento em programas de formação', 'Competências reveladas após a formação'] },
+    { g: 'IV', t: 'Comportamentos e atitudes', peso: 0.10, c: ['Pontualidade', 'Assiduidade', 'Disciplina', 'Apresentação e postura'] },
+  ]
+};
+/* Converte as notas lidas numa folha para o modelo certo da carreira: os critérios com o MESMO nome
+   (sem acentos nem maiúsculas) passam; os outros ficam vazios para o técnico preencher (nunca 0). */
+R.converterPontos = function (deCat, paraCat, pontos) {
+  const de = R.SAD[deCat], para = R.SAD[paraCat]; if (!de || !para || !pontos) return { pontos: pontos || {}, passaram: 0, ficaram: 0 };
+  const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const porNome = {}; de.grupos.forEach((g, gi) => g.c.forEach((c, ci) => { const v = pontos[gi + '-' + ci]; if (v !== '' && v != null) porNome[norm(c)] = v; }));
+  const out = {}; let passaram = 0, ficaram = 0;
+  para.grupos.forEach((g, gi) => g.c.forEach((c, ci) => { const v = porNome[norm(c)]; if (v != null) { out[gi + '-' + ci] = v; passaram++; } else ficaram++; }));
+  return { pontos: out, passaram, ficaram };
+};
 R.CURTOS = { 'Conhecimento da matéria ou da função': 'Conhecimento', 'Cumprimento das tarefas e dos prazos': 'Tarefas e prazos', 'Comportamento e disciplina': 'Comportamento', 'Relacionamento com colegas e com o público': 'Relacionamento', 'Cumprimento das actividades acordadas': 'Actividades acordadas', 'Cumprimento dos prazos do plano': 'Prazos do plano', 'Responsabilidade no uso dos meios': 'Uso dos meios', 'Planificação do PEA': 'Planificação', 'Domínio dos conteúdos da sua área de actividade': 'Domínio dos conteúdos', 'Uso de métodos no PEA': 'Métodos', 'Avaliação no PEA': 'Avaliação no PEA', 'Produção, utilização, conservação e actualização de materiais didácticos': 'Materiais didácticos', 'Resultados de aprendizagem dos alunos': 'Resultados dos alunos', 'Organização e participação em actividades co-curriculares': 'Co-curriculares', 'Cumprimento de objectivos, políticas, estratégias e planos': 'Objectivos', 'Cumprimento dos objectivos da unidade orgânica': 'Objectivos', 'Aproveitamento em programas de formação': 'Aproveitamento na formação', 'Competências reveladas após a formação': 'Competências pós-formação', 'Capacidade de trabalho em equipa': 'Trabalho em equipa', 'Apresentação e postura': 'Apresentação', 'Apresentação e compostura': 'Apresentação', 'Uso e conservação dos meios': 'Conservação dos meios', 'Auto-formação profissional': 'Auto-formação', 'Competência de liderança': 'Liderança', 'Competência técnica': 'Competência técnica', 'Competência de gestão': 'Gestão' };
 R.emSala = f => R.eDocente(f) && (!f.funcao || /^(professor|docente|tutor|educador)/i.test(f.funcao));
 R.CLASSIF = [

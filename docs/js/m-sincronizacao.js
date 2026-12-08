@@ -107,6 +107,7 @@ R.rota('/sincronizacao', async function (el) {
         <li><b>Estado</b>: como está a sincronização (última, por enviar, conflitos), a <b>Coerência do Pacote</b> (versões do programa, do script e da Web), os Aparelhos Ligados e o modo de funcionamento.</li>
         <li><b>Ligação</b>: os dados da nuvem (IDs e segredo), gravar e testar, cópia de segurança remota, Código do Script, Chave de Emergência e a Chave de Recuperação. Nada disto repete-se no Estado.</li>
         <li><b>Actualizações</b>: procurar e instalar versões novas e o pacote de instalação para computadores novos. Não fala de ligação nem de segredo.</li>
+        <li><b>Acesso e Portal</b> (2.17.0, só o Administrador máximo): entrada com a Google na versão Web e Portal do Funcionário – saiu da Configuração para ficar junto da ligação à nuvem de que depende.</li>
         <li><b>Ajuda</b>: explicações de funcionamento (esta lista). Não tem botões de acção.</li></ul></div>
      </div>`;
 

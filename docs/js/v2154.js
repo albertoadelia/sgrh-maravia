@@ -86,23 +86,48 @@
     if (!est || !est.disponivel) return false;
     await R.carregarGoogle();
     google.accounts.id.initialize({ client_id: est.cliente, callback: r => aoToken(r.credential), ux_mode: 'popup', auto_select: false, use_fedcm_for_prompt: true });
-    google.accounts.id.renderButton(alvo, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'pt-PT', width: Math.min(320, alvo.clientWidth || 320) });
+    google.accounts.id.renderButton(alvo, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', logo_alignment: 'center', locale: 'pt-PT', width: Math.max(160, Math.min(320, alvo.clientWidth || 180)) });
     return true;
+  };
+  /* 2.17.0 – por baixo de «Entrar», lado a lado: [Google] [Portal do Funcionário]. O botão Google aparece
+     sempre que a Google estiver configurada (já não só no aparelho onde a conta foi ligada): na primeira vez
+     neste aparelho pede-se a palavra-passe uma só vez, e o script só aceita a conta Google cujo e-mail
+     verificado é o e-mail do perfil no SGRH. O e-mail ligado aparece encoberto (a•••@gmail.com). */
+  R.encobrirEmail = e => { const m = String(e || '').match(/^(.)(.*)(@.+)$/); return m ? m[1] + '•••' + m[3] : ''; };
+  const caixaAlt = f => {
+    let c = f.querySelector('.ent-alt');
+    if (!c) { c = document.createElement('div'); c.className = 'ent-alt um'; const btn = f.querySelector('button.prim'); (btn && btn.nextSibling) ? f.insertBefore(c, btn.nextSibling) : f.appendChild(c); }
+    const n = c.querySelectorAll(':scope > .ent-alt-item').length; c.classList.toggle('um', n < 2);
+    return c;
+  };
+  const entrarComGoogle = async (token, est) => {
+    try { await R.api('/api/google/entrar', { method: 'POST', corpo: { token } }); location.reload(); return; }
+    catch (e) { if (est && est.ligado) { R.aviso(e.message, 'erro'); return; } }
+    // primeira vez neste aparelho: a palavra-passe uma só vez, depois a ligação fica feita
+    const u0 = (document.getElementById('e-u') || {}).value || '';
+    const r = await R.modal({ titulo: 'Entrar com a Google neste aparelho', largura: 'estreito',
+      corpo: `<p class="mudo" style="margin-top:0">É a primeira vez que entra com a Google neste aparelho. Escreva uma vez o seu utilizador e a palavra-passe: a partir daí basta a Google. Só funciona se o e-mail desta conta Google for o e-mail do seu perfil no SGRH.</p>` + R.form([{ k: 'u', l: 'Utilizador', req: true, w: 6 }, { k: 's', l: 'Palavra-passe', t: 'password', req: true, w: 6 }], { u: u0 }),
+      aoAbrir: m => { const i = m.querySelector('[data-k=u]'); if (i) i.setAttribute('autocomplete', 'username'); const p = m.querySelector('[data-k=s]'); if (p) { p.setAttribute('autocomplete', 'current-password'); (u0 ? p : i).focus(); } },
+      botoes: [{ l: 'Cancelar', v: null }, { l: 'Entrar e Ligar', cls: 'prim', acc: m => R.validarForm(m) ? R.lerForm(m) : false }] });
+    if (!r) return;
+    try { await R.api('/api/entrar', { method: 'POST', corpo: { utilizador: r.u, senha: r.s } }); }
+    catch (e) { R.aviso(e.message, 'erro'); return; }
+    try { const o = await R.api('/api/google/ligar', { method: 'POST', corpo: { token, senha: r.s } }); R.aviso('Conta Google ligada (' + R.encobrirEmail(o.email) + '). Da próxima vez basta «Google».', 'ok'); }
+    catch (e) { R.aviso('Entrou, mas a Google não ficou ligada: ' + e.message, 'aviso'); }
+    setTimeout(() => location.reload(), 900);
   };
   const ligarGoogleEntrada = async () => {
     if (!WEB()) return;
     const f = document.getElementById('f-entrar'); if (!f || f.querySelector('#ent-google')) return;
     const est = await R.api('/api/google/estado').catch(() => null);
-    if (!est || !est.disponivel || !est.ligado || f.querySelector('#ent-google')) return;
-    const d = document.createElement('div'); d.id = 'ent-google'; d.className = 'ent-google';
-    d.innerHTML = `<div class="ent-ou"><span>ou</span></div><div id="ent-g-btn"></div><small class="mudo">Ligada neste aparelho: ${R.esc(est.ligado.email || est.ligado.login || '')}</small>`;
-    f.appendChild(d);
-    try {
-      await R.botaoGoogle(d.querySelector('#ent-g-btn'), async token => {
-        try { await R.api('/api/google/entrar', { method: 'POST', corpo: { token } }); location.reload(); }
-        catch (e) { R.aviso(e.message, 'erro'); }
-      });
-    } catch (e) { d.querySelector('#ent-g-btn').innerHTML = `<small class="mudo">${R.esc(e.message)}</small>`; }
+    if (!est || !est.disponivel || f.querySelector('#ent-google')) return;
+    const c = caixaAlt(f);
+    const d = document.createElement('div'); d.id = 'ent-google'; d.className = 'ent-alt-item ent-g-host';
+    c.insertBefore(d, c.firstChild); caixaAlt(f);
+    if (est.ligado) { const l = document.createElement('div'); l.className = 'ent-ligada'; l.textContent = 'Google ligada neste aparelho: ' + R.encobrirEmail(est.ligado.email || ''); c.appendChild(l); }
+    try { const ok = await R.botaoGoogle(d, token => entrarComGoogle(token, est)); if (!ok) d.remove(); }
+    catch (e) { d.innerHTML = `<button type="button" class="ent-alt-btn" disabled title="${R.esc(e.message)}">${R.ic('cloud', 'p')} Google indisponível</button>`; R.iconizar && R.iconizar(d); }
+    caixaAlt(f);
   };
 
   /* ---------------- 4.6 Portal do Funcionário no ecrã de entrada ---------------- */
@@ -112,9 +137,11 @@
     if (WEB()) { if (window.SGRH_WEB && window.SGRH_WEB.p) o = { activo: true }; } // 2.16.0 (9.3): Portal na Internet
     else { try { const r = await fetch('/api/portal/estado', { credentials: 'same-origin' }); o = r.ok ? await r.json() : null; } catch (e) { } }
     if (!o || !o.activo || f.querySelector('#ent-portal')) return;
-    const p = document.createElement('p'); p.id = 'ent-portal'; p.className = 'mudo'; p.style.cssText = 'text-align:center;margin:10px 0 0';
-    p.innerHTML = `${R.ic('id-card', 'p')} É funcionário? <a href="portal.html" data-externo>Consultar os meus dados (Portal do Funcionário)</a>`;
-    f.appendChild(p); R.iconizar && R.iconizar(p);
+    const c = caixaAlt(f);
+    const a = document.createElement('a'); a.id = 'ent-portal'; a.className = 'ent-alt-item ent-alt-btn'; a.href = 'portal.html'; a.setAttribute('data-externo', '');
+    a.innerHTML = `${R.ic('id-card', 'p')} Portal do Funcionário`; a.title = 'É funcionário? Consulte os seus dados (só leitura)';
+    const lig = c.querySelector('.ent-ligada'); lig ? c.insertBefore(a, lig) : c.appendChild(a);
+    caixaAlt(f); R.iconizar && R.iconizar(a);
   };
   let agEnt = null;
   new MutationObserver(() => { const e = document.getElementById('ecra-entrada'); if (!e || e.classList.contains('oculto')) return; clearTimeout(agEnt); agEnt = setTimeout(() => { ligarGoogleEntrada(); ligarPortalEntrada(); }, 200); }).observe(document.documentElement, { childList: true, subtree: true });
@@ -166,7 +193,8 @@
     aplicar();
   };
   /* ---------------- Configuração: Google (Web) e Portal – só o Administrador máximo ---------------- */
-  R.envolverRota && R.envolverRota('/configuracao', el => {
+  /* 2.17.0: «Acesso e Portal» saiu da Configuração e passou a ser um separador da Sincronização */
+  R.cartaoAcessoPortal = (el, alvo) => {
     if (!R.pode('maximo') || el.querySelector('#cf-gp')) return;
     const g = (R.cfg && R.cfg.google) || {}, p = (R.cfg && R.cfg.portal) || {};
     const c = document.createElement('div'); c.className = 'cartao'; c.id = 'cf-gp';
@@ -182,8 +210,7 @@
         <div class="campo w3"><label>Endereço do Portal (para os funcionários)</label><input id="gp-portal-end" value="${R.esc(p.endereco || R.enderecoPortalSugerido())}" placeholder="https://192.168.1.10:8443/portal.html"><small class="mudo">127.0.0.1 só funciona neste computador. Para os telemóveis use o endereço da rede (Sincronização › acesso pela rede) ou o do site.</small></div>
       </div>
       <div class="accoes" style="margin-top:10px"><button class="btn prim" id="gp-grv">${R.ic('save', 'p')} Gravar</button><a class="btn" href="portal.html" data-externo target="_blank" rel="noopener">${R.ic('external-link', 'p')} Abrir o Portal</a><button class="btn" id="gp-copiar" type="button">${R.ic('copy', 'p')} Copiar o Endereço</button></div><p class="mudo" id="gp-estado" style="margin:8px 0 0">${(R.cfg.portal || {}).gravadoEm ? 'Gravado em ' + R.fdh(R.cfg.portal.gravadoEm) : ''}</p>`;
-    el.appendChild(c); R.iconizar && R.iconizar(c);
-    R.cfSeparadorProprio(el, c, 'acesso', 'shield-check', 'Acesso e Portal');
+    (alvo || el).appendChild(c); R.iconizar && R.iconizar(c);
     if (WEB()) { c.querySelectorAll('input,button').forEach(x => { if (x.id !== 'gp-portal-end') x.disabled = true; }); c.querySelector('p.mudo').insertAdjacentHTML('afterend', '<div class="caixa-info aviso">Na versão Web estas opções só se vêem. Mude-as no programa do computador (Administrador máximo) e publique de novo a Pasta do Site.</div>'); }
     c.querySelector('#gp-copiar').onclick = () => { const v = c.querySelector('#gp-portal-end').value; try { navigator.clipboard.writeText(v); R.aviso('Endereço copiado: ' + v, 'ok'); } catch (e) { R.aviso(v, 'info'); } };
     c.querySelector('#gp-grv').onclick = async () => {
@@ -193,5 +220,5 @@
       try { await R.gravarConfig(Object.assign({}, R.cfg, { _blocos: ['google', 'portal'], google: { activo: gAct, clienteId: id }, portal: { activo: c.querySelector('#gp-p').checked, toleranciaDias: tol, regraBI: c.querySelector('#gp-regra').value, endereco: c.querySelector('#gp-portal-end').value.trim(), web: c.querySelector('#gp-pweb').checked } })); R.aviso('Opções gravadas: Google ' + (R.cfg.google && R.cfg.google.activo ? 'ligado' : 'desligado') + ', Portal ' + (R.cfg.portal && R.cfg.portal.activo ? 'ligado' : 'desligado') + '.', 'ok'); const e = c.querySelector('#gp-estado'); if (e) e.textContent = 'Gravado agora por ' + (R.eu.nome || R.eu.utilizador); }
       catch (e) { R.erro ? R.erro(e) : R.aviso(e.message, 'erro'); }
     };
-  });
+  };
 })();

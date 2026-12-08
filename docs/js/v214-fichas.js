@@ -41,6 +41,31 @@ R.MODELOS_FICHA = {
     nota: 'Os pesos seguem a Ficha de Avaliação do SIGEDAP em uso no SDEJT (Biblioteca). Confira com a ficha de papel antes de lançar a classificação final.',
     cat: 'sigedap',
   },
+  // 2.17.0: as três fichas reais do SIGEDAP (antes um só modelo «sigedap», mantido só para as fichas já lançadas)
+  sigedapTec: {
+    nome: 'Ficha de Avaliação do Pessoal Técnico e Administrativo (SIGEDAP)',
+    resumo: 'Técnicos e administrativos (e docentes em funções administrativas), de 2009 até ao SAD 2026.',
+    periodo: 'Anual', escala: '0–20',
+    fonte: 'Decreto n.º 55/2009, de 12 de Outubro (SIGEDAP); ficha de 23/07/2009 (Biblioteca › 06 SIGEDAP)',
+    formula: 'Grupo I (a–e) ÷ 5 × 0,50 + Grupo II (f–j) ÷ 5 × 0,25 + Grupo III (k–l) ÷ 2 × 0,15 + Grupo IV (m–p) ÷ 4 × 0,10.',
+    cat: 'sigedapTec', titulo: /PESSOAL\s+T[ÉE]CNICO\s+E\s+ADMINISTRATIVO/i,
+  },
+  sigedapApoio: {
+    nome: 'Ficha de Avaliação do Pessoal de Apoio Geral e Técnico (SIGEDAP)',
+    resumo: 'Pessoal de apoio geral (serventes, guardas, motoristas, auxiliares), de 2009 até ao SAD 2026.',
+    periodo: 'Anual', escala: '0–20',
+    fonte: 'Decreto n.º 55/2009, de 12 de Outubro (SIGEDAP); ficha de 23/07/2009 (Biblioteca › 06 SIGEDAP)',
+    formula: 'Grupo I (a–e) ÷ 5 × 0,60 + Grupo II (f–g) ÷ 2 × 0,25 + Grupo III (h–k) ÷ 4 × 0,15.',
+    cat: 'sigedapApoio', titulo: /APOIO\s+GERAL/i,
+  },
+  sigedapChefia: {
+    nome: 'Ficha de Avaliação do Pessoal com Função de Direcção, Chefia e Confiança (SIGEDAP)',
+    resumo: 'Directores, chefes de repartição/secção e funções de confiança, de 2009 até ao SAD 2026.',
+    periodo: 'Anual', escala: '0–20',
+    fonte: 'Decreto n.º 55/2009, de 12 de Outubro (SIGEDAP); ficha de 23/07/2009 (Biblioteca › 06 SIGEDAP)',
+    formula: 'Grupo I (a–e) ÷ 5 × 0,50 + Grupo II (f–l) ÷ 7 × 0,25 + Grupo III (m–n) ÷ 2 × 0,15 + Grupo IV (o–r) ÷ 4 × 0,10.',
+    cat: 'sigedapChefia', titulo: /DIREC[CÇ][ÃA]O,?\s+CHEFIA/i,
+  },
   sad2026: {
     nome: 'Ficha do SAD 2026 (Decreto n.º 69/2026)',
     resumo: 'A ficha do Subsistema de Avaliação do Desempenho em vigor desde Novembro de 2026; a ficha de 2026 ainda não está em uso – hoje lançam-se os dados do ano anterior.',
@@ -59,9 +84,26 @@ R.modeloFichaPorOmissao = function (ano, f) {
   const a = +ano || 0;
   const chefia = !!f && (f.categoriaSAD === 'direccao' || (R.FUNCOES_CHEFIA && R.FUNCOES_CHEFIA.test(f.funcao || '') && !R.emSala(f)));
   if (!a || a >= 2026) return 'sad2026';
-  if (a <= 2018) return 'antiga';
-  return f && R.emSala(f) ? 'docente' : 'sigedap';
+  if (a <= 2018 && f && R.emSala(f)) return 'antiga';
+  if (f && R.emSala(f)) return 'docente';
+  // 2.17.0: SIGEDAP pela carreira – chefia, apoio geral ou técnico e administrativo
+  const c = f ? R.categoriaSAD(f) : 'tecnico';
+  return chefia || c === 'direccao' ? 'sigedapChefia' : c === 'apoio' ? 'sigedapApoio' : 'sigedapTec';
 };
+
+/* 2.17.0: o modelo é reconhecido pela PRÓPRIA folha (título impresso), não só pelo ano. Devolve a chave do
+   modelo (ou '') e a classe da folha (tecnico | apoio | direccao) para comparar com a carreira. */
+R.modeloPelaFolha = function (texto, ano) {
+  const t = String(texto || ''); const a = +ano || 0;
+  const det = R.detectarFicha ? R.detectarFicha(t) : {};
+  if (det.modelo === 'antiga' || det.modelo === 'docente' || det.modelo === 'docente200') return { modelo: det.modelo === 'docente200' ? 'docente' : det.modelo, classe: 'docente' };
+  const classe = /DIREC[CÇ][ÃA]O,?\s+CHEFIA/i.test(t) ? 'direccao' : /APOIO\s+GERAL/i.test(t) ? 'apoio' : /T[ÉE]CNICO\s+E\s+ADMINISTRATIVO/i.test(t) ? 'tecnico' : '';
+  if (!classe) return { modelo: '', classe: '' };
+  const sad = a >= 2026 || /69\s*\/\s*2026|subsistema\s+de\s+avalia/i.test(t);
+  return { modelo: sad ? 'sad2026' : { direccao: 'sigedapChefia', apoio: 'sigedapApoio', tecnico: 'sigedapTec' }[classe], classe };
+};
+const classeDaCarreira = f => { if (!f) return ''; if (R.emSala(f)) return 'docente'; const c = R.categoriaSAD(f); return c === 'direccao' ? 'direccao' : c === 'apoio' ? 'apoio' : 'tecnico'; };
+const NOME_CLASSE = { tecnico: 'Técnico e Administrativo', apoio: 'Apoio Geral', direccao: 'Direcção, Chefia e Confiança', docente: 'Docente' };
 
 /* Resolução do «cat» real de um modelo (o SAD 2026 depende da carreira). */
 R.catDeModeloFicha = function (chave, f) {
@@ -73,8 +115,12 @@ R.catDeModeloFicha = function (chave, f) {
 /* Janela «Escolher o Modelo da Ficha» – abre ANTES da leitura (pedido 102). ctx: { anexo, f, ano }.
    Devolve { modelo, cat, ano, soAnual } ou null se o utilizador cancelou. */
 R.escolherModeloFicha = async function (ctx) {
-  const omissao = R.modeloFichaPorOmissao(ctx.ano, ctx.f);
-  const ordem = ['antiga', 'docente', 'sigedap', 'sad2026'];
+  const pelaFolha = R.modeloPelaFolha((ctx.anexo || {}).textoOCR || '', ctx.ano);
+  const omissao = pelaFolha.modelo || R.modeloFichaPorOmissao(ctx.ano, ctx.f);
+  const ordem = ['antiga', 'docente', 'sigedapTec', 'sigedapApoio', 'sigedapChefia', 'sad2026'];
+  const classeF = classeDaCarreira(ctx.f);
+  const troca = pelaFolha.classe && classeF && pelaFolha.classe !== classeF && classeF !== 'docente';
+  const destinoCerto = troca ? (pelaFolha.modelo === 'sad2026' ? { direccao: 'direccao', apoio: 'apoio', tecnico: 'tecnico' }[classeF] : { direccao: 'sigedapChefia', apoio: 'sigedapApoio', tecnico: 'sigedapTec' }[classeF]) : '';
   const cartao = (k) => {
     const m = R.MODELOS_FICHA[k];
     return `<label class="fm-cartao${k === omissao ? ' omissao' : ''}" style="display:block;border:1px solid var(--borda,#cfcfcf);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer">
@@ -85,8 +131,11 @@ R.escolherModeloFicha = async function (ctx) {
   };
   const r = await R.modal({
     titulo: 'Escolher o Modelo da Ficha', largura: 'largo',
-    corpo: `<p style="margin-top:0">Antes de ler a ficha, diga <b>que modelo de ficha</b> é e <b>a que ano avaliado</b> corresponde. O sistema propõe o modelo pelo ano avaliado e pela carreira (${R.esc(omissao === 'docente' ? 'docente' : omissao === 'antiga' ? 'modelo antigo' : omissao === 'sigedap' ? 'SIGEDAP' : 'SAD 2026')}); mude se a ficha for de outro modelo.</p>
+    corpo: `<p style="margin-top:0">Antes de ler a ficha, diga <b>que modelo de ficha</b> é e <b>a que ano avaliado</b> corresponde. O sistema propõe o modelo pelo ano avaliado e pela carreira (${R.esc((R.MODELOS_FICHA[omissao] || {}).nome || omissao)}); mude se a ficha for de outro modelo.</p>
       <div class="form"><div class="campo w3"><label>Ano avaliado pela ficha</label><input type="number" id="fm-ano" value="${R.esc(ctx.ano || '')}" placeholder="ex.: 2017"></div></div>
+      ${pelaFolha.modelo ? `<div class="caixa-info" style="margin:6px 0">${R.ic('scan-line', 'p')} A própria folha diz que é a ficha do pessoal <b>${R.esc(NOME_CLASSE[pelaFolha.classe] || '')}</b>: o modelo proposto vem do título impresso.</div>` : ''}
+      ${troca ? `<div class="caixa-info aviso" style="margin:6px 0"><b>Folha trocada.</b> Esta é a ficha do pessoal <b>${R.esc(NOME_CLASSE[pelaFolha.classe])}</b>, mas ${R.esc((ctx.f || {}).nome || 'o funcionário')} é da carreira <b>${R.esc(NOME_CLASSE[classeF])}</b>. Lê-se a folha como ela está e, se quiser, a avaliação fica gravada no modelo certo da carreira (os critérios com o mesmo nome passam; os outros ficam por preencher, nunca a 0).
+        <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:600"><input type="checkbox" id="fm-conv" checked style="width:auto;min-width:0"> Gravar no modelo certo da carreira (${R.esc((R.SAD[destinoCerto] || {}).nome || destinoCerto)})</label></div>` : ''}
       ${ordem.map(cartao).join('')}
       <div id="fm-sub"></div>
       <p class="mudo">Os critérios de cada modelo estão documentados em Conhecimento › Regras e Fontes Legais e no cartão de cada modelo. A leitura segue só os recortes que você marcar; o nome, o NUIT e o cabeçalho nunca saem do aparelho.</p>`,
@@ -106,7 +155,10 @@ R.escolherModeloFicha = async function (ctx) {
       const ano = (m.querySelector('#fm-ano').value || '').trim();
       if (!/^(19|20)\d\d$/.test(ano)) { R.aviso('Diga o ano avaliado pela ficha (quatro dígitos).', 'erro'); return false; }
       const subSel = m.querySelector('#fm-sub select');
-      return { modelo: k, cat: R.catDeModeloFicha(k, ctx.f), ano, soAnual: !!(R.MODELOS_FICHA[k] || {}).sub && subSel && subSel.value === 'final' };
+      const conv = m.querySelector('#fm-conv');
+      const res = { modelo: k, cat: R.catDeModeloFicha(k, ctx.f), ano, soAnual: !!(R.MODELOS_FICHA[k] || {}).sub && subSel && subSel.value === 'final', converterPara: conv && conv.checked ? destinoCerto : '' };
+      R._ultimaEscolhaFicha = res;
+      return res;
     } }],
   });
   return r || null;

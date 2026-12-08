@@ -21,7 +21,7 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.16.1';
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.17.0';
   /* 2.16.0 (7.1 – causa da «Sessão expirada» no computador): a sonda corria UMA vez; se o programa não
      respondesse nesse instante (ex.: a versão anterior a fechar, o computador a acordar), o motor da Web
      ligava-se DENTRO do programa e passava a responder «Sessão expirada» a abrir e a extrair documentos,
@@ -1229,6 +1229,9 @@
       const out = {};
       COLECOES.forEach(c => { out[c] = !colVisivel(c) ? [] : Object.values(S.cols[c] || {}).filter(d => !(c === 'anexos' && S.sess.perfil === 'Consulta' && d.categoria !== 'Fotografia') && docVisivel(c, d)).map(d => redigirSessao(c, d)); });
       out.configuracao = cfgSessao(); out.perfil = S.sess.perfil;
+      // 2.17.0 (auditoria V-03): a entrega de dados de Saúde na carga completa fica na Auditoria (só contagens)
+      const nSaude = (out.previdencia || []).filter(d => d.confidencial === true).length + (out.ausencias || []).filter(d => SAUDE.includes(String(d.tipo || '')) && !d.reservado).length;
+      if (nSaude) { try { auditar('consultar', 'saude', '', 'Consulta aos dados de Saúde na carga completa (' + nSaude + ' registos visíveis)'); } catch (e) { } }
       return R200(out);
     }
     if ((m = cam.match(/^\/api\/col\/([A-Za-z]+)$/))) {

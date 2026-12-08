@@ -6,6 +6,20 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.17.0', d: '2026-12-08', novidades: [
+      '«Failed to fetch» e documentos que não abriam: CAUSA ENCONTRADA. A política de segurança das páginas não deixava ler um ficheiro já descarregado nem mostrar um PDF numa moldura (as imagens abriam porque tinham autorização própria). Agora os PDF, Word, Excel e a leitura das fichas abrem no programa, na Web e no telemóvel.',
+      'Ecrã de entrada compacto: data com maiúsculas (Terça-feira, 8 de Dezembro de 2026), um só olho na palavra-passe, «Esqueceu?» junto do campo e, por baixo de Entrar, os botões Google e Portal do Funcionário lado a lado.',
+      '«Esqueceu?» envia um pedido aos Administradores (aviso ao entrar e lista em Utilizadores; por correio com a nuvem ligada). A resposta é sempre a mesma, exista ou não a conta.',
+      'Entrar com a Google: o botão aparece em todas as contas quando a Google está configurada; só entra a conta cujo e-mail do perfil é o e-mail verificado da conta Google (e único). O e-mail ligado aparece encoberto.',
+      'Portal do Funcionário: data de nascimento em dia/mês/ano, formulário mais estreito com uma coluna de ajuda, ícone e contactos da Repartição.',
+      'Ícone novo, verde até à margem (telemóvel, computador, Portal e programa), sem a moldura branca.',
+      'Sincronização com separadores como os da Configuração; «Acesso e Portal» passou da Configuração para a Sincronização.',
+      'Actualização em segundo plano: a versão nova descarrega num cartão no canto, enquanto se trabalha; reinicia-se só quando quiser (ou ao fechar o programa).',
+      'Fichas de avaliação: as três fichas do SIGEDAP (Técnico e Administrativo, Apoio Geral, Direcção e Chefia) com os critérios e pesos impressos; o modelo é reconhecido pelo título da própria folha; uma folha trocada é lida como está e gravada no modelo certo da carreira.',
+      'Segurança: pastas de dados só para o próprio utilizador (0700/0600), consulta de dados de Saúde registada na Auditoria, actualização adulterada recusada (teste), entrada sem Enter sem revelar contas, Go 1.27.4.'
+    ]
+  },
+  {
     v: '2.16.1', d: '2026-12-08', novidades: [
       'Web: corrigido o «ficheiro incompleto ou danificado» – as chaves das colecções reservadas eram lidas mal na Web e o script da nuvem podia devolver uma versão antiga de um objecto (do lixo do Drive). Actualize o script para a 2.16.1.',
       'Programa: corrigida a «Sessão expirada» ao abrir documentos da Biblioteca e ao extrair fichas anexadas.',

@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.16.1 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.17.0 – Serviço de sincronização e cópias (Apps Script)
  * 2.14.7 (auditoria pós-entrega 2.14.6):
  *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
  *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
@@ -63,7 +63,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.16.1';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+const VERSAO_SCRIPT = '2.17.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
 // 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
 // enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
 // serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
@@ -241,6 +241,9 @@ function portalObter(d) {
 // chave. A nuvem devolve esse bloco apenas a quem apresentar um token Google válido da mesma conta
 // Google, para o mesmo ID de cliente, e só enquanto a conta do SGRH estiver activa. Sem o aparelho,
 // o bloco não serve; sem a conta Google, o aparelho não o recebe.
+// 2.17.0 (auditoria 9): o Apps Script não tem verificação de assinaturas RSA; por isso o token é validado
+// pelo próprio serviço da Google (tokeninfo confere a assinatura e a validade do lado da Google) e aqui
+// conferem-se os campos: emissor, prazo, data de emissão, e-mail verificado, ID de cliente e «sub».
 function verificarTokenGoogle(t) {
   t = String(t || '');
   if (t.length < 100 || t.length > 4096) return null;
@@ -249,6 +252,7 @@ function verificarTokenGoogle(t) {
   let o; try { o = JSON.parse(r.getContentText()); } catch (e) { return null; }
   if (['accounts.google.com', 'https://accounts.google.com'].indexOf(String(o.iss)) < 0) return null;
   if (!(Number(o.exp) * 1000 > Date.now())) return null;
+  if (Number(o.iat) * 1000 > Date.now() + 5 * 60000) return null; // emitido no futuro: recusado
   if (String(o.email_verified) !== 'true') return null;
   if (!/^[0-9]{6,20}-[a-z0-9]{10,64}\\.apps\\.googleusercontent\\.com$/.test(String(o.aud))) return null;
   if (!o.sub) return null;
@@ -259,6 +263,12 @@ function googleLigar(d) {
   const o = verificarTokenGoogle(d.token);
   if (!o) return resp({ ok: false, erro: 'o token Google não é válido (ou expirou) – tente de novo' });
   if (String(o.aud) !== String(d.cliente || '')) return resp({ ok: false, erro: 'o token Google é de outro ID de cliente' });
+  // 2.17.0: só se liga a conta Google cujo e-mail verificado é o e-mail do perfil desta conta do SGRH
+  // (a tabela publicada pelo programa traz a marca HMAC do e-mail; o script nunca vê os e-mails em claro)
+  const conta = contaIdentificada(d);
+  if (!conta) return resp({ ok: false, erro: 'conta do SGRH não reconhecida' });
+  if (!conta.em) return resp({ ok: false, erro: 'a sua conta do SGRH não tem e-mail no perfil (ou o e-mail repete-se noutra conta): peça ao Administrador máximo para o registar' });
+  if (!igual(hmac(String(o.email || '').toLowerCase(), hmac('sgrh-correios-v1', SEGREDO)), conta.em)) return resp({ ok: false, erro: 'o e-mail desta conta Google (' + o.email + ') não é o e-mail do seu perfil no SGRH' });
   const dev = String(d.dev || '');
   if (!/^[0-9a-f]{16,64}$/.test(dev)) return resp({ ok: false, erro: 'aparelho sem identificação' });
   const blob = String(d.blob || '');
@@ -285,7 +295,9 @@ function googleEntrar(d) {
   let e; try { e = JSON.parse(v); } catch (er) { return recusa; }
   if (String(e.aud) !== String(o.aud)) return recusa;
   // a conta do SGRH tem de continuar activa na tabela publicada pelo programa
-  if (e.pasta) { const t = tabelaContas({ pasta: e.pasta }); const c = t && t.contas ? t.contas[e.cid] : null; if (!c || c.a === false) return recusa; }
+  if (e.pasta) { const t = tabelaContas({ pasta: e.pasta }); const c = t && t.contas ? t.contas[e.cid] : null; if (!c || c.a === false) return recusa;
+    // 2.17.0: se o e-mail do perfil mudou entretanto (ou foi retirado), a ligação Google deixa de valer
+    if (!c.em || !igual(hmac(String(o.email || '').toLowerCase(), hmac('sgrh-correios-v1', SEGREDO)), c.em)) return recusa; }
   return resp({ ok: true, blob: e.blob, email: e.email });
 }
 function googleDesligar(d) {
