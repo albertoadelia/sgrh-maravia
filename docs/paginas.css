@@ -20,3 +20,23 @@ table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left
 footer{max-width:860px;margin:0 auto;padding:0 18px 30px;font-size:13px;color:var(--tinta-2)}
 footer a{color:var(--verde)}
 @media (max-width:560px){th{width:auto;display:block;border:0;padding-bottom:0}td{display:block}main{padding:16px 12px 40px}}
+
+/* 2.17.0 – Portal: formulário estreito com coluna de apoio; ícone no topo; data dd/mm/aaaa */
+.topo{display:flex;align-items:center;gap:12px}
+.topo-ic{width:40px;height:40px;border-radius:11px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.portal-entrada{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:22px;align-items:start;margin-top:8px}
+.portal-form{margin:0}
+.portal-form h1{margin-top:0}
+.dica{font-weight:400;color:var(--tinta-2);font-size:13px}
+#p-nasc{font-variant-numeric:tabular-nums;letter-spacing:.3px}
+#p-nasc.invalida{border-color:var(--erro);outline-color:#f2b8be}
+.portal-form button[type=submit]{width:100%;min-height:46px}
+.portal-apoio{padding:6px 4px}
+.apoio-item{display:flex;gap:12px;margin:0 0 16px}
+.apoio-item b{display:block;margin-bottom:2px}
+.apoio-item p{margin:0;color:var(--tinta-2);font-size:14.5px;line-height:1.5}
+.apoio-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--verde-c);color:var(--verde);font-weight:700;font-size:14px}
+.apoio-contacto{border-top:1px solid var(--linha);padding-top:12px;font-size:14px;color:var(--tinta-2)}
+.apoio-contacto span:empty{display:none}
+.apoio-contacto span+span::before{content:" · "}
+@media (max-width:760px){.portal-entrada{grid-template-columns:1fr}.portal-apoio{order:2}}

@@ -7,21 +7,33 @@
 <meta name="referrer" content="no-referrer">
 <title>Portal do Funcionário – SGRH-Marávia</title>
 <link rel="stylesheet" href="paginas.css">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone-maskable-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14532d">
 </head>
 <body>
-<div class="topo"><b>Portal do Funcionário</b><small id="inst">SGRH-Marávia</small></div>
+<div class="topo"><img class="topo-ic" src="icone-192.png" alt="" width="40" height="40"><div><b>Portal do Funcionário</b><small id="inst">SGRH-Marávia</small></div></div>
 <main>
-  <div id="p-fora" class="cartao" hidden>
+  <div id="p-fora" class="portal-entrada" hidden>
+   <div class="cartao portal-form">
     <h1>Consultar os meus dados</h1>
     <p class="mudo">Entre com o número do seu Bilhete de Identidade e a data de nascimento. O Portal só mostra os seus dados e não permite alterar nada; para corrigir alguma coisa, dirija-se à Repartição de Recursos Humanos.</p>
     <form id="p-form" autocomplete="off">
       <label for="p-bi">Número do BI</label><input id="p-bi" inputmode="text" maxlength="20" required>
-      <label for="p-nasc">Data de nascimento</label><input id="p-nasc" type="date" required>
+      <label for="p-nasc">Data de nascimento <span class="dica">dia/mês/ano</span></label><input id="p-nasc" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="bday" required>
       <div id="p-cod-zona" hidden><label for="p-cod">Código recebido por e-mail (6 algarismos)</label><input id="p-cod" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
       <p class="mudo" id="p-msg"></p>
       <button type="submit" id="p-entrar">Entrar</button>
       <div class="erro" id="p-erro" role="alert"></div>
     </form>
+   </div>
+   <aside class="portal-apoio" aria-label="Ajuda">
+    <div class="apoio-item"><span class="apoio-n">1</span><div><b>O que pode ver</b><p>Os seus dados de identificação e carreira, avaliações, formações, férias e licenças, e os actos registados no seu processo.</p></div></div>
+    <div class="apoio-item"><span class="apoio-n">2</span><div><b>Como entra</b><p>Com o número do BI e a data de nascimento. Na Internet, enviamos também um código de 6 algarismos para o e-mail da sua ficha.</p></div></div>
+    <div class="apoio-item"><span class="apoio-n">3</span><div><b>Só leitura</b><p>O Portal não deixa alterar nada. Para corrigir um dado, dirija-se à Repartição de Recursos Humanos.</p></div></div>
+    <p class="apoio-contacto"><b>Repartição de Recursos Humanos</b><br><span data-c="instituicao"></span> <span data-c="telefone"></span> <span data-c="email"></span></p>
+   </aside>
   </div>
   <div id="p-inactivo" class="cartao" hidden><h1>Portal indisponível</h1><p>O Portal do Funcionário não está activo nesta instituição. Para consultar os seus dados, dirija-se à Repartição de Recursos Humanos.</p></div>
   <div id="p-dentro" hidden>
@@ -37,5 +49,6 @@
 <footer><a href="privacidade.html">Política de Privacidade</a> · <a href="termos.html">Termos de Utilização</a></footer>
 <script src="config-web.js"></script>
 <script src="js/portal.js"></script>
+<script src="js/paginas.js"></script>
 </body>
 </html>
