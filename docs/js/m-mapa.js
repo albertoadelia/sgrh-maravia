@@ -67,7 +67,7 @@ R.mapaCartao = async function (el, op = {}) {
 
   if (!el.isConnected) return;
   el.innerHTML = '';
-  const mapa = L.map(el, { zoomSnap: 0.25, zoomControl: true, attributionControl: true, preferCanvas: true }).setView([-15.05, 31.95], 8);
+  const mapa = L.map(el, { zoomSnap: 0.25, zoomControl: true, attributionControl: true, preferCanvas: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }) /* 2.18.0: sem animações internas – eram a origem do erro «_leaflet_pos» quando a página muda */.setView([-15.05, 31.95], 8);
   R.mapaActivo = mapa;
   // 2.17.0: ao mudar de página a meio de uma animação, o Leaflet tentava mexer num mapa já retirado
   // («Cannot read properties of undefined (reading '_leaflet_pos')»): o mapa pára e é desmontado.
@@ -175,7 +175,7 @@ R.localizarEscolas = async function () {
       <div class="form" style="margin-bottom:8px"><div class="campo w2"><label>Latitude</label><input id="lz-lat" type="number" step="0.000001"></div><div class="campo w2"><label>Longitude</label><input id="lz-lon" type="number" step="0.000001"></div><div class="campo w2"><label>&nbsp;</label><button class="btn prim" id="lz-g">Gravar Posição</button></div></div><div id="lz-m" class="mapa" style="height:420px"></div></div></div>`,
     aoAbrir: (m) => {
       const pj = k => cam[k] ? (typeof cam[k] === 'string' ? JSON.parse(cam[k]) : cam[k]) : null;
-      mapa = L.map(m.querySelector('#lz-m')).setView([-15.05, 31.95], 8);
+      mapa = L.map(m.querySelector('#lz-m'), { zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView([-15.05, 31.95], 8);
       L.tileLayer((window.SGRH_MOSAICOS || {}).osm || '/mosaicos/osm/{z}/{x}/{y}', { maxZoom: 18, attribution: '© colaboradores do OpenStreetMap' }).addTo(mapa);
       const d = pj('distrito'); const pts = pj('postos'), loc = pj('localidades');
       if (pts) L.geoJSON(pts, { style: { color: '#0d4a36', weight: 1.5, fillOpacity: 0.05 }, onEachFeature: (ft, ly) => ly.bindTooltip(R.nomeArea(ft)) }).addTo(mapa);

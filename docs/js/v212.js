@@ -141,7 +141,7 @@
     v.querySelector('[data-a="baixar"]').onclick = () => transferir(baixar, nome);
     v.querySelector('[data-a="imprimir"]').onclick = () => {
       if (img || pdf) { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.appendChild(f); const d = f.contentDocument; d.open(); d.write(`<html><head><style>@page{margin:12mm}body{margin:0}img{width:100%;page-break-after:always}</style></head><body>${Array.from(area.querySelectorAll('canvas,img')).map(c => `<img src="${c.tagName === 'CANVAS' ? c.toDataURL('image/png') : c.src}">`).join('')}</body></html>`); d.close(); setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 4000); }, 400); }
-      else { const w = area.querySelector('.vis-doc,.vis-tab,pre'); if (w && R.imprimir) R.imprimir(w.outerHTML, nome || 'Documento'); }
+      else { const w = area.querySelector('.vis2-docx,.vis-doc,.vis-tab,pre'); if (w && R.imprimir) R.imprimir(w.outerHTML, nome || 'Documento'); }
     };
     v.addEventListener('click', e => { if (e.target === v) fechar(); });
     try {
@@ -179,7 +179,25 @@
         v.querySelector('.vis2-gr').style.visibility = 'hidden';
         const r = await fetch(fonte); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Não foi possível abrir o ficheiro.');
         const buf = await r.arrayBuffer();
-        if (ext === 'docx') area.innerHTML = `<div class="vis2-papel"><div class="vis-doc">${await R.docxParaHTML(buf)}</div></div>`;
+        if (ext === 'docx' && window.docx && window.docx.renderAsync) {
+          // 2.18.0: pré-visualização fiel do Word (docx-preview): tabelas, cabeçalhos, imagens, numeração e páginas
+          area.innerHTML = '<div class="vis2-docx"></div>';
+          try { await window.docx.renderAsync(buf, area.querySelector('.vis2-docx'), null, { className: 'docxp', inWrapper: true, ignoreWidth: false, ignoreHeight: false, breakPages: true, renderHeaders: true, renderFooters: true, renderFootnotes: true, useBase64URL: true, experimental: true });
+            const pg = v.querySelector('#vis2-pag'); const n = area.querySelectorAll('section.docxp').length; if (pg && n) pg.textContent = n + (n === 1 ? ' página' : ' páginas');
+          } catch (e2) { area.innerHTML = `<div class="vis2-papel"><div class="vis-doc">${await R.docxParaHTML(buf)}</div></div>`; }
+        } else if (ext === 'docx') area.innerHTML = `<div class="vis2-papel"><div class="vis-doc">${await R.docxParaHTML(buf)}</div></div>`;
+        else if (ext === 'doc') {
+          // 2.18.0: Word antigo (.doc) – no programa, o Word instalado converte-o para PDF em segundo plano;
+          // sem Word (ou na Web) mostra-se o texto extraído do ficheiro
+          if (!window.SGRH_WEB) {
+            try {
+              const rp = await fetch('/api/doc-para-pdf', { method: 'POST', headers: { 'Content-Type': 'application/msword' }, body: buf });
+              if (rp.ok) { const u = URL.createObjectURL(await rp.blob()); setTimeout(() => URL.revokeObjectURL(u), 15 * 60 * 1000); fechar(); return R.verFicheiro(u, (nome || 'documento.doc').replace(/\.doc$/i, '') + ' (Word antigo).pdf', 'application/pdf'); }
+            } catch (e3) { }
+          }
+          const txt = R.textoDeDoc(buf);
+          area.innerHTML = `<div class="vis2-papel"><div class="caixa-info">${R.ic('info', 'p')} Documento do Word antigo (.doc): aqui vê-se só o texto${window.SGRH_WEB ? '' : ' (o Word não está instalado neste computador)'}. Para o ver com a formatação, use «Guardar uma Cópia».</div><pre class="vis-txt">${R.esc(txt || '(não foi possível extrair texto deste documento)')}</pre></div>`;
+        }
         else if (['xlsx', 'xls', 'ods', 'csv'].includes(ext) && window.XLSX) {
           const wb = XLSX.read(buf, { type: 'array' });
           area.innerHTML = `<div class="vis2-papel largo"><div class="vis-abas">${wb.SheetNames.map((n, i) => `<button type="button" class="btn peq ${i ? '' : 'prim'}" data-aba="${i}">${R.esc(n)}</button>`).join('')}</div><div class="vis-tab"></div></div>`;
@@ -562,6 +580,20 @@
   R.urlVisualizavel = url => { const s = String(url || ''); if (/^(blob:|data:(image|application\/pdf))/i.test(s)) return true; if (/^\/(?!\/)/.test(s)) return true; try { const u = new URL(s, location.href); return u.origin === location.origin && !/^javascript:/i.test(s); } catch (e) { return false; } };
   R.verFicheiro = function (url, nome, tipo) { if (!R.urlVisualizavel(url)) { R.aviso('Endereço de ficheiro recusado pelo visualizador.', 'erro'); return Promise.resolve(); } return verAnt.call(this, url, nome, tipo); };
 
+  // 2.18.0: texto de um .doc (Word 97–2003) sem formatação – sequências de texto em cp1252 e em UTF-16LE
+  R.textoDeDoc = function (buf) {
+    const b = new Uint8Array(buf); const linhas = []; const W1252 = { 0x80: '€', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x96: '–', 0x97: '—' };
+    const ok8 = c => (c >= 0x20 && c < 0x7f) || c >= 0xa0 || c === 0x0d || c === 0x09 || !!W1252[c];
+    let cur = '';
+    const fim = () => { const t = cur.replace(/\r/g, '\n').trim(); if (t.length >= 6 && (t.match(/[A-Za-zÀ-ÿ]/g) || []).length / t.length > 0.55) linhas.push(t); cur = ''; };
+    // UTF-16LE (texto em Unicode no ficheiro)
+    for (let i = 0; i + 1 < b.length; i += 2) { const c = b[i] | (b[i + 1] << 8); if ((c >= 0x20 && c < 0xd800) || c === 0x0d || c === 0x09) cur += String.fromCharCode(c); else fim(); } fim();
+    const u16 = linhas.join('\n');
+    linhas.length = 0;
+    for (let i = 0; i < b.length; i++) { const c = b[i]; if (ok8(c)) cur += W1252[c] || String.fromCharCode(c); else fim(); } fim();
+    const c8 = linhas.join('\n');
+    return (u16.length > c8.length ? u16 : c8).slice(0, 400000);
+  };
   // «Pré-visualizar» ao lado de qualquer escolha de ficheiro, antes de o enviar
   R.previsualizarLocal = file => { const u = URL.createObjectURL(file); const p = R.verFicheiro(u, file.name, file.type); setTimeout(() => URL.revokeObjectURL(u), 10 * 60 * 1000); return p; };
   document.addEventListener('change', e => {

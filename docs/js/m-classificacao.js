@@ -7,25 +7,25 @@
    comparações, a equivalência em 0–20 (total ÷ 10). */
 'use strict';
 
-R.IND_200 = [
-  { t: 'Pontualidade', d: 'Número de atrasos no período', op: [[10, 'Nenhum atraso'], [8, '1 a 6 atrasos'], [5, '7 a 14 atrasos'], [2, '15 a 21 atrasos'], [0, 'Mais de 21 atrasos']] },
-  { t: 'Assiduidade', d: 'Faltas no período', op: [[20, '0 a 3 faltas justificadas'], [15, '4 a 9 faltas justificadas'], [10, '10 a 14 faltas justificadas'], [5, 'Mais de 14 faltas justificadas'], [0, 'Faltas injustificadas']] },
-  { t: 'Apresentação', d: 'Apresentação pessoal', op: [[12, 'Sempre bem apresentado'], [10, 'Regularmente bem apresentado'], [5, 'Por vezes mal apresentado']] },
-  { t: 'Métodos de ensino', d: 'Uso de métodos activos e participativos', op: [[15, 'Usa sempre métodos adequados'], [12, 'Usa regularmente'], [5, 'Raramente usa']] },
-  { t: 'Domínio científico', d: 'Domínio dos conteúdos da disciplina', op: [[20, 'Domina muito bem'], [15, 'Domina bem'], [12, 'Domina razoavelmente'], [3, 'Domínio insuficiente']] },
-  { t: 'Atitude educativa', d: 'Relação com os alunos e a comunidade', op: [[14, 'Muito boa'], [12, 'Boa'], [5, 'Pouco adequada']] },
-  { t: 'Cumprimento das normas', d: 'Cumprimento das normas e orientações', op: [[15, 'Cumpre sempre'], [12, 'Cumpre regularmente'], [5, 'Cumpre por vezes'], [2, 'Não cumpre']] },
-  { t: 'Planificação em grupo', d: 'Participação na planificação conjunta', op: [[12, 'Participa sempre'], [10, 'Participa regularmente'], [4, 'Raramente participa']] },
-  { t: 'Meios didácticos', d: 'Produção e uso de material didáctico', op: [[12, 'Produz e usa sempre'], [10, 'Usa regularmente'], [8, 'Usa por vezes'], [5, 'Não usa']] },
-  { t: 'Cumprimento dos programas', d: 'Cumprimento dos programas de ensino', op: [[25, 'Cumpre integralmente'], [20, 'Cumpre parcialmente'], [0, 'Não cumpre']] },
-  { t: 'Cumprimento dos prazos', d: 'Entrega de planos, pautas e relatórios', op: [[25, 'Sempre dentro dos prazos'], [15, 'Por vezes fora do prazo'], [0, 'Não cumpre os prazos']] },
+R.IND_200 = [ // 2.18.0: textos e pontos da folha oficial (Resolução n.º 10/2002, de 22 de Maio, Anexo)
+  { t: 'Pontualidade', d: 'N.º de atrasos no período', op: [[10, '0 atrasos'], [8, '1 a 6 atrasos'], [5, '7 a 14 atrasos'], [2, '15 a 21 atrasos'], [0, 'Mais de 21 atrasos']] },
+  { t: 'Assiduidade', d: 'N.º de faltas no período (a folha imprime «Pontualidade» por engano)', op: [[20, '0 a 3 faltas justificadas'], [15, '4 a 9 faltas justificadas'], [10, '10 a 14 faltas justificadas'], [5, 'Mais de 14 faltas justificadas'], [0, 'Faltas injustificadas']] },
+  { t: 'Apresentação e compostura', d: 'Apresentação e compostura', op: [[12, 'Decente/boas maneiras'], [10, 'Decente'], [5, 'Descuidada']] },
+  { t: 'Métodos de mediação da aula', d: 'Planificação e adequação dos métodos à turma', op: [[15, 'Planifica e adequa os métodos à turma'], [12, 'Planifica e não adequa os métodos à turma'], [5, 'Não planifica']] },
+  { t: 'Domínio científico dos conteúdos', d: 'Domínio científico dos conteúdos', op: [[20, 'Domina os conteúdos e ajuda os colegas'], [15, 'Domina os conteúdos'], [12, 'Não domina/esforça-se em aprender'], [3, 'Não domina nem se esforça em aprender']] },
+  { t: 'Atitude educativa', d: 'Atitude educativa', op: [[14, 'Educa e mantém a disciplina'], [12, 'Impõe a disciplina'], [5, 'Não mantém a disciplina']] },
+  { t: 'Cumprimento das normas', d: 'Cumprimento das normas', op: [[15, 'Cumpre as normas e difunde os símbolos nacionais'], [12, 'Cumpre as normas e não difunde os símbolos nacionais'], [5, 'Cumpre irregularmente'], [2, 'Não cumpre']] },
+  { t: 'Participação na planificação em grupo', d: 'Grupo de disciplina, de classe ou ZIP', op: [[12, 'Contribui e participa regularmente'], [10, 'Participa'], [4, 'Não participa']] },
+  { t: 'Produção e utilização dos manuais didácticos', d: 'Produção e utilização dos manuais didácticos', op: [[12, 'Produz, utiliza e conserva'], [10, 'Utiliza e conserva'], [8, 'Utiliza'], [5, 'Não utiliza nem conserva']] },
+  { t: 'Formas de cumprimento dos programas de ensino', d: 'Formas de cumprimento dos programas de ensino', op: [[25, 'Cumpre e procura alternativas para atingir os objectivos'], [20, 'Não cumpre mas atinge os objectivos'], [0, 'Não cumpre nem atinge os objectivos']] },
+  { t: 'Cumprimento de prazos', d: 'Cumprimento de prazos', op: [[25, 'Cumpre e apresenta trabalhos de qualidade'], [15, 'Cumpre mas não apresenta trabalhos de qualidade'], [0, 'Não cumpre nem apresenta trabalhos de qualidade']] },
   { t: 'Rendimento pedagógico', d: 'Percentagem de aproveitamento dos alunos', op: [[20, '80% ou mais'], [15, '60% a 79%'], [12, '50% a 59%'], [10, '40% a 49%'], [8, 'Menos de 40%']] },
 ];
 R.MAX_200 = R.IND_200.map(x => Math.max(...x.op.map(o => o[0])));
 R.mencao200 = t => t == null || isNaN(t) ? '' : t >= 170 ? 'Muito Bom' : t >= 140 ? 'Bom' : t >= 100 ? 'Regular' : 'Mau';
 
 /* entra na lista de fichas, com os indicadores como «critérios» (para o radar, normalizados a 0–20) */
-R.SAD.docente200 = { nome: 'Folha de Classificação do Pessoal Docente (modelo antigo – 200 pontos)', anual: true, modelo200: true, grupos: [{ g: 'I', t: 'Indicadores', peso: 1, c: R.IND_200.map(x => x.t) }] };
+R.SAD.docente200 = { nome: 'Folha de Classificação do Pessoal Docente (Resolução n.º 10/2002 – 200 pontos)', anual: true, modelo200: true, grupos: [{ g: 'I', t: 'Indicadores', peso: 1, c: R.IND_200.map(x => x.t) }] };
 (function () {
   const pc = R.pontosCriterios;
   R.pontosCriterios = function (a) {
@@ -42,7 +42,7 @@ R.SAD.docente200 = { nome: 'Folha de Classificação do Pessoal Docente (modelo 
 })();
 
 /* modelo em vigor em cada ano (pode ser mudado na configuração) */
-R.MODELOS_ANO_PADRAO = ano => ano <= 2019 ? 'docente200' : ano <= 2025 ? 'docente' : 'sad2026';
+R.MODELOS_ANO_PADRAO = ano => ano <= 2019 ? 'docente200' : ano <= 2026 ? 'docente' : 'sad2026'; // 2.18.0: o SAD só deve começar em 2027 (capacitação); é só a proposta – qualquer modelo pode ser escolhido
 R.modeloDoAno = function (ano, f) {
   const m = ((R.cfg.modelosPorAno || {})[ano]) || R.MODELOS_ANO_PADRAO(+ano);
   const docenteSala = f ? R.emSala(f) : true;
@@ -50,12 +50,12 @@ R.modeloDoAno = function (ano, f) {
   if (!docenteSala) return f ? (R.categoriaSAD(f) === 'docente' ? 'tecnico' : R.categoriaSAD(f)) : 'tecnico';
   return m;
 };
-R.NOMES_MODELO_ANO = { docente200: 'Folha antiga (200 pontos)', docente: 'Ficha Anual – Resolução n.º 19/2019', sad2026: 'Fichas do SAD 2026 (Decreto n.º 69/2026)' };
+R.NOMES_MODELO_ANO = { docente200: 'Docente 2002 (200 pontos)', docente: 'Ficha Anual – Resolução n.º 19/2019', sad2026: 'Fichas do SAD 2026 (Decreto n.º 69/2026)' };
 R.configurarModelosAno = async function () {
   const anoAct = new Date().getFullYear(); const anos = []; for (let a = 2010; a <= anoAct + 1; a++) anos.push(a);
   const atual = R.cfg.modelosPorAno || {};
   const r = await R.modal({ titulo: 'Modelo de Ficha de Classificação por Ano', largura: 'largo',
-    corpo: `<p style="margin-top:0">Escolha o modelo que estava em vigor em cada ano para o pessoal docente em sala de aula. O restante pessoal é avaliado nas fichas do SAD. Por definição: até 2019 a folha antiga de 200 pontos; de 2020 a 2025 a Resolução n.º 19/2019; desde 2026 o SAD.</p>
+    corpo: `<p style="margin-top:0">Escolha o modelo que estava em vigor em cada ano para o pessoal docente em sala de aula. O restante pessoal é avaliado nas fichas do SAD. Proposta inicial: até 2019 a folha de 200 pontos (Resolução n.º 10/2002); de 2020 a 2026 a Resolução n.º 19/2019; desde 2027 o SAD. Mude sempre que a folha em papel for de outro modelo.</p>
       <div style="max-height:52vh;overflow:auto"><table class="tab"><thead><tr><th>Ano</th><th>Modelo</th></tr></thead><tbody>${anos.map(a => `<tr><td><b>${a}</b></td><td><select data-ano="${a}">${Object.entries(R.NOMES_MODELO_ANO).map(([k, n]) => `<option value="${k}" ${(atual[a] || R.MODELOS_ANO_PADRAO(a)) === k ? 'selected' : ''}>${n}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`,
     botoes: [{ l: 'Cancelar', v: null }, { l: 'Gravar', cls: 'prim', acc: m => { const o = {}; m.querySelectorAll('[data-ano]').forEach(s => { if (s.value !== R.MODELOS_ANO_PADRAO(+s.dataset.ano)) o[s.dataset.ano] = s.value; }); return o; } }] });
   if (!r || r === true) return;

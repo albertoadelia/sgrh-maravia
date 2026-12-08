@@ -112,12 +112,12 @@
   R.detectarFicha = function (texto) {
     const t = String(texto || ''); const anos = {};
     (t.match(/\b20[1-3]\d\b/g) || []).forEach(a => { if (+a >= 2010 && +a <= 2035) anos[a] = (anos[a] || 0) + 1; });
-    const ano = Object.keys(anos).sort((x, y) => anos[y] - anos[x])[0] || '';
+    const ano = (R.anoDoPeriodo && R.anoDoPeriodo(t)) || Object.keys(anos).sort((x, y) => anos[y] - anos[x])[0] || ''; // 2.18.0: o «Período de avaliação» manda
     let modelo = '', periodo = '';
     // 2.14.3 (102): a folha de classificação antiga (até cerca de 2018–2019, escala 0–20) tem de ser
     // encontrada – antes, «folha de classificação» caía no modelo de 200 pontos e a ficha de 2017
     // ficava sem campos. Agora: ano até 2018 (ou folha sem «200 pontos») → modelo antigo.
-    if (/200\s*pontos|1\s*[ºo°]?\s*per[íi]odo.{0,40}2\s*[ºo°]?\s*per[íi]odo|trimestr/i.test(t)) { modelo = 'docente200'; periodo = 'trimestral (3 períodos)'; }
+    if (/200\s*pontos|1\s*[ºo°]?\s*per[íi]odo.{0,40}2\s*[ºo°]?\s*per[íi]odo|trimestr|folha\s+de\s+classifica[çc][ãa]o\s+do\s+pessoal\s+docente|10\s*\/\s*2002/i.test(t)) { modelo = 'docente200'; periodo = 'três períodos lectivos'; } // 2.18.0: Resolução n.º 10/2002
     else if (/folha\s+de\s+classifica[çc][ãa]o|classifica[çc][ãa]o\s+anual\s+do\s+pessoal/i.test(t) && (!ano || +ano <= 2018)) { modelo = 'antiga'; periodo = 'anual'; }
     else if (/classifica[çc][ãa]o\s+anual|resolu[çc][ãa]o\s+n\.?\s*[ºo°]?\s*19\s*\/\s*2019|pessoal\s+docente/i.test(t)) { modelo = 'docente'; periodo = 'anual'; }
     else if (/sigedap|plano\s+individual\s+de\s+actividades|grupo\s+iv\s*\(\s*10\s*%/i.test(t) || (/ficha\s+de\s+avalia[çc][ãa]o\s+do\s+desempenho\s+individual/i.test(t) && ano && +ano < 2026)) { modelo = /direc[cç][ãa]o,?\s+chefia/i.test(t) ? 'sigedapChefia' : /apoio\s+geral/i.test(t) ? 'sigedapApoio' : 'sigedapTec'; periodo = 'anual'; }
@@ -321,7 +321,12 @@
     // já não se pergunta para que serve: traz uma imagem copiada para a área de transferência.
     const btnColar = podeColar ? ` <button type="button" class="ligacao-btn" data-a="colar" title="Colar Imagem: traz uma imagem copiada para a área de transferência (Ctrl+V) e anexa-a como ficheiro">${R.ic('clipboard', 'p')} Colar Imagem</button>` : '';
     const dicaTxt = podeCam && podeColar ? 'Arraste os ficheiros para aqui, escolha-os, fotografie-os ou cole uma imagem' : podeCam ? 'Arraste o ficheiro para aqui, escolha-o ou digitalize-o' : 'Arraste o ficheiro para aqui ou escolha-o';
-    dica.innerHTML = `${R.ic('paperclip', 'p')} <span class="zona-txt">${dicaTxt}</span> <button type="button" class="ligacao-btn" data-a="escolher">${R.ic('folder-open', 'p')} Escolher</button>${btnCam}${btnColar}`;
+    // 2.18.0: três botões grandes, cada um com uma linha que diz para que serve (antes: ligações pequenas numa linha)
+    const tile = (a, ic, t, d, extra = '') => `<button type="button" class="ligacao-btn anx-tile" data-a="${a}" ${extra}><span class="anx-ic">${R.ic(ic, 'p')}</span><span class="anx-t">${t}</span><span class="anx-d">${d}</span></button>`;
+    dica.classList.add('anx-v2');
+    dica.innerHTML = `<span class="zona-txt">${R.ic('paperclip', 'p')} ${podeCam || podeColar ? 'Junte o ficheiro de uma destas formas – ou arraste-o para aqui' : 'Escolha o ficheiro – ou arraste-o para aqui'}</span>
+      <span class="anx-tiles">${tile('escolher', 'folder-open', 'Escolher ficheiro', 'Do computador ou do telemóvel')}${podeCam ? tile('digitalizar', 'scan-line', 'Fotografar ou digitalizar', 'Para folhas em papel') : ''}${podeColar ? tile('colar', 'clipboard', 'Colar imagem', 'Imagem copiada (Ctrl+V)', 'title="Traz uma imagem copiada para a área de transferência e anexa-a como ficheiro"') : ''}</span>`;
+    void btnCam; void btnColar; void dicaTxt;
     alvo.insertAdjacentElement('afterend', dica);
     const zonas = [alvo, dica];
     zonas.forEach(z => {
@@ -408,7 +413,8 @@
         <p style="margin:8px 0">1. Escolha <b>o que vai marcar</b> e arraste um rectângulo sobre a imagem. Marque <b>só a grelha das notas</b> e, se quiser, <b>a zona dos comentários e recomendações</b>. O nome, o NUIT e o cabeçalho <b>não</b> saem do aparelho – só os recortes marcados são lidos pelo assistente.</p>
         <div class="accoes" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">
           <button class="btn prim" data-t="grelha">${R.ic('badge-check')} Grelha das notas</button><button class="btn" data-t="comentarios">${R.ic('scan-text')} Comentários e recomendações</button>
-          <button class="btn" id="lf-add">＋ Guardar esta marca</button></div>
+          <button class="btn" id="lf-add">＋ Guardar esta marca</button>
+          <button class="btn" id="lf-tudo" title="Envia as páginas inteiras ao assistente, incluindo o nome do funcionário">${R.ic('layers', 'p')} Ler a ficha inteira</button></div>
         <div id="lf-thumbs" style="display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding:4px;background:rgba(0,0,0,.04);border-radius:8px"></div>
         <div id="lf-marcas" class="mudo" style="margin:6px 0"></div><div id="lf-area" class="dig-area"></div>`,
       aoAbrir: async m => {
@@ -431,8 +437,15 @@
           });
         };
         pintarThumbs();
-        const marcas = () => { m.querySelector('#lf-marcas').innerHTML = zonas.length ? 'Marcas: ' + zonas.map((z, i) => `<span class="etiqueta ${z.tipo === 'grelha' ? 'azul' : 'verde'}">${z.tipo === 'grelha' ? 'Grelha' : 'Comentários'} · p. ${z.pag + 1} <a href="#" data-rz="${i}">✕</a></span>`).join(' ') : 'Ainda sem marcas.'; m.querySelectorAll('[data-rz]').forEach(a => a.onclick = e => { e.preventDefault(); zonas.splice(+a.dataset.rz, 1); marcas(); }); };
+        const marcas = () => { m.querySelector('#lf-marcas').innerHTML = zonas.length ? 'Marcas: ' + zonas.map((z, i) => `<span class="etiqueta ${z.tipo === 'grelha' ? 'azul' : z.tipo === 'pagina' ? 'laranja' : 'verde'}">${z.tipo === 'grelha' ? 'Grelha' : z.tipo === 'pagina' ? 'Página inteira' : 'Comentários'} · p. ${z.pag + 1} <a href="#" data-rz="${i}">✕</a></span>`).join(' ') : 'Ainda sem marcas.'; m.querySelectorAll('[data-rz]').forEach(a => a.onclick = e => { e.preventDefault(); zonas.splice(+a.dataset.rz, 1); marcas(); }); };
         m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipoAct = b.dataset.t; m.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('prim', x === b)); h.limpar(); escolherRect(area, pags[pagAct], tipoAct === 'grelha' ? '#1565c0' : '#2e7d32').then(x => h = x); });
+        // 2.18.0: ler TUDO – notas, comentários, recomendações, assinaturas e homologação, página a página
+        m.querySelector('#lf-tudo').onclick = async () => {
+          const ok = await R.confirmar('As páginas inteiras vão ao assistente (Google), incluindo o nome e a identificação do avaliado. Só o texto lido volta ao programa e nada é gravado sem a sua confirmação. Continuar?', 'Ler a ficha inteira');
+          if (!ok) return;
+          zonas.splice(0, zonas.length); pags.forEach((cv, i) => zonas.push({ pag: i, tipo: 'pagina', rect: { x: 0, y: 0, w: 1, h: 1 } })); marcas();
+          R.aviso('Marcadas as ' + pags.length + ' página(s). Carregue em «Ler as Marcas».', 'ok');
+        };
         m.querySelector('#lf-add').onclick = () => { const r = h.obterRect(); if (!r) return R.aviso('Arraste primeiro um rectângulo sobre a imagem.', 'erro'); zonas.push({ pag: pagAct, tipo: tipoAct, rect: r }); h.definirRect(null); marcas(); };
         marcas();
         try {
@@ -443,42 +456,61 @@
         } catch (e) { m.querySelector('#lf-det').textContent = 'O texto impresso não foi reconhecido (' + e.message + '). Pode continuar – o modelo escolhido vale para a leitura.'; }
         m._limpar = () => h.limpar();
       },
-      botoes: [{ l: 'Cancelar', v: null }, { l: 'Ler as Marcas', cls: 'prim', acc: m => { if (!zonas.some(z => z.tipo === 'grelha')) { R.aviso('Marque pelo menos a grelha das notas e carregue em «Guardar esta marca».', 'erro'); return false; } m._limpar && m._limpar(); return true; } }]
+      botoes: [{ l: 'Cancelar', v: null }, { l: 'Ler as Marcas', cls: 'prim', acc: m => { if (!zonas.some(z => z.tipo === 'grelha' || z.tipo === 'pagina')) { R.aviso('Marque a grelha das notas (e carregue em «Guardar esta marca») ou use «Ler a ficha inteira».', 'erro'); return false; } m._limpar && m._limpar(); return true; } }]
     });
     if (!passo1) return null;
     let cat = esc.cat; // 2.14.3 (102): o modelo é o ESCOLHIDO pelo utilizador; o OCR só avisa, não manda
-    if (ctx.so200) cat = 'docente200'; else if (cat === 'docente200' && !ctx.aceita200) cat = ctx.categoria;
+    if (ctx.so200) cat = 'docente200'; else if (cat === 'docente200' && !ctx.aceita200 && esc.modelo !== 'docente2002') cat = ctx.categoria || cat; // 2.18.0: escolhida a folha de 2002, fica
     const mod = R.modeloLeitura(cat); if (ctx.soAnual && mod.periodos.length === 2) { mod.periodos = ['s1']; mod.rotPer = ['Classificação anual']; }
     // leitura pelo assistente
     const notas = {}; mod.periodos.forEach(p => notas[p] = {}); const campos = {}; let quando = '';
+    // 2.18.0: campos de texto conforme o modelo – fichas anuais do SIGEDAP têm comentários gerais do avaliado e
+    // do avaliador e recomendações; a folha de 2002 tem observações e despacho
+    const anualSig = !!(R.SAD[cat] || {}).anual && cat !== 'docente200';
+    const textos = cat === 'docente200' ? [['observacoes', 'Observações'], ['despacho', 'Despacho']]
+      : anualSig ? [['comAvd1', 'Comentários gerais do avaliado'], ['comAval1', 'Comentários gerais do avaliador'], ['recomendacoes', 'Recomendações para a melhoria do desempenho']]
+      : [['comAval1', 'Comentários do avaliador – I semestre'], ['comAvd1', 'Comentários do avaliado – I semestre'], ['comAval2', 'Comentários do avaliador – II semestre'], ['comAvd2', 'Comentários do avaliado – II semestre'], ['reconhecimento', 'Reconhecimento do desempenho'], ['necessidadesFormacao', 'Necessidades de formação'], ['recomendacoes', 'Recomendações']];
+    const extras = [['avaliador', 'Nome do avaliador'], ['funcaoAvaliador', 'Função do avaliador'], ['dataAssAvaliado', 'Data da assinatura do avaliado'], ['dataAssAvaliador', 'Data da assinatura do avaliador'], ['entidadeHomologacao', 'Quem homologou (cargo)'], ['dataHomologacao', 'Data da homologação'], ['carimbo', 'Tem carimbo (sim/não)'], ['classificacaoEscrita', 'Classificação final escrita na folha']];
     R.aviso('A ler os recortes da ficha…');
     try {
       for (const z of zonas) {
         const img = await recorte(pags[z.pag], z.rect);
-        if (z.tipo === 'grelha') {
+        if (z.tipo === 'pagina') {
+          const per = mod.periodos.map((p, i) => `"${p}" = ${mod.rotPer[i]}`).join(', ');
+          const q = `Página ${z.pag + 1} de uma ficha de avaliação do desempenho (${(R.SAD[cat] || {}).nome || cat}). Lê TUDO o que estiver nesta página. Notas: para cada critério, a nota que conta é o NÚMERO ESCRITO À MÃO na coluna dos pontos atribuídos; a opção circulada é só um intervalo (ex.: «19 a 20»)${cat === 'docente200' ? '; nesta folha de 200 pontos, em cada período há uma cruz na linha da opção – devolve os pontos dessa linha' : ''}. Critérios (chave – critério – máximo): ${mod.criterios.map(c => c.k + ' – ' + c.t + ' – ' + c.max).join('; ')}. Colunas: ${per}. Textos manuscritos: transcreve sem corrigir o sentido. Datas no formato aaaa-mm-dd. Responde só JSON: {"notas": {"<chave>": {${mod.periodos.map(p => `"${p}": número ou null`).join(', ')}}}, "duvidas": [], "textos": {${textos.map(([k]) => `"${k}": "texto ou null"`).join(', ')}}, ${extras.map(([k]) => `"${k}": "texto ou null"`).join(', ')}}`;
+          const r = await perguntarRecorte(q, img); quando = r.quando; const d = r.dados || {};
+          Object.entries(d.notas || {}).forEach(([k, v]) => { if (!mod.criterios.some(c => c.k === k) || !v) return; mod.periodos.forEach(p => { const n = v[p]; if (n !== null && n !== undefined && n !== '' && !isNaN(+String(n).replace(',', '.'))) notas[p][k] = +String(n).replace(',', '.'); }); });
+          (d.duvidas || []).forEach(k => { campos._duvidas = (campos._duvidas || []).concat(String(k)); });
+          Object.entries(d.textos || {}).forEach(([k, v]) => { if (v && typeof v === 'string' && v !== 'null') campos[k] = campos[k] ? campos[k] + '\n' + v : v; });
+          extras.forEach(([k]) => { const v = d[k]; if (v != null && v !== '' && v !== 'null' && !campos[k]) campos[k] = String(v === true ? 'sim' : v === false ? 'não' : v); });
+        } else if (z.tipo === 'grelha') {
           const per = mod.periodos.map((p, i) => `"${p}" = ${mod.rotPer[i]}`).join(', ');
           const q = `Recorte da grelha de pontuação de uma ficha de avaliação (${(R.SAD[cat] || {}).nome || cat}). Critérios, pela ordem da ficha (chave – critério – máximo): ${mod.criterios.map(c => c.k + ' – ' + c.t + ' – ' + c.max).join('; ')}. Colunas: ${per}. Para cada critério visível, lê o número escrito em cada coluna. Responde: {"notas": {"<chave>": {${mod.periodos.map(p => `"${p}": número ou null`).join(', ')}}}, "duvidas": ["chaves cuja leitura é incerta"]}`;
           const r = await perguntarRecorte(q, img); quando = r.quando;
           Object.entries(r.dados.notas || {}).forEach(([k, v]) => { if (!mod.criterios.some(c => c.k === k) || !v) return; mod.periodos.forEach(p => { const n = v[p]; if (n !== null && n !== undefined && n !== '' && !isNaN(+String(n).replace(',', '.'))) notas[p][k] = +String(n).replace(',', '.'); }); });
           (r.dados.duvidas || []).forEach(k => { campos._duvidas = (campos._duvidas || []).concat(String(k)); });
         } else {
-          const ks = cat === 'docente200' ? '"observacoes", "despacho"' : '"comAval1" (comentários do avaliador, I semestre), "comAvd1" (comentários do avaliado, I semestre), "comAval2", "comAvd2", "reconhecimento", "necessidadesFormacao", "recomendacoes"';
-          const r = await perguntarRecorte(`Recorte da zona de comentários de uma ficha de avaliação, escrita à mão. Transcreve o texto de cada secção, sem corrigir o sentido. Responde: {${ks.split(',').map(x => x.trim().split(' ')[0]).map(k => k + ': "texto ou null"').join(', ')}}`, img); quando = r.quando;
-          Object.entries(r.dados || {}).forEach(([k, v]) => { if (v && typeof v === 'string') campos[k] = campos[k] ? campos[k] + '\n' + v : v; });
+          const r = await perguntarRecorte(`Recorte da zona de comentários, recomendações e assinaturas de uma ficha de avaliação, escrita à mão. Transcreve o texto de cada secção, sem corrigir o sentido; datas no formato aaaa-mm-dd. Secções: ${textos.map(([k, l]) => k + ' = ' + l).join('; ')}. Responde só JSON: {${textos.concat(extras).map(([k]) => `"${k}": "texto ou null"`).join(', ')}}`, img); quando = r.quando;
+          Object.entries(r.dados || {}).forEach(([k, v]) => { if (v && typeof v === 'string' && v !== 'null') campos[k] = campos[k] ? campos[k] + '\n' + v : v; });
         }
       }
     } catch (e) { R.erro(e); return null; }
     // confirmação
     const cel = (p, c) => { const v = notas[p][c.k]; const fora = v != null && (v < 0 || v > c.max || (c.op && !c.op.includes(v))); const duv = (campos._duvidas || []).includes(c.k); return `<td><input type="number" step="0.5" min="0" max="${c.max}" data-p="${p}" data-k="${c.k}" value="${v ?? ''}" class="${fora || duv ? 'campo-duvida' : ''}" title="${fora ? 'Valor fora do permitido – confira' : duv ? 'Leitura incerta – confira' : ''}"></td>`; };
-    const textos = cat === 'docente200' ? [['observacoes', 'Observações'], ['despacho', 'Despacho']] : [['comAval1', 'Comentários do avaliador – I semestre'], ['comAvd1', 'Comentários do avaliado – I semestre'], ['comAval2', 'Comentários do avaliador – II semestre'], ['comAvd2', 'Comentários do avaliado – II semestre'], ['reconhecimento', 'Reconhecimento do desempenho'], ['necessidadesFormacao', 'Necessidades de formação'], ['recomendacoes', 'Recomendações']];
+    // 2.18.0: classificação recalculada vs escrita na folha
+    let recalc = null;
+    try { if (cat === 'docente200') { let t = 0, n = 0; mod.criterios.forEach(c => { const vs = mod.periodos.map(p => notas[p][c.k]).filter(v => v != null); if (vs.length) { t += vs.reduce((a, b) => a + b, 0) / vs.length; n++; } }); if (n) recalc = R.num(t, 1) + ' pontos'; }
+      else if (R.calcSAD && R.SAD[cat] && R.SAD[cat].grupos) { const x = R.calcSAD(cat, notas.s1 || {}); if (x && x.total) recalc = R.num(x.total, 2) + (x.completo ? '' : ' (incompleta)'); } } catch (e) { }
     const r = await R.modal({
       titulo: 'Confirmar o que foi Lido', largura: 'mlargo', corpo: `
         <p class="mudo" style="margin-top:0">Lido em ${R.esc(String(quando || '').replace('T', ' às ').slice(0, 19))}. Confira cada valor com a ficha original – os campos a laranja são incertos ou estão fora do permitido. Nada é gravado até carregar em «Gravar» na ficha.</p>
         <div class="form"><div class="campo w2"><label>Modelo</label><input value="${R.esc((R.SAD[cat] || {}).nome || cat)}" readonly></div>
           <div class="campo w2"><label>Ano</label><input type="number" id="lc-ano" value="${R.esc(det.ano || ctx.ano || '')}"></div>
           <div class="campo w2"><label>Período</label><input value="${R.esc(mod.rotPer.join(' · '))}" readonly></div>
-          <div class="campo w3"><label>Avaliador</label><input id="lc-avaliador" value="${R.esc(det.avaliador || '')}"></div>
-          <div class="campo w3"><label>Função do avaliador</label><input id="lc-funcao" value="${R.esc(det.funcao || '')}"></div></div>
+          <div class="campo w3"><label>Avaliador</label><input id="lc-avaliador" value="${R.esc(campos.avaliador || det.avaliador || '')}"></div>
+          <div class="campo w3"><label>Função do avaliador</label><input id="lc-funcao" value="${R.esc(campos.funcaoAvaliador || det.funcao || '')}"></div>
+          ${extras.slice(2).map(([k, l]) => `<div class="campo w2"><label>${l}</label><input data-ex="${k}" ${/^data/.test(k) ? 'type="date"' : ''} value="${R.esc(/^data/.test(k) ? String(campos[k] || '').slice(0, 10) : (campos[k] || ''))}"></div>`).join('')}</div>
+        ${recalc || campos.classificacaoEscrita ? `<div class="caixa-info${recalc && campos.classificacaoEscrita && String(campos.classificacaoEscrita).replace(/[^0-9,.]/g, '').replace(',', '.').slice(0, 5) !== String(recalc).replace(/[^0-9,.]/g, '').replace(',', '.').slice(0, 5) ? ' aviso' : ''}">Classificação escrita na folha: <b>${R.esc(campos.classificacaoEscrita || '–')}</b> · recalculada com as notas lidas: <b>${R.esc(recalc || '–')}</b>.</div>` : ''}
         ${det.ano && ctx.ano && String(det.ano) !== String(ctx.ano) ? `<div class="caixa-info aviso">A ficha parece ser de <b>${det.ano}</b>, mas está a preencher a de <b>${ctx.ano}</b>. Confirme o ano.</div>` : ''}
         ${det.modelo && det.modelo !== cat ? `<div class="caixa-info aviso">O texto impresso sugere o modelo «${R.esc((R.SAD[det.modelo] || {}).nome || det.modelo)}». Se for esse, mude a ficha para esse modelo e leia de novo.</div>` : ''}
         <div class="tabela-env"><table class="tab"><thead><tr><th>Critério</th>${mod.rotPer.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>
@@ -491,6 +523,8 @@
         if (mal) { R.aviso(mal + ' valor(es) fora do intervalo permitido.', 'erro'); return false; }
         m.querySelectorAll('[data-tx]').forEach(t => { if (t.value.trim()) out.campos[t.dataset.tx] = t.value.trim(); });
         out.campos.avaliador = m.querySelector('#lc-avaliador').value.trim(); out.campos.funcaoAvaliador = m.querySelector('#lc-funcao').value.trim();
+        m.querySelectorAll('[data-ex]').forEach(i => { if (i.value.trim()) out.campos[i.dataset.ex] = i.value.trim(); });
+        if ((R._ultimaEscolhaFicha || {}).folhaUsada) out.campos.folhaUsada = R._ultimaEscolhaFicha.folhaUsada;
         return out;
       } }]
     });
@@ -523,6 +557,7 @@
       if (r.campos.avaliador) av.avaliador = r.campos.avaliador;
       if (r.campos.observacoes) av.observacoes = r.campos.observacoes;
       if (r.campos.despacho) av.despacho = r.campos.despacho;
+      ['funcaoAvaliador', 'dataAssAvaliado', 'dataAssAvaliador', 'entidadeHomologacao', 'dataHomologacao', 'carimbo', 'classificacaoEscrita'].forEach(k => { if (r.campos[k]) av[k] = r.campos[k]; });
     } else {
       // 2.17.0: folha trocada (ex.: de Apoio usada para um Técnico) → as notas passam para o modelo certo da carreira
       const esc = R._ultimaEscolhaFicha || {};

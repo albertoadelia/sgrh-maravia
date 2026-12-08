@@ -6,6 +6,31 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.19.0', d: '2026-12-08', novidades: [
+      'Ecrã de bloqueio: desbloquear com a palavra-passe, o PIN deste aparelho, o Windows Hello ou a conta Google associada (a confirmação do Google só serve para a mesma conta, uma vez, durante 5 minutos).',
+      'Bloqueio programado a horas certas (Configuração › Segurança da Sessão, por exemplo 12:30, 15:30), além do bloqueio por inactividade (30 minutos por omissão) e do cadeado/Ctrl+L.',
+      'Imagens mais leves ao anexar (até 2000 px, JPEG) – os processos de 800 funcionários cabem na conta Google.',
+      'Processo individual: o tipo de documento escolhe-se primeiro e o documento obrigatório correspondente fica marcado no índice do processo.',
+      '«Ver o Portal» na ficha do funcionário (Administrador): o Portal tal como o funcionário o vê, com aviso quando a ficha não tem e-mail.',
+      'Web: descarregar o programa para Windows publicado na nuvem (conferido pelo SHA-256). Imagens das mensagens na Web: já não dizem «não disponível» antes de chegarem.',
+      'Plano de formação: carregar do Excel (escola, acção, horas, participantes, estado). Listas longas com rolagem própria; Sincronização em grelha.',
+    ]
+  },
+  {
+    v: '2.18.0', d: '2026-12-08', novidades: [
+      'Fichas de avaliação: o modelo é reconhecido pela estrutura impressa da folha (grupos, critérios e fórmulas), não só pelo título; qualquer modelo pode ser usado em qualquer ano. Entrou a folha de 200 pontos dos docentes (Resolução n.º 10/2002), com os textos oficiais de cada indicador.',
+      'Nomes curtos dos modelos: Docente 2002, Docente 2019, SIGEDAP Técnico, SIGEDAP Apoio, SIGEDAP Chefia, SAD 2026. O SAD 2026 só é proposto a partir de 2027.',
+      'Ano avaliado: escolhe-se numa lista (ou escreve-se); se já é conhecido, não se pergunta; se a folha o mostra no «Período de avaliação», vem proposto.',
+      '«Ler a ficha inteira»: notas (o número escrito à mão), comentários do avaliado e do avaliador, recomendações, datas das assinaturas e homologação; a classificação recalculada é comparada com a escrita na folha.',
+      'Tabela de avaliações: colunas que se adaptam ao modelo, avaliador, homologação e indicação de comentários. Radar do desempenho por ano, com comparação de dois anos.',
+      'Portal do Funcionário: cada caso tem a sua mensagem (BI desconhecido, ficha sem e-mail, limite de pedidos, falta de autorização do script). E-mails com bom aspecto e assinados pela Repartição de Recursos Humanos.',
+      '«Esqueceu?» na Web: o pedido segue pelo script da nuvem para os Administradores. Sincronização › Estado: ensaio do envio de e-mails, com a causa exacta quando falha.',
+      'Word fiel dentro do programa e da Web (tabelas, cabeçalhos, imagens e páginas). Word antigo (.doc): convertido para PDF pelo Word do computador, sem abrir janelas; sem Word, mostra-se o texto.',
+      'Reciclagem: pré-visualizar o documento ou o ficheiro antes de repor ou eliminar definitivamente, com nomes de campos que se entendem.',
+      'Separadores da ficha: a página deixa de saltar para cima e o separador escolhido fica à vista. Caixa de anexos com três botões claros. Janelas que fecham com um movimento curto. Cinzentos mais legíveis.',
+    ]
+  },
+  {
     v: '2.17.0', d: '2026-12-08', novidades: [
       '«Failed to fetch» e documentos que não abriam: CAUSA ENCONTRADA. A política de segurança das páginas não deixava ler um ficheiro já descarregado nem mostrar um PDF numa moldura (as imagens abriam porque tinham autorização própria). Agora os PDF, Word, Excel e a leitura das fichas abrem no programa, na Web e no telemóvel.',
       'Ecrã de entrada compacto: data com maiúsculas (Terça-feira, 8 de Dezembro de 2026), um só olho na palavra-passe, «Esqueceu?» junto do campo e, por baixo de Entrar, os botões Google e Portal do Funcionário lado a lado.',

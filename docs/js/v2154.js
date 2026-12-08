@@ -86,7 +86,7 @@
     if (!est || !est.disponivel) return false;
     await R.carregarGoogle();
     google.accounts.id.initialize({ client_id: est.cliente, callback: r => aoToken(r.credential), ux_mode: 'popup', auto_select: false, use_fedcm_for_prompt: true });
-    google.accounts.id.renderButton(alvo, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', logo_alignment: 'center', locale: 'pt-PT', width: Math.max(160, Math.min(320, alvo.clientWidth || 180)) });
+    google.accounts.id.renderButton(alvo, { theme: 'outline', size: 'large', text: 'signin', shape: 'rectangular', logo_alignment: 'left', locale: 'pt-PT', width: Math.max(130, Math.min(320, alvo.clientWidth || 160)) }); // 2.18.0: «Iniciar sessão» (curto) – cabe lado a lado com o Portal no telemóvel
     return true;
   };
   /* 2.17.0 – por baixo de «Entrar», lado a lado: [Google] [Portal do Funcionário]. O botão Google aparece
@@ -139,7 +139,7 @@
     if (!o || !o.activo || f.querySelector('#ent-portal')) return;
     const c = caixaAlt(f);
     const a = document.createElement('a'); a.id = 'ent-portal'; a.className = 'ent-alt-item ent-alt-btn'; a.href = 'portal.html'; a.setAttribute('data-externo', '');
-    a.innerHTML = `${R.ic('id-card', 'p')} Portal do Funcionário`; a.title = 'É funcionário? Consulte os seus dados (só leitura)';
+    a.innerHTML = `${R.ic('id-card', 'p')} Portal`; a.setAttribute('aria-label', 'Portal do Funcionário'); a.title = 'É funcionário? Consulte os seus dados (só leitura)';
     const lig = c.querySelector('.ent-ligada'); lig ? c.insertBefore(a, lig) : c.appendChild(a);
     caixaAlt(f); R.iconizar && R.iconizar(a);
   };

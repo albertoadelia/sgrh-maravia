@@ -21,7 +21,7 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.17.0';
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.19.0';
   /* 2.16.0 (7.1 – causa da «Sessão expirada» no computador): a sonda corria UMA vez; se o programa não
      respondesse nesse instante (ex.: a versão anterior a fechar, o computador a acordar), o motor da Web
      ligava-se DENTRO do programa e passava a responder «Sessão expirada» a abrir e a extrair documentos,
@@ -1204,6 +1204,14 @@
     // 2.15.2 (4.5): entrar com Google neste aparelho (versão Web). O bloco cifrado vem da nuvem só com
     // um token Google válido; a chave que o abre nunca sai deste navegador (IndexedDB, não exportável).
     if (cam === '/api/google/estado') { let l = null; try { l = JSON.parse(localStorage.getItem('sgrh-google') || 'null'); } catch (e) { } return R200({ disponivel: !!W.g, cliente: W.g || '', ligado: l }); }
+    // 2.18.0: «Esqueceu a palavra-passe?» na Web – o pedido segue pelo script da nuvem para o e-mail de notificações
+    if (cam === '/api/senha/esqueci' && met === 'POST') {
+      const u = urlServico(); if (!u) return ERR(503, 'O endereço da nuvem não está disponível. Fale directamente com a Repartição de Recursos Humanos.');
+      const c = corpo || {};
+      let o; try { const r = await fetchOriginal(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ accao: 'senha_pedido', utilizador: String(c.utilizador || '').trim(), motivo: String(c.nota || c.motivo || '').trim(), contacto: String(c.contacto || '').trim() }) }); o = await r.json(); } catch (e) { return ERR(503, 'Sem ligação à nuvem. Verifique a Internet e tente de novo.'); }
+      if (!o || !o.ok) return ERR(400, (o && o.erro) || 'O pedido não seguiu.');
+      return R200({ ok: true, mensagem: o.mensagem });
+    }
     if (cam === '/api/google/entrar' && met === 'POST') {
       const dev = localStorage.getItem('sgrh-google-dev'), wk = await idbGet('g-wrap');
       if (!W.g || !dev || !wk) return ERR(409, 'Este aparelho ainda não está ligado a uma conta Google. Entre com a palavra-passe e ligue-o em «O Meu Perfil».');
@@ -1450,6 +1458,15 @@
         enviarHistNuvem(hist.slice(-300)).catch(() => { });
         return R200({ resposta: resp, modelo: o.modelo, quando: agora() });
       } catch (e) { return ERR(502, e.message); }
+    }
+    // 2.19.0: descarregar pela Web o programa para Windows publicado na nuvem (o mesmo da actualização
+    // automática), conferido pelo SHA-256 do manifesto; o programa confere ainda a assinatura ao instalar
+    if (cam === '/api/actualizacao/web-programa') {
+      let m; try { const o = await pedidoNuvem({ accao: 'obter', nome: 'actualizacao-v1' }); if (!o.conteudo) throw new Error(); m = JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo)))); } catch (e) { return ERR(404, 'Ainda não há nenhuma versão do programa publicada na nuvem.'); }
+      if (met !== 'POST') return R200({ versao: m.versao, tam: m.tam, data: m.data, notas: m.notas || '' });
+      let exe; try { exe = await obterObjecto(m.obj, m.partes); } catch (e) { return ERR(502, 'Não foi possível descarregar o programa da nuvem: ' + e.message); }
+      if ((await sha256hex(exe)) !== m.sha256) return ERR(409, 'O programa descarregado não confere com o manifesto (SHA-256 diferente). Não foi gravado.');
+      return new Response(exe, { status: 200, headers: { 'Content-Type': 'application/octet-stream', 'X-SGRH-Versao': m.versao } });
     }
     if (cam === '/api/actualizacao' || cam === '/api/actualizacao/progresso') return R200({ versaoActual: W.versao, disponivel: false, web: true, nota: 'A versão Web actualiza-se sozinha quando o site é publicado de novo.' });
     if (cam === '/api/biblioteca' && met === 'GET') {

@@ -22,21 +22,10 @@
   /* ---------------- 1. ecrã de entrada ---------------- */
   const pedirReposicao = async () => {
     const u0 = (document.getElementById('e-u') || {}).value || '';
-    if (WEB()) {
-      // na Web não há servidor a quem pedir sem sessão: mostram-se os contactos da Repartição e prepara-se a mensagem
-      let c = {}; try { c = await fetch('contactos-publicos.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}); } catch (e) { }
-      const texto = `Bom dia. Esqueci a palavra-passe do SGRH-Marávia. O meu utilizador é: ${u0 || '(escreva aqui)'}. Peço que a reponham. Obrigado.`;
-      const mail = c.email ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('SGRH-Marávia: repor a palavra-passe')}&body=${encodeURIComponent(texto)}` : '';
-      await R.modal({ titulo: 'Esqueceu a palavra-passe?', largura: 'estreito',
-        corpo: `<p style="margin-top:0">Só um Administrador do SGRH pode repor a palavra-passe. Envie-lhe este pedido:</p>
-          <div class="caixa-info" style="white-space:pre-wrap" id="rep-txt">${R.esc(texto)}</div>
-          ${c.telefone || c.email ? `<p class="mudo">Contactos da Repartição: ${[c.telefone, c.email].filter(Boolean).map(R.esc).join(' · ')}</p>` : '<p class="mudo">Fale com a Repartição de Recursos Humanos.</p>'}`,
-        botoes: [{ l: 'Fechar', v: null }, { l: 'Copiar o Pedido', acc: () => { try { navigator.clipboard.writeText(texto); R.aviso('Pedido copiado.', 'ok'); } catch (e) { } return false; } }].concat(mail ? [{ l: 'Enviar por E-mail', cls: 'prim', acc: () => { location.href = mail; return null; } }] : []) });
-      return;
-    }
+    // 2.18.0: o mesmo formulário no programa e na Web; na Web o pedido segue pelo script da nuvem para os Administradores
     const r = await R.modal({ titulo: 'Esqueceu a palavra-passe?', largura: 'estreito',
       corpo: `<p class="mudo" style="margin-top:0">O pedido chega a todos os Administradores que podem repor a palavra-passe. Nada muda na sua conta até um deles a repor.</p>` +
-        R.form([{ k: 'utilizador', l: 'O seu utilizador', req: true, w: 6 }, { k: 'contacto', l: 'Como o contactar (telefone ou e-mail)', w: 6 }, { k: 'nota', l: 'Nota (opcional)', t: 'textarea', linhas: 2, w: 6 }], { utilizador: u0 }),
+        R.form([{ k: 'utilizador', l: 'O seu utilizador', req: true, w: 6 }, { k: 'contacto', l: 'Como o contactar (telefone ou e-mail)', w: 6 }, { k: 'nota', l: 'Motivo (opcional)', t: 'textarea', linhas: 2, w: 6 }], { utilizador: u0 }),
       botoes: [{ l: 'Cancelar', v: null }, { l: 'Enviar o Pedido', cls: 'prim', acc: m => R.validarForm(m) ? R.lerForm(m) : false }] });
     if (!r) return;
     try { const o = await R.api('/api/senha/esqueci', { method: 'POST', corpo: r }); R.aviso(o.mensagem || 'Pedido enviado.', 'ok'); }

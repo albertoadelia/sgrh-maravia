@@ -58,6 +58,11 @@
     $('#p-bi').value = ''; $('#p-cod').value = ''; await dentro(d);
   };
   const iniciar = async () => {
+    // 2.19.0: pré-visualização do Administrador («Ver o Portal como o funcionário»), sem código nem BI
+    const pv = new URLSearchParams(location.search).get('previa');
+    if (pv) { try { const o = await api('/api/portal/previa?f=' + encodeURIComponent(pv)); await dentro(o);
+      $('#p-nome').insertAdjacentHTML('beforebegin', `<div class="cartao" style="border-color:#2b6cb0;background:#eef5ff"><b>Pré-visualização do Administrador.</b> É isto que o funcionário vê no Portal. ${o.temEmail ? 'A ficha tem e-mail: o código do Portal na Internet pode ser enviado.' : '<b>A ficha não tem e-mail:</b> na Internet, o código do Portal não pode ser enviado.'}</div>`); return; }
+      catch (e) { $('#p-erro').textContent = e.message; } }
     let est = {}; try { est = await api('/api/portal/estado'); } catch (e) { }
     if (!est.activo && W.p) { WEB = true; $('#p-msg').textContent = 'Depois de escrever os dados, enviamos um código para o e-mail que está na sua ficha.'; $('#p-entrar').textContent = 'Pedir o Código'; return mostrar('#p-fora'); }
     if (est.instituicao) $('#inst').textContent = est.instituicao;

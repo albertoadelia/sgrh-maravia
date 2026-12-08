@@ -89,11 +89,11 @@ R.conferirTSU = function (f, r) {
 };
 
 /* ---------------- documentos em Word ---------------- */
-R.docRemuneracao = async function (tipo, f, l) {
+R.docRemuneracao = async function (tipo, f, l, op = {}) { // 2.18.0: op.semPerguntar – o período já foi escolhido no ecrã de emissão
   if (!l.length) return R.aviso('Este funcionário ainda não tem recibos.', 'erro');
   // 2.14.2 (86): Detalhes de descontos e Evolução salarial – escolher o ano ou o período em vez de
   // mostrar tudo; só se aplica a estes dois documentos
-  if (tipo === 'det' || tipo === 'evo') {
+  if ((tipo === 'det' || tipo === 'evo') && !op.semPerguntar) {
     const anos = R.uniq(l.map(r => String(r.mes).slice(0, 4))).sort().reverse();
     const ms = l.map(r => r.mes).sort();
     const r = await R.modal({ titulo: 'Escolher o Período', largura: 'estreito', corpo: `<p class="mudo" style="margin-top:0">Escolha o ano ou um período (mês inicial e mês final); vazio mostra todo o tempo guardado.</p><div class="form"><div class="campo w6"><label>Ano</label><select id="ep-ano"><option value="">Todo o período</option>${anos.map(a => `<option>${a}</option>`).join('')}</select></div><div class="campo w3"><label>Mês inicial</label><select id="ep-de"><option value="">—</option>${ms.map(m => `<option value="${R.esc(m)}">${R.esc(R.mesExtenso(m))}</option>`).join('')}</select></div><div class="campo w3"><label>Mês final</label><select id="ep-ate"><option value="">—</option>${ms.map(m => `<option value="${R.esc(m)}">${R.esc(R.mesExtenso(m))}</option>`).join('')}</select></div></div>`, botoes: [{ l: 'Cancelar', v: null }, { l: 'Continuar', cls: 'prim', acc: m => ({ ano: m.querySelector('#ep-ano').value, de: m.querySelector('#ep-de').value, ate: m.querySelector('#ep-ate').value }) }] });

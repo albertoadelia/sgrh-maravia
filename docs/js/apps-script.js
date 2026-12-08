@@ -1,7 +1,8 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.17.0 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.19.0 – Serviço de sincronização e cópias (Apps Script)
+ * 2.18.0: e-mails assinados (enviarEmail), mensagens próprias no Portal, «Esqueceu?» da Web (senha_pedido).
  * 2.14.7 (auditoria pós-entrega 2.14.6):
  *       1) MANIFESTO E OBJECTOS SÓ PARA CONTAS RECONHECIDAS – «manifesto» e «obter» deixam de
  *          passar com conta nula; o público fica reduzido a ping/revisao/versao/acesso_web;
@@ -63,7 +64,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.17.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+const VERSAO_SCRIPT = '2.19.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
 // 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
 // enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
 // serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
@@ -89,6 +90,7 @@ function doPost(e) {
     if (d.accao === 'acesso_web') return acessoWeb();
     if (d.accao === 'google_entrar') return googleEntrar(d);
     if (d.accao === 'portal_codigo') return portalCodigo(d); // 2.16.0: Portal do Funcionário na Internet (público, com código por e-mail)
+    if (d.accao === 'senha_pedido') return senhaPedido(d); // 2.18.0: «Esqueceu?» na Web – pedido aos Administradores pelo e-mail de notificações
     if (d.accao === 'portal_obter') return portalObter(d); // 2.15.2: público, mas só devolve dados com um token Google válido e uma ligação feita pela própria conta
     // 2.14 – o script não funciona com o segredo de exemplo; um segredo curto (menos de 24 caracteres) é assinalado
     // ao programa, que recomenda «Trocar o Segredo» (gera um de 48 caracteres)
@@ -205,21 +207,67 @@ function portalPacotes() {
   if (t.length < 95000) cache.put('portal_v1', t, 300);
   try { return JSON.parse(t); } catch (e) { return null; }
 }
+/* 2.18.0: e-mails com aspecto cuidado e assinados pela Repartição. Todos saem pelo e-mail de notificações
+   do script (NOTIFICAR). enviarEmail devolve '' se correu bem, ou a causa em português. */
+const ASSINATURA = 'Repartição de Recursos Humanos – SDEJT de Marávia';
+function notificarConfigurado() { return /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(NOTIFICAR) && NOTIFICAR !== 'seu.email@exemplo.com'; }
+function escHtml(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function emailHtml(titulo, paragrafos, destaque) {
+  return '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #d9e3dd;border-radius:12px;overflow:hidden">' +
+    '<div style="background:#13684b;color:#fff;padding:14px 20px;font-size:17px;font-weight:600">SGRH·Marávia</div>' +
+    '<div style="padding:20px;color:#1d2b24;font-size:15px;line-height:1.55"><h2 style="margin:0 0 12px;font-size:19px">' + escHtml(titulo) + '</h2>' +
+    (destaque ? '<div style="font-size:32px;letter-spacing:6px;font-weight:700;background:#eef6f1;border-radius:10px;padding:14px;text-align:center;margin:14px 0">' + escHtml(destaque) + '</div>' : '') +
+    paragrafos.map(function (p) { return '<p style="margin:0 0 10px">' + escHtml(p).replace(/\\n/g, '<br>') + '</p>'; }).join('') +
+    '<p style="margin:18px 0 0;color:#46584e">Com os melhores cumprimentos,<br><b>' + escHtml(ASSINATURA) + '</b>' + (notificarConfigurado() ? '<br>' + escHtml(NOTIFICAR) : '') + '</p></div></div>';
+}
+function enviarEmail(para, assunto, titulo, paragrafos, destaque) {
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) return 'o limite diário de e-mails da conta Google foi atingido – tente amanhã';
+    const texto = titulo + '\\n\\n' + (destaque ? destaque + '\\n\\n' : '') + paragrafos.join('\\n\\n') + '\\n\\nCom os melhores cumprimentos,\\n' + ASSINATURA + (notificarConfigurado() ? '\\n' + NOTIFICAR : '');
+    const o = { to: para, subject: assunto, body: texto, htmlBody: emailHtml(titulo, paragrafos, destaque), name: 'SGRH-Marávia' };
+    if (notificarConfigurado()) o.replyTo = NOTIFICAR;
+    MailApp.sendEmail(o);
+    return '';
+  } catch (err) {
+    const t = String(err);
+    if (/permission|autoriza|authoriz|script\\.send_mail/i.test(t)) return 'o script ainda não tem autorização para enviar e-mails – abra o script no Google, carregue em «Executar» uma vez e aceite as autorizações';
+    if (/invalid\\s+email|destinat|recipient/i.test(t)) return 'o endereço de destino não é válido';
+    if (/too many|limit|quota/i.test(t)) return 'o limite diário de e-mails da conta Google foi atingido – tente amanhã';
+    return 'o envio falhou: ' + t.slice(0, 160);
+  }
+}
 function mascararEmail(e) { const m = String(e).split('@'); return m.length === 2 ? m[0].slice(0, 2) + '***@' + m[1] : '***'; }
 function portalCodigo(d) {
+  // 2.18.0 (decisão do Alberto): cada caso tem a sua mensagem – o limite de 3 pedidos por hora trava tentativas em série
   const idx = String(d.idx || '');
-  const neutro = resp({ ok: true, enviado: true, mensagem: 'Se os dados estiverem certos e houver e-mail na sua ficha, enviámos um código de 6 algarismos. Veja a caixa de entrada (e o lixo electrónico).' });
-  if (!/^[0-9a-f]{64}$/.test(idx)) return neutro;
-  const P = portalPacotes(); if (!P || P.activo !== true) return resp({ ok: false, erro: 'O Portal do Funcionário na Internet não está activo.' });
-  const e = (P.pessoas || {})[idx]; if (!e || !e.email) return neutro;
+  if (!/^[0-9a-f]{64}$/.test(idx)) return resp({ ok: false, erro: 'Os dados indicados não são válidos. Confira o número do BI e a data de nascimento.' });
+  const P = portalPacotes(); if (!P || P.activo !== true) return resp({ ok: false, erro: 'O Portal do Funcionário na Internet ainda não está activo. Fale com a ' + ASSINATURA + '.' });
   const cache = CacheService.getScriptCache(), kn = 'pcn:' + idx, n = Number(cache.get(kn) || 0);
-  if (n >= 3) return neutro;
+  if (n >= 3) return resp({ ok: false, erro: 'Já pediu 3 códigos na última hora. Aguarde uma hora e tente de novo, ou fale com a ' + ASSINATURA + '.' });
   cache.put(kn, String(n + 1), 3600);
+  const e = (P.pessoas || {})[idx];
+  if (!e) return resp({ ok: false, erro: 'O número do BI não corresponde a nenhum funcionário do cadastro. Confira o número ou fale com a ' + ASSINATURA + '.' });
+  if (!e.email) return resp({ ok: false, semEmail: true, erro: 'O seu BI está no cadastro, mas a sua ficha não tem e-mail, por isso não é possível enviar o código. Dirija-se à ' + ASSINATURA + ' para acrescentar o seu e-mail.' });
   const cod = String(Math.floor(100000 + Math.random() * 900000));
   cache.put('pcc:' + idx, JSON.stringify({ c: cod, t: 0 }), 600);
-  MailApp.sendEmail({ to: e.email, subject: '[SGRH-Marávia] Código do Portal do Funcionário', name: 'SGRH-Marávia',
-    body: 'O seu código para entrar no Portal do Funcionário é: ' + cod + '\\n\\nVale 10 minutos. Se não foi você a pedir, ignore esta mensagem e avise a Repartição de Recursos Humanos.' });
-  return resp({ ok: true, enviado: true, mensagem: 'Enviámos um código para ' + mascararEmail(e.email) + '. Vale 10 minutos.' });
+  const falha = enviarEmail(e.email, '[SGRH-Marávia] Código do Portal do Funcionário', 'Código para entrar no Portal do Funcionário',
+    ['Use este código no Portal do Funcionário. Vale 10 minutos e só pode ser usado uma vez.', 'Se não foi você a pedir o código, ignore esta mensagem e avise a Repartição de Recursos Humanos.'], cod);
+  if (falha) { cache.remove('pcc:' + idx); return resp({ ok: false, erro: 'Não foi possível enviar o código: ' + falha + '.' }); }
+  return resp({ ok: true, enviado: true, mensagem: 'Enviámos um código de 6 algarismos para ' + mascararEmail(e.email) + '. Vale 10 minutos. Veja também o lixo electrónico.' });
+}
+/* 2.18.0: «Esqueceu a palavra-passe?» na Web – o pedido vai a todos os Administradores pelo e-mail de
+   notificações. Público, com limite: 3 pedidos por dia por utilizador e 30 por dia no total. */
+function senhaPedido(d) {
+  const u = String(d.utilizador || '').trim().slice(0, 60), motivo = String(d.motivo || '').trim().slice(0, 400), contacto = String(d.contacto || '').trim().slice(0, 120);
+  if (!/^[\\w.@-]{2,60}$/.test(u)) return resp({ ok: false, erro: 'Escreva o seu utilizador (o nome com que entra no SGRH).' });
+  if (!notificarConfigurado()) return resp({ ok: false, erro: 'O e-mail de notificações ainda não foi configurado no script da nuvem. Fale directamente com a ' + ASSINATURA + '.' });
+  const hoje = Utilities.formatDate(new Date(), 'GMT+2', 'yyyy-MM-dd');
+  if (reservarContador('rep_' + u.toLowerCase() + '_' + hoje, 3, 1) < 0) return resp({ ok: false, erro: 'Já enviou 3 pedidos hoje. Os Administradores já foram avisados.' });
+  if (reservarContador('rep_total_' + hoje, 30, 1) < 0) return resp({ ok: false, erro: 'Há demasiados pedidos hoje. Fale directamente com a ' + ASSINATURA + '.' });
+  const falha = enviarEmail(NOTIFICAR, '[SGRH-Marávia] Pedido de reposição da palavra-passe: ' + u, 'Pedido de reposição da palavra-passe',
+    ['O utilizador «' + u + '» pediu, no ecrã de entrada da versão Web, que lhe reponham a palavra-passe.', 'Motivo: ' + (motivo || '–'), 'Contacto deixado: ' + (contacto || '–'), 'Para repor: entre no programa como Administrador › Utilizadores e escolha a conta. Se não reconhece este pedido, ignore-o: nada foi alterado na conta.']);
+  if (falha) return resp({ ok: false, erro: 'O pedido não seguiu: ' + falha + '. Fale directamente com a ' + ASSINATURA + '.' });
+  return resp({ ok: true, mensagem: 'Pedido enviado aos Administradores do SGRH. Vão contactá-lo depois de repor a palavra-passe.' });
 }
 function portalObter(d) {
   const idx = String(d.idx || ''), cod = String(d.codigo || '');
@@ -549,7 +597,7 @@ function sugestao(d) {
     MailApp.sendEmail({ to: NOTIFICAR, subject: '[SGRH-Marávia] Nova sugestão: ' + sug.titulo.slice(0, 120), replyTo: replyTo,
       body: 'Nova sugestão no SGRH-Marávia.\\n\\nTipo: ' + sug.tipo + '\\nMódulo: ' + sug.modulo + '\\nPrioridade: ' + sug.prioridade + '\\nDe: ' + (sug.autor || sug.criadoPor) + '\\n\\n' + sug.descricao });
     // confirmação ao autor SÓ para endereços conhecidos (nunca destinatário arbitrário do cliente)
-    if (sug.email && enderecoConhecido(d, sug.email)) MailApp.sendEmail({ to: sug.email, subject: '[SGRH-Marávia] Recebemos a sua sugestão', body: 'Obrigado. A sua sugestão «' + sug.titulo + '» foi recebida pela Repartição de Recursos Humanos e será analisada.' });
+    if (sug.email && enderecoConhecido(d, sug.email)) enviarEmail(sug.email, '[SGRH-Marávia] Recebemos a sua sugestão', 'Recebemos a sua sugestão', ['Obrigado. A sua sugestão «' + sug.titulo + '» foi recebida e será analisada.']); // 2.18.0: e-mail assinado
     return resp({ ok: true });
   } catch (err) {
     anularContador('sugw_' + cid8 + '_' + hoje);
@@ -568,6 +616,7 @@ function sugestao(d) {
 //     LIMITE PRÓPRIO POR CONTA (20 por dia, além do limite global de 60).
 function aviso(d) {
   const para = String(d.para || '').trim() || NOTIFICAR;
+  if (!String(d.para || '').trim() && !notificarConfigurado()) return resp({ ok: false, erro: 'o e-mail de notificações (NOTIFICAR) ainda não foi configurado no script – copie o código de novo em Sincronização › Script e publique uma nova versão' });
   const conferir = sha(Utilities.newBlob(String(d.para || '') + '\\n' + String(d.assunto || '') + '\\n' + String(d.corpo || '')).getBytes());
   if (conferir !== d.sha) return resp({ ok: false, erro: 'aviso alterado no envio' });
   if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(para)) return resp({ ok: false, erro: 'endereço inválido' });
@@ -590,8 +639,10 @@ function aviso(d) {
     const n = reservarContador('avisos_' + hoje, 60, 1);
     if (n < 0) return resp({ ok: false, erro: 'limite diário de avisos atingido' });
     reservas.push('avisos_' + hoje);
-    MailApp.sendEmail({ to: para, subject: String(d.assunto || '[SGRH-Marávia] Aviso').slice(0, 200), body: String(d.corpo || '').slice(0, 8000), replyTo: NOTIFICAR, name: 'SGRH-Marávia' });
-    return resp({ ok: true, conta: cid8 ? 'web' : 'computador' });
+    const assunto = String(d.assunto || '[SGRH-Marávia] Aviso').slice(0, 200);
+    const falha = enviarEmail(para, assunto, assunto.replace(/^\\[SGRH-Marávia\\]\\s*/, ''), String(d.corpo || '').slice(0, 8000).split(/\\n\\n+/));
+    if (falha) { reservas.forEach(k => anularContador(k)); return resp({ ok: false, erro: falha }); }
+    return resp({ ok: true, conta: cid8 ? 'web' : 'computador', quota: MailApp.getRemainingDailyQuota(), notificar: notificarConfigurado() ? mascararEmail(NOTIFICAR) : '' });
   } catch (err) {
     // 2.14.5 (auditoria 3): o envio falhou (ou a tranca não chegou a tempo) – a reserva é anulada
     reservas.forEach(k => anularContador(k));

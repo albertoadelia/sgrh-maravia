@@ -32,7 +32,7 @@ R.rota('/formacao', function (el) {
     const pf = (R.cfg.planoFormacao = R.cfg.planoFormacao || {});
     const anoP = st.ano || String(new Date().getFullYear());
     const linhas = pf[anoP] || [];
-    const btns = `<div class="accoes" style="justify-content:flex-start;margin:8px 0">${R.pode('editar') ? `<button class="btn prim" id="pl-add">＋ Adicionar ao Plano de ${R.esc(anoP)}</button>` : ''}<button class="btn" id="pl-xls">${R.ic('download')} Excel do Plano</button></div>`;
+    const btns = `<div class="accoes" style="justify-content:flex-start;margin:8px 0">${R.pode('editar') ? `<button class="btn prim" id="pl-add">＋ Adicionar ao Plano de ${R.esc(anoP)}</button>` : ''}<button class="btn" id="pl-xls">${R.ic('download')} Excel do Plano</button>${R.pode('editar') ? `<label class="btn" style="cursor:pointer">${R.ic('upload')} Carregar do Excel<input type="file" id="pl-imp" accept=".xlsx,.xls,.ods,.csv" style="display:none"></label>` : ''}</div>`;
     c.innerHTML = `<p class="mudo">Plano de formação do ano <b>${R.esc(anoP)}</b> por sector (escola ou repartição). As linhas aqui planeadas não criam participações: são a intenção do ano, comparável com o que ficou registado em «Acções». Escolha o ano no filtro acima.</p>${btns}<div id="pl-t"></div>`;
     R.tabela(R.$('#pl-t'), { linhas, nomeExport: 'Plano de formação ' + anoP, cols: [{ l: 'Sector / Escola', k: 'sector' }, { l: 'Acção prevista', k: 'accao' }, { l: 'Horas previstas', k: 'horas', num: true }, { l: 'Participantes previstos', k: 'participantes', num: true }, { l: 'Estado', k: 'estado' }, { l: 'Observações', k: 'obs' }], exportar: false });
     const add = R.$('#pl-add');
@@ -43,6 +43,25 @@ R.rota('/formacao', function (el) {
       pf[anoP] = (pf[anoP] || []).concat(r);
       await R.gravarConfig(Object.assign({}, R.cfg, { planoFormacao: pf }));
       R.encaminhar();
+    };
+    // 2.19.0: carregar o plano de um Excel – colunas reconhecidas pelo nome (escola/sector, acção, horas, participantes, estado, observações)
+    const pi = R.$('#pl-imp');
+    if (pi) pi.onchange = async () => {
+      const fic = pi.files[0]; if (!fic || !window.XLSX) return;
+      try {
+        const wb = XLSX.read(new Uint8Array(await fic.arrayBuffer()), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+        const norm = t => R.semAcento(String(t || '')).toLowerCase();
+        const hi = rows.findIndex(r => r.some(c => /escola|sector/.test(norm(c))) && r.some(c => /ac[cç]?[aã]o|formac|tema|curso/.test(norm(c))));
+        if (hi < 0) return R.aviso('Não encontrei o cabeçalho (é preciso uma coluna «Escola» ou «Sector» e outra «Acção»).', 'erro');
+        const cab = rows[hi].map(norm); const col = re => cab.findIndex(c => re.test(c));
+        const ix = { sector: col(/escola|sector/), accao: col(/ac[cç]?[aã]o|formac|tema|curso/), horas: col(/hora/), participantes: col(/particip|previst/), estado: col(/estado|situa/), obs: col(/obs/) };
+        const novas = rows.slice(hi + 1).filter(r => String(r[ix.sector] || '').trim() && String(r[ix.accao] || '').trim()).map(r => ({ sector: String(r[ix.sector]).trim(), accao: String(r[ix.accao]).trim(), horas: ix.horas >= 0 ? +r[ix.horas] || '' : '', participantes: ix.participantes >= 0 ? +r[ix.participantes] || '' : '', estado: ix.estado >= 0 ? String(r[ix.estado] || '').trim() : 'Previsto', obs: ix.obs >= 0 ? String(r[ix.obs] || '').trim() : '' }));
+        if (!novas.length) return R.aviso('O Excel não tem linhas com escola e acção.', 'aviso');
+        if (!await R.confirmar(`Acrescentar <b>${novas.length}</b> linha(s) ao Plano de Formação de ${R.esc(anoP)}?`, 'Carregar do Excel')) return;
+        pf[anoP] = (pf[anoP] || []).concat(novas); await R.gravarConfig(Object.assign({}, R.cfg, { planoFormacao: pf }));
+        R.aviso(novas.length + ' linha(s) acrescentada(s) ao plano.', 'ok'); R.encaminhar();
+      } catch (e) { R.aviso('Não foi possível ler o Excel: ' + e.message, 'erro'); }
     };
     const px = R.$('#pl-xls');
     if (px) px.onclick = () => R.exportarExcel('Plano de formacao ' + anoP, [{ nome: 'Plano ' + anoP, linhas: [['Sector / Escola', 'Acção prevista', 'Horas previstas', 'Participantes previstos', 'Estado', 'Observações']].concat(linhas.map(x => [x.sector, x.accao, x.horas, x.participantes, x.estado, x.obs])) }], { titulo: 'Plano de formação ' + anoP + ' – SDEJT de Marávia' });

@@ -38,7 +38,7 @@
   const orgTexto = r => r && r.organico ? r.organico + ' – ' + (r.unidadeFolha || '') : ((inst().servico || 'Serviço Distrital de Educação, Juventude e Tecnologia de Marávia'));
   const catTexto = f => [f.carreira, f.classe ? 'Classe ' + f.classe : '', f.escalao ? 'Escalão ' + f.escalao : '', f.nivelTSU ? 'Nível ' + f.nivelTSU + (f.escalaoTSU ? ', escalão ' + f.escalaoTSU : '') + ' da TSU' : ''].filter(Boolean).join(', ');
   // 2.14.2 (85): cabeçalho completo em todos os documentos emitidos – as quatro linhas institucionais
-  const cab = (tit, sub) => `<div style="text-align:center;line-height:1.2">${R.cfg.semEmblema ? '' : '<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:52px"><br>'}${R.esc(inst().republica || 'República de Moçambique')}<br>${R.esc(inst().provincia || 'Província de Tete')}<br>${R.esc(inst().governo || 'Governo do Distrito de Marávia')}<br><b>${R.esc((inst().servico || 'Serviço Distrital de Educação, Juventude e Tecnologia de Marávia').toUpperCase())}</b>${inst().reparticao ? '<br>' + R.esc(R.tituloPag(inst().reparticao.toLowerCase())) : ''}${sub ? '<br>' + R.esc(sub) : ''}<div style="font-size:15pt;margin-top:10px">${R.esc(tit)}</div></div>`;
+  const cab = (tit, sub) => `<div style="text-align:center;line-height:1.2">${R.cfg.semEmblema ? '' : '<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:72px"><br>'}${R.esc(inst().republica || 'República de Moçambique')}<br>${R.esc(inst().provincia || 'Província de Tete')}<br>${R.esc(inst().governo || 'Governo do Distrito de Marávia')}<br><b>${R.esc((inst().servico || 'Serviço Distrital de Educação, Juventude e Tecnologia de Marávia').toUpperCase())}</b>${inst().reparticao ? '<br>' + R.esc(R.tituloPag(inst().reparticao.toLowerCase())) : ''}${sub ? '<br>' + R.esc(sub) : ''}<div style="font-size:15pt;margin-top:10px">${R.esc(tit)}</div></div>`;
   const ass = () => `<p style="text-align:center;margin-top:18px">${R.esc(inst().local || 'Marávia')}, ${R.extenso(R.hoje())}</p><p style="text-align:center;margin-top:18px">${R.esc(inst().cargoChefeRH || 'O Chefe da Repartição de Recursos Humanos')}</p><p style="text-align:center;margin-top:34px">_________________________________</p><p style="text-align:center;margin:0">${R.nomeAss(inst(), 'chefeRH')}</p>`;
   const props = (tit, f, extra = {}) => Object.assign({ assunto: tit, palavras: ['SGRH-Marávia', tit.toLowerCase(), f ? f.nome : 'vários funcionários', 'código QR'].join('; '), categoria: 'Remunerações (reservado)', comentarios: 'Emitido pelo SGRH-Marávia a partir das folhas de salários; documento com código QR de verificação.', descricao: tit + (f ? ' – ' + f.nome : '') }, extra);
 
@@ -402,7 +402,8 @@
       `<button class="btn prim" id="ed-ver">${R.ic('eye')} Pré-visualizar</button><button class="btn prim" id="ed-ir">${R.ic('file-down')} Emitir em Word</button>`) +
       `<div class="grelha g2" style="margin-top:14px">
         <div class="cartao"><h3>1 · Funcionários (${escolhidos.length} escolhidos)</h3>
-          <input id="ed-q" type="search" placeholder="Escreva o nome, NUIT ou n.º para acrescentar…" style="width:100%">
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="ed-q" type="search" placeholder="Escreva o nome, NUIT ou n.º para acrescentar…" style="flex:1;min-width:200px">
+          ${R.seletorSituacao ? R.seletorSituacao('ed-sit') : ''}</div>
           <div id="ed-res" style="max-height:200px;overflow:auto;margin-top:8px"></div>
           <div id="ed-chips" style="margin-top:8px"></div>
           <p class="mudo" style="margin-bottom:0">Pode escolher quantos funcionários quiser; os recibos saem todos num único documento Word.</p></div>
@@ -421,9 +422,10 @@
     const cont = () => { const h = R.$('#ed-falha'); }; // (reservado para uso futuro)
     const resultados = () => {
       const t0 = R.semAcento(R.$('#ed-q').value).trim(), t = t0.replace(/\s+/g, '');
-      const base = R.dados.funcionarios.filter(f => R.activo(f));
+      const sit = (R.$('#ed-sit') || {}).value || 'activos'; // 2.18.0: também transferidos, falecidos, aposentados ou todos
+      const base = R.dados.funcionarios.filter(f => R.passaSituacao ? R.passaSituacao(f, sit) : R.activo(f));
       const l = base.filter(f => !t0 || R.semAcento([f.nome, f.nuit, f.nProcesso, f.cracha].join(' ')).toLowerCase().includes(t0.toLowerCase())).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt')).slice(0, 40);
-      R.$('#ed-res').innerHTML = `<table class="tab"><tbody>${l.map(f => `<tr data-id="${f.id}"><td><b>${R.esc(f.nome)}</b><br><small class="mudo">NUIT ${R.esc(f.nuit || '—')} · ${R.esc(f.carreira || '')}</small></td><td style="width:90px"><button class="btn peq" data-add="${f.id}">＋ Acrescentar</button></td></tr>`).join('')}</tbody></table>`;
+      R.$('#ed-res').innerHTML = `<table class="tab"><tbody>${l.map(f => `<tr data-id="${f.id}"><td><b>${R.esc(f.nome)}</b><br><small class="mudo">NUIT ${R.esc(f.nuit || '—')} · ${R.esc(f.carreira || '')}${R.activo(f) ? '' : ' · ' + R.esc((R.estadoEfectivo(f) || {}).sit || '')}</small></td><td style="width:90px"><button class="btn peq" data-add="${f.id}">＋ Acrescentar</button></td></tr>`).join('')}</tbody></table>`;
       R.$('#ed-res').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { if (!escolhidos.includes(b.dataset.add)) escolhidos.push(b.dataset.add); chips(); R.$('#ed-q').value = ''; resultados(); });
     };
     const refrescaMes = () => {
@@ -435,6 +437,9 @@
     };
     const nota = () => {
       const t = R.$('#ed-tipo').value;
+      // 2.18.0: só aparecem os campos de período que o modelo usa (um mês OU um intervalo)
+      const umM = DE_UM_MES.includes(t), intervalo = ['periodo', 'det', 'evo'].includes(t);
+      [['#ed-mes', umM], ['#ed-de', intervalo], ['#ed-ate', intervalo]].forEach(([q, v]) => { const c = R.$(q) && R.$(q).closest('.campo'); if (c) c.style.display = v ? '' : 'none'; });
       R.$('#ed-nota').textContent = DE_UM_MES.includes(t) ? 'Sai um documento com uma página por funcionário (QR e número em cada uma).' : POR_FUNCIONARIO.includes(t) ? 'Este modelo sai num ficheiro Word por funcionário (um a um, com QR e número).' : 'Sai um documento com uma página por funcionário.';
     };
     const dadosDe = f => (R.dados.remuneracoes || []).filter(r => r.funcionarioId === f.id).sort((a, b) => String(a.mes).localeCompare(String(b.mes)));
@@ -484,7 +489,7 @@
       return null; // os modelos por funcionário seguem o caminho antigo, um a um
     };
 
-    R.$('#ed-q').oninput = resultados;
+    R.$('#ed-q').oninput = resultados; if (R.$('#ed-sit')) R.$('#ed-sit').onchange = resultados;
     R.$('#ed-ano').onchange = refrescaMes;
     R.$('#ed-tipo').onchange = nota;
     R.$('#ed-ver').onclick = async () => {
@@ -510,7 +515,7 @@
       if (POR_FUNCIONARIO.includes(t)) {
         const fns = empregados(); let falhas = 0;
         R.aviso('A gerar ' + fns.length + ' ficheiro(s), um por funcionário…', 'ok');
-        for (const f of fns) { try { if (t === 'tempo' || t === 'enq') await R.emitirDocRem(t, f, dadosDe(f)); else await R.docRemuneracao(t, f, dadosDe(f)); } catch (e) { falhas++; } }
+        for (const f of fns) { try { if (t === 'tempo' || t === 'enq') await R.emitirDocRem(t, f, dadosDe(f)); else { const sel = periodo()(dadosDe(f)); await R.docRemuneracao(t, f, sel.length ? sel : dadosDe(f), { semPerguntar: true }); } } catch (e) { falhas++; } }
         if (falhas) R.aviso(falhas + ' documento(s) não sairam.', 'aviso');
         return;
       }

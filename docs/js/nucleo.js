@@ -1,7 +1,7 @@
 /* SGRH-Marávia 2.0 – núcleo: API, estado, temas, ícones, impressão, Word e Excel. Autor: Alberto Adélia Manhice */
 'use strict';
 const R = window.R = {
-  versao: '2.17.0',
+  versao: '2.19.0',
   dados: {}, idx: {}, cfg: {}, eu: null, estado: {}, modulos: {}, rotas: [], q: new URLSearchParams(),
   COLS: ['funcionarios', 'unidades', 'movimentos', 'ausencias', 'avaliacoes', 'formacoes', 'requisicoes', 'quadro', 'documentos', 'anexos', 'potencial', 'agenda', 'utilizadores', 'planificacao', 'processos', 'excepcoes', 'sugestoes', 'relatorios', 'previdencia', 'provasVida', 'remuneracoes'],
 };
@@ -13,7 +13,7 @@ const R = window.R = {
 R.versaoScriptMinima = '2.14.8';
 R.cmpVersoes = (a, b) => { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 R.scriptCompativel = v => !!v && (v === R.versao || R.cmpVersoes(v, R.versaoScriptMinima) >= 0);
-R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2', '2.16.0', '2.16.1', '2.17.0']; // (compatibilidade com código antigo)
+R.versoesScriptCompativeis = ['2.14.8', '2.14.9', '2.15.0', '2.15.2', '2.16.0', '2.16.1', '2.17.0', '2.18.0', '2.19.0']; // (compatibilidade com código antigo)
 // 2.15.0 (0.5): o nome do cookie leva a porta (sgrh_csrf_8732), como o cookie da sessão – dois
 // SGRH-Marávia no mesmo computador já não se expulsam um ao outro.
 R.csrfToken = function () {
@@ -365,7 +365,10 @@ R.modal = function ({ titulo, corpo = '', botoes, largura = '', aoAbrir, fecharF
       <div class="m-rodape">${bts.map((b, i) => `<button class="btn ${b.cls || ''}" data-b="${i}">${R.esc(b.l)}</button>`).join('')}</div></div>`;
     R.$('#modais').appendChild(fundo);
     const m = fundo.querySelector('.modal');
-    const fechar = v => { fundo.remove(); document.removeEventListener('keydown', tecla); resolve(v); };
+    // 2.18.0: a janela sai com um movimento curto (encolhe e esmaece); com «reduzir movimento» sai logo
+    const fechar = v => { if (fundo._aFechar) return; fundo._aFechar = true; document.removeEventListener('keydown', tecla); resolve(v);
+      const rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (rm || !fundo.isConnected) fundo.remove(); else { fundo.classList.add('a-fechar'); setTimeout(() => fundo.remove(), 170); } };
     const tecla = e => { if (e.key === 'Escape' && fundo === R.$('#modais').lastElementChild) fechar(null); };
     document.addEventListener('keydown', tecla);
     fundo.querySelector('[data-x]').onclick = () => fechar(null);
@@ -395,7 +398,7 @@ R.baixar = function (nome, conteudo, tipo = 'application/octet-stream') {
 R.cabecalhoDoc = function (sub) {
   const i = R.cfg.instituicao || {};
   const linhas = [i.republica || 'REPÚBLICA DE MOÇAMBIQUE', i.provincia || 'PROVÍNCIA DE TETE', i.governo || 'GOVERNO DO DISTRITO DE MARÁVIA', i.servico || 'SERVIÇO DISTRITAL DE EDUCAÇÃO, JUVENTUDE E TECNOLOGIA', i.reparticao || 'REPARTIÇÃO DE RECURSOS HUMANOS'];
-  const emb = R.cfg.semEmblema ? '' : `<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:52px;width:auto;margin-bottom:4px"><br>`;
+  const emb = R.cfg.semEmblema ? '' : `<img src="emblema.png" alt="Emblema da República de Moçambique" style="height:72px;width:auto;margin-bottom:4px"><br>`;
   return `<div style="text-align:center;font-family:'Times New Roman',serif;line-height:1.15;margin-bottom:18px;color:#111">
    ${emb}${i.logotipo ? `<img src="${i.logotipo}" style="height:40px;margin-bottom:4px"><br>` : ''}
    <b>${R.esc(linhas[0])}</b><br>${R.esc(linhas[1])}<br>${R.esc(linhas[2])}<br><b>${R.esc(linhas[3])}</b><br>${R.esc(linhas[4])}

@@ -346,7 +346,13 @@ R.sepFicha.avaliacoes = function (c, f) {
   const av = R.dados.avaliacoes.filter(a => a.funcionarioId === f.id).sort((a, b) => b.ano - a.ano);
   c.innerHTML = `<div class="cartao"><div class="accoes" style="margin-bottom:10px">${R.pode('editar') ? '<button class="btn prim" id="n-av">＋ Nova Ficha de Avaliação</button>' : ''}</div><div id="t-av"></div></div>`;
   R.tabela(R.$('#t-av', c), {
-    linhas: av, exportar: false, cols: [{ l: 'Ano', k: 'ano' }, { l: 'Ficha', v: a => (R.SAD[a.categoria] || {}).nome || '' }, { l: 'I semestre', num: true, v: a => a.s1, f: a => a.s1 != null && a.s1 !== '' ? R.num(+a.s1, 2) : '' }, { l: 'II semestre', num: true, v: a => a.s2, f: a => a.s2 != null && a.s2 !== '' ? R.num(+a.s2, 2) : '' }, { l: 'Final', num: true, v: a => +a.final || 0, f: a => a.final !== '' && a.final != null ? '<b>' + R.num(+a.final, 2) + '</b>' : '' }, { l: 'Classificação', f: a => { const cl = R.classificar(+a.final); return a.final !== '' && a.final != null && cl ? `<span class="etiqueta ${cl.cls}">${cl.n}</span>` : ''; } }, { l: 'Homologação', f: a => R.fd(a.dataHomologacao) }],
+    // 2.18.0: colunas que se adaptam ao modelo – semestres só se houver fichas semestrais; avaliador e homologação
+    linhas: av, exportar: false, cols: [{ l: 'Ano', k: 'ano' }, { l: 'Ficha', v: a => a.categoria ? (R.nomeCurtoModelo ? R.nomeCurtoModelo(a.categoria) : (R.SAD[a.categoria] || {}).nome || '') : '', f: a => a.categoria ? `<span title="${R.esc((R.SAD[a.categoria] || {}).nome || '')}${a.folhaUsada ? ' · folha usada: ' + R.esc(a.folhaUsada) : ''}">${R.esc(R.nomeCurtoModelo ? R.nomeCurtoModelo(a.categoria) : a.categoria)}</span>` : '<small class="mudo">Só nota final</small>' }]
+      .concat(av.some(a => (a.s1 != null && a.s1 !== '') || (a.s2 != null && a.s2 !== '')) ? [{ l: 'I semestre', num: true, v: a => a.s1, f: a => a.s1 != null && a.s1 !== '' ? R.num(+a.s1, 2) : '' }, { l: 'II semestre', num: true, v: a => a.s2, f: a => a.s2 != null && a.s2 !== '' ? R.num(+a.s2, 2) : '' }] : [])
+      .concat([{ l: 'Final', num: true, v: a => +a.final || 0, f: a => a.final !== '' && a.final != null ? '<b>' + R.num(+a.final, 2) + '</b>' + (a.categoria === 'docente200' && a.total200 ? ` <small class="mudo">(${R.num(+a.total200, 1)} pontos)</small>` : '') : '' }, { l: 'Classificação', f: a => { if (a.final === '' || a.final == null) return ''; const n = R.mencaoDe ? R.mencaoDe(a) : ((R.classificar(+a.final) || {}).n || ''); const cl = R.classificar(+a.final) || {}; return n ? `<span class="etiqueta ${cl.cls || ''}">${R.esc(n)}</span>` : ''; } },
+        { l: 'Avaliador', v: a => a.avaliador || '', f: a => R.esc(a.avaliador || '') },
+        { l: 'Homologação', v: a => a.dataHomologacao || '', f: a => (a.entidadeHomologacao || a.dataHomologacao) ? `${R.esc(a.entidadeHomologacao || '')}${a.dataHomologacao ? '<br><small class="mudo">' + R.fd(a.dataHomologacao) + '</small>' : ''}` : '' },
+        { l: '', f: a => (a.comAvd1 || a.comAval1 || a.recomendacoes || a.observacoes) ? `<span title="Tem comentários">${R.ic('message-circle', 'p')}</span>` : '' }]),
     aoClicar: id => R.abrirAvaliacao(id)
   });
   const n = R.$('#n-av', c); if (n) n.onclick = () => R.novaAvaliacao(f.id);
@@ -387,7 +393,7 @@ R.editarRequisicao = async function (rq) {
 R.sepFicha.anexos = function (c, f) {
   const ax = R.dados.anexos.filter(a => a.funcionarioId === f.id).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
   c.innerHTML = `<div class="caixa-info">Processo digital: anexe documentos digitalizados (PDF, imagem, Word ou Excel, até 40 MB) – pode arrastá-los para este cartão. Clique no nome para ver o documento sem o transferir. Escolha a categoria «Fotografia» para definir a fotografia de perfil – a imagem é recortada e reduzida automaticamente.</div><div class="cartao">${R.pode('editar') ? `<div class="form" id="f-up">
-     <div class="campo w2"><label>Categoria</label><select id="up-cat">${['Fotografia', 'Bilhete de Identidade', 'NUIT', 'Certificado de habilitações', 'Despacho / título de provimento', 'Visto do TA', 'Ficha de avaliação', 'Certificado de formação', 'Atestado médico', 'Correspondência', 'Outro'].concat(R.pode('remuneracoes') ? ['Recibo de salário'] : [], R.pode('previdencia') ? ['Previdência social'] : []).map(x => `<option>${x}</option>`).join('')}</select></div>
+     <div class="campo w2"><label>Tipo de documento</label><select id="up-cat" required><option value="">— escolha o tipo —</option>${['Fotografia', 'Bilhete de Identidade', 'NUIT', 'Certificado de habilitações', 'Despacho / título de provimento', 'Visto do TA', 'Ficha de avaliação', 'Certificado de formação', 'Atestado médico', 'Correspondência', 'Outro'].concat(R.pode('remuneracoes') ? ['Recibo de salário'] : [], R.pode('previdencia') ? ['Previdência social'] : []).map(x => `<option>${x}</option>`).join('')}</select></div>
      <div class="campo w2"><label>Nome do Ficheiro (Guardar como)</label><input id="up-nome" placeholder="igual ao nome do ficheiro"></div>
      <div class="campo w2"><label>Descrição</label><input id="up-desc"></div>
      <div class="campo w2"><label>Ficheiros (PDF, imagem, Word… – pode escolher vários)</label><input type="file" id="up-fic" multiple></div></div><button class="btn prim" id="up-b" style="margin-top:8px">⬆ Anexar ao Processo Digital</button>
@@ -427,11 +433,13 @@ R.sepFicha.anexos = function (c, f) {
   if (up) up.onclick = async () => {
     const lista = [...R.$('#up-fic', c).files]; if (!lista.length) return R.aviso('Escolha um ficheiro (ou arraste-os para este cartão).', 'erro');
     const cat = R.$('#up-cat', c).value;
+    // 2.19.0: o tipo de documento escolhe-se primeiro – é ele que marca o documento obrigatório no processo
+    if (!cat) { R.aviso('Escolha primeiro o tipo de documento (BI, NUIT, certificado…).', 'erro'); const sc = R.$('#up-cat', c); sc.focus(); sc.closest('.campo') && sc.closest('.campo').classList.add('abanar'); setTimeout(() => sc.closest('.campo') && sc.closest('.campo').classList.remove('abanar'), 500); return; }
     up.disabled = true; fila.innerHTML = '';
     let nOk = 0;
     try {
       for (let i = 0; i < lista.length; i++) {
-        const fi = lista[i];
+        const fi = R.reduzirImagem ? await R.reduzirImagem(lista[i]) : lista[i]; // 2.19.0: imagens mais leves (cabem 800 processos na nuvem)
         const lin = linhaFila(fi, i, lista.length);
         if (cat === 'Fotografia' && /^image\//.test(fi.type || '')) { /* 2.15.0 (0.6): só imagens vão para a fotografia de perfil; um PDF com esta categoria entra como documento */ lin.barra.style.width = '100%'; lin.est.textContent = 'fotografia'; lin.est.className = 'up-est etiqueta verde'; await R.carregarFotoFuncionario(f, fi); continue; }
         // o nome «Guardar como» aplica-se ao ficheiro único; nos vários, mantém-se o nome de cada um
@@ -440,6 +448,9 @@ R.sepFicha.anexos = function (c, f) {
         R.dados.anexos.push(d); R.reindexar('anexos'); nOk++;
       }
       if (nOk) R.aviso(nOk + ' documento(s) anexado(s).', 'ok');
+      // 2.19.0: o documento obrigatório correspondente fica marcado no índice do processo
+      const item = nOk && R.itemProcessoDaCategoria ? R.itemProcessoDaCategoria(cat) : '';
+      if (item && !(f.docsProcesso || {})[item]) { try { await R.gravar('funcionarios', Object.assign({}, f, { docsProcesso: Object.assign({}, f.docsProcesso || {}, { [item]: R.hoje() }) })); R.aviso('Marcado no processo: ' + item + '.', 'ok'); } catch (e) { } }
       R.encaminhar();
     } catch (e) { R.erro(e); } finally { up.disabled = false; }
   };
@@ -556,15 +567,18 @@ R.imprimirFicha = async function (f) {
 
 /* ---------------- Processos individuais (vista global) ---------------- */
 R.rota('/processos', function (el) {
-  const fs = R.dados.funcionarios.filter(R.activo);
+  // 2.18.0: escolher de quem ver o processo – activos (por omissão), transferidos, falecidos, aposentados ou todos
+  const sitP = (R.estado && R.estado.sitProc) || 'activos';
+  const fs = R.dados.funcionarios.filter(f => R.passaSituacao ? R.passaSituacao(f, sitP) : R.activo(f));
   const total = R.DOCS_PROCESSO.reduce((s, g) => s + g[1].length, 0);
   const fora = R.dados.requisicoes.filter(r => !r.dataRetorno);
   el.innerHTML = R.cabPagina('Processos Individuais', 'Arquivo corrente: índice de documentos de cada processo e controlo das requisições de consulta (POEMA, Sessão 5).', R.pode('editar') ? '<button class="btn prim" id="n-rq">＋ Registar Saída de Processo</button>' : '') +
     (fs.length ? '' : '<div class="caixa-info">Aqui vê-se o índice do processo físico de cada funcionário e as requisições de consulta. Para começar: abra a ficha de um funcionário › Processo Digital, confirme o índice de documentos com o físico e use «Registar Saída de Processo» para requisitar o processo fora do arquivo (com devolução prevista); a completude de cada processo vai aparecendo à medida que os anexos são classificados.</div>') +
-    `<div class="grelha g3"><div class="kpi"><span class="rot">Processos activos</span><span class="val">${fs.length}</span></div><div class="kpi ${fora.length ? 'alerta' : ''}"><span class="rot">Fora do arquivo</span><span class="val">${fora.length}</span></div><div class="kpi"><span class="rot">Processos completos</span><span class="val">${fs.filter(f => Object.keys(f.docsProcesso || {}).length >= total).length}</span></div></div>
+    `<div class="grelha g3"><div class="kpi"><span class="rot">Processos ${R.esc(({ activos: 'activos', transferidos: 'de transferidos', falecidos: 'de falecidos', aposentados: 'de aposentados', outros: 'de outras saídas', todos: '(todos)' })[sitP] || 'activos')}</span><span class="val">${fs.length}</span></div><div class="kpi ${fora.length ? 'alerta' : ''}"><span class="rot">Fora do arquivo</span><span class="val">${fora.length}</span></div><div class="kpi"><span class="rot">Processos completos</span><span class="val">${fs.filter(f => Object.keys(f.docsProcesso || {}).length >= total).length}</span></div></div>
     <div class="cartao" style="margin-top:16px"><h3>Processos Fora do Arquivo</h3><div id="t-fora"></div></div>
-    <div class="cartao"><h3>Completude dos Processos</h3><div id="t-proc"></div></div>`;
+    <div class="cartao"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Completude dos Processos</h3>${R.seletorSituacao ? R.seletorSituacao('pr-sit', sitP) : ''}</div><div id="t-proc"></div></div>`;
   R.tabela(R.$('#t-fora'), { linhas: fora, nomeExport: 'Processos fora do arquivo', cols: [{ l: 'Funcionário', f: r => R.esc((R.porId('funcionarios', r.funcionarioId) || {}).nome || '') }, { l: 'Requisitante', k: 'requisitante' }, { l: 'Saída', f: r => R.fd(r.dataSaida), v: r => r.dataSaida }, { l: 'Devolução prevista', f: r => `${R.fd(r.dataPrevistaRetorno)} ${R.diasAte(r.dataPrevistaRetorno) < 0 ? '<span class="etiqueta verm">atrasado</span>' : ''}` }], aoClicar: id => R.editarRequisicao(R.porId('requisicoes', id)) });
   R.tabela(R.$('#t-proc'), { linhas: fs, nomeExport: 'Completude dos processos', ord: 2, cols: [{ l: 'N.º proc.', k: 'nProcesso' }, { l: 'Nome', k: 'nome' }, { l: 'Documentos', num: true, v: f => Object.keys(f.docsProcesso || {}).length, f: f => { const n = Object.keys(f.docsProcesso || {}).length; return `${n}/${total} <div class="progresso" style="width:90px;display:inline-block;vertical-align:middle"><i style="width:${Math.round(100 * n / total)}%"></i></div>`; } }, { l: 'Anexos digitais', num: true, v: f => R.dados.anexos.filter(a => a.funcionarioId === f.id).length }, { l: 'Local', v: R.local }], aoClicar: id => R.irPara('#/funcionario/' + id + '/processo') });
+  const ps = R.$('#pr-sit'); if (ps) ps.onchange = () => { R.estado = R.estado || {}; R.estado.sitProc = ps.value; R.encaminhar(); };
   const n = R.$('#n-rq'); if (n) n.onclick = () => R.editarRequisicao({ dataSaida: R.hoje(), dataPrevistaRetorno: R.somarDias(R.hoje(), +R.cfg.diasDevolucaoProcesso || 5) });
 });
