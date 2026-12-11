@@ -1,7 +1,14 @@
 /* SGRH-Marávia 2.14.8 – código do serviço de sincronização (script publicado como aplicação Web) */
 'use strict';
 R.codigoAppsScript = () => `/**
- * SGRH-Marávia 2.20.0 – Serviço de sincronização e cópias (Apps Script)
+ * SGRH-Marávia 2.21.0 – Serviço de sincronização e cópias (Apps Script)
+ * 2.21.0: só ACRESCENTA (o protocolo continua 2.14.8 e os programas 2.14.8 a 2.20.0 continuam a funcionar):
+ *       1) pastas «Objectos»/«Estado» em DUPLICADO (criadas por duas execuções ao mesmo tempo) já não
+ *          escondem objectos – a leitura procura em todas e a escrita vai sempre para a mais antiga;
+ *          a criação da pasta passa a ser feita sob tranca;
+ *       2) acção «apagar» (só o programa de computador): põe no lixo os objectos substituídos há mais de
+ *          24 horas (o programa 2.21.0 já não reescreve objectos: cada envio vai para um objecto novo);
+ *       3) acção «saude»: quantas pastas «Objectos»/«Estado» existem e quantos objectos (diagnóstico).
  * 2.18.0: e-mails assinados (enviarEmail), mensagens próprias no Portal, «Esqueceu?» da Web (senha_pedido).
  * 2.20.0: e-mails com emblema, cores do SGRH, botão de acção e rodapé assinado; Portal com Transferidos e Aposentados.
  * 2.14.7 (auditoria pós-entrega 2.14.6):
@@ -65,7 +72,7 @@ R.codigoAppsScript = () => `/**
  *    o ID da pasta do Drive e o mesmo segredo.
  * 5. Se alterar o código: Implementar › Gerir implementações › Editar › Nova versão.
  */
-const VERSAO_SCRIPT = '2.20.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
+const VERSAO_SCRIPT = '2.21.0';                // versão do CÓDIGO deste script (mostrada no programa e na Web)
 // 2.15.0 (Fase 0.0): VERSÃO DE PROTOCOLO – é o número que os programas conferem. Fica FIXO em 2.14.8
 // enquanto o script só ACRESCENTAR acções (nunca mudar nem retirar as antigas). Assim o mesmo script
 // serve os programas 2.14.8, 2.14.9, 2.15.0 e seguintes, e com EXIGIR_V2 = false também os
@@ -168,6 +175,8 @@ function doPost(e) {
       case 'assistente': return assistente(d);
       case 'google_ligar': return d._web ? googleLigar(d) : resp({ ok: false, erro: 'só a versão Web liga contas Google' });
       case 'google_desligar': return d._web ? googleDesligar(d) : resp({ ok: false, erro: 'só a versão Web' });
+      case 'apagar': return d._web ? resp({ ok: false, erro: 'acção não permitida a contas da Web' }) : apagar(d); // 2.21.0
+      case 'saude': return d._web ? resp({ ok: false, erro: 'acção não permitida a contas da Web' }) : saude(d); // 2.21.0
     }
     return resp({ ok: false, erro: 'acção desconhecida' });
   } catch (err) {
@@ -440,7 +449,29 @@ function sha(bytes) { return Utilities.computeDigest(Utilities.DigestAlgorithm.S
 // conferirem que o pacote é coerente (o programa recusa um script de outra versão)
 function resp(o) { o.versao = VERSAO_PROTOCOLO; o.versaoCodigo = VERSAO_SCRIPT; return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function pasta(d) { if (!d.pasta) throw new Error('ID da pasta em falta'); return DriveApp.getFolderById(String(d.pasta).trim()); }
-function sub(d, nome) { const p = pasta(d); const it = p.getFoldersByName(nome); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return p.createFolder(nome); } // 2.16.1: ignora pastas no lixo
+// 2.21.0: CAUSA possível de «objecto … inexistente na nuvem» – duas execuções ao mesmo tempo (primeira
+// sincronização de dois aparelhos) criavam DUAS pastas «Objectos»; cada leitura escolhia uma pela ordem
+// incerta do Drive e não via os objectos gravados na outra. Agora: a escrita vai sempre para a pasta
+// mais antiga, a leitura procura em todas e a criação é feita sob tranca (com nova procura lá dentro).
+function subs(d, nome) {
+  const p = pasta(d), it = p.getFoldersByName(nome), l = [];
+  while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) l.push(f); } // 2.16.1: ignora pastas no lixo
+  l.sort(function (a, b) { return a.getDateCreated().getTime() - b.getDateCreated().getTime(); });
+  return l;
+}
+function sub(d, nome) {
+  const l = subs(d, nome); if (l.length) return l[0];
+  // sem tranca aqui (quem chama pode já ter a tranca do script): cria e volta a procurar – se outra execução
+  // criou outra ao mesmo tempo, todas passam a usar a mais antiga
+  pasta(d).createFolder(nome);
+  return subs(d, nome)[0];
+}
+// ficheiro com este nome em QUALQUER das pastas com o nome dado (a mais recente vence)
+function ficheiroEmTodas(d, nomePasta, nome) {
+  let m = null;
+  subs(d, nomePasta).forEach(function (dir) { const f = ficheiro(dir, nome); if (f && (!m || f.getLastUpdated().getTime() > m.getLastUpdated().getTime())) m = f; });
+  return m;
+}
 // 2.16.1 – CAUSA de «ficheiro incompleto ou danificado»: getFilesByName devolve TAMBÉM os ficheiros que
 // estão no lixo, e por ordem incerta. Depois de um «guardar» (cria o novo e põe o antigo no lixo), a
 // leitura seguinte podia trazer a versão ANTIGA – e, num objecto em várias partes, misturar partes de
@@ -520,7 +551,7 @@ function revAtual(d) {
 function revisao(d) { return resp({ ok: true, revisao: revAtual(d), quota: contagens(), segredoFraco: SEGREDO.length < 24, exigirV2: EXIGIR_V2, versaoScript: VERSAO_SCRIPT }); }
 
 function manifesto(d) {
-  const f = ficheiro(sub(d, 'Estado'), 'manifesto.bin');
+  const f = ficheiroEmTodas(d, 'Estado', 'manifesto.bin'); // 2.21.0: todas as pastas «Estado»
   const rev = revAtual(d);
   if (!f) return resp({ ok: true, revisao: rev, conteudo: '' });
   return resp({ ok: true, revisao: rev, conteudo: Utilities.base64Encode(f.getBlob().getBytes()) });
@@ -546,9 +577,27 @@ function manifestoGuardar(d) {
 }
 
 function obter(d) {
-  const f = ficheiro(sub(d, 'Objectos'), validarNome(d.nome));
+  const f = ficheiroEmTodas(d, 'Objectos', validarNome(d.nome)); // 2.21.0: todas as pastas «Objectos»
   if (!f) return resp({ ok: true, conteudo: '' });
   return resp({ ok: true, conteudo: Utilities.base64Encode(f.getBlob().getBytes()) });
+}
+
+// 2.21.0: põe no lixo do Drive os objectos que o programa já substituiu (lista assinada pelo resumo «sha»).
+// Só nomes aleatórios de objectos (32 hexadecimais, com «.n» das partes) – nunca envelopes, listas ou o manifesto.
+function apagar(d) {
+  const l = Array.isArray(d.lista) ? d.lista.map(String) : [];
+  if (!l.length || l.length > 1000) return resp({ ok: false, erro: 'lista inválida' });
+  if (sha(Utilities.newBlob(l.join('\\n')).getBytes()) !== String(d.sha)) return resp({ ok: false, erro: 'lista corrompida no envio' });
+  if (!l.every(function (n) { return /^[0-9a-f]{32}(\\.[0-9]{1,3})?$/.test(n); })) return resp({ ok: false, erro: 'nome de objecto inválido' });
+  let n = 0;
+  subs(d, 'Objectos').forEach(function (dir) { l.forEach(function (nome) { ficheirosVivos(dir, nome).forEach(function (f) { try { f.setTrashed(true); n++; } catch (e) { } }); }); });
+  return resp({ ok: true, apagados: n });
+}
+// 2.21.0: diagnóstico leve – pastas duplicadas e n.º de objectos (sem nomes nem conteúdos)
+function saude(d) {
+  const po = subs(d, 'Objectos'), pe = subs(d, 'Estado');
+  const conta = function (dir) { let n = 0; const it = dir.getFiles(); while (it.hasNext() && n < 20000) { const f = it.next(); if (!f.isTrashed()) n++; } return n; };
+  return resp({ ok: true, pastasObjectos: po.length, pastasEstado: pe.length, objectos: po.map(conta), revisao: revAtual(d) });
 }
 
 // 2.14 – gravação com bloqueio; com shaBase só grava se o objecto ainda for o que o programa leu

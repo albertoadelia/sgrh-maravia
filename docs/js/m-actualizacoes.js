@@ -6,6 +6,15 @@
 /* Registo de alterações (aparece em «O que há de novo», mesmo sem Internet) */
 R.NOVIDADES = [
   {
+    v: '2.21.0', d: '2026-12-11', novidades: [
+      'Sincronização: um ficheiro em falta ou danificado na nuvem («objecto … inexistente na nuvem», «cipher: message authentication failed») já não impede a sincronização de concluir. Era a causa dos «zeros» (última sincronização «–», revisão remota 0) nos computadores novos. O que não abriu fica por receber e é mostrado na página Sincronização.',
+      'Auto-reparação da nuvem: quando um aparelho não consegue abrir um objecto, deixa a avaria registada na nuvem e os computadores que têm esse mesmo conteúdo reenviam-no sozinhos. «Reparar a Nuvem» pode agora conferir também os ficheiros (anexos, fotografias, Biblioteca).',
+      'Cada envio vai para um objecto novo na nuvem (antes reescrevia o mesmo, e um envio interrompido deixava partes misturadas). Os objectos substituídos vão para o lixo do Drive 24 horas depois.',
+      'Aparelhos Ligados: o programa e a versão Web deixam de apagar os registos um do outro; os aparelhos Web aparecem como «conta Web» (não usam o segredo) e já não contam para o aviso «não revogue o antigo». Mensagem clara quando um programa leva um segredo que o script já não aceita.',
+      'Script da nuvem 2.21.0 (actualize-o): pastas «Objectos»/«Estado» duplicadas já não escondem objectos; acções novas «apagar» e «saude».'
+    ]
+  },
+  {
     v: '2.20.0', d: '2026-12-09', novidades: [
       'Fichas de avaliação: o editor mostra o modelo (SIGEDAP anual, Docente 2002 em três períodos, SAD 2026 semestral só a partir de 2027); mudar o modelo converte as notas e pode desfazer-se; as fichas que ficaram no modelo semestral antes de 2027 são assinaladas e corrigem-se uma a uma ou em lote.',
       'Leitura das fichas: todas as páginas (antes só 4), os nomes e as datas do avaliado, do avaliador e de quem homologa, conferência lado a lado (folha à esquerda, notas à direita) e «Limpar e refazer a leitura». «Extrair Fichas Anexadas» mostra cada ficha antes de a ler e faz o balanço no fim. O assistente aceita PDF.',

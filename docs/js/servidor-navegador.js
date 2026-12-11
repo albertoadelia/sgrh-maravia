@@ -21,7 +21,7 @@
      config-web.js, W.versao vinha «undefined» e a conferência do pacote (S-07) recusava o script
      da nuvem 2.14.8 com «o código da versão undefined» — o erro visto no início da sessão. */
   const W = window.SGRH_WEB || {};
-  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.20.0';
+  if (!W.versao) W.versao = (window.R && window.R.versao) || '2.21.0';
   /* 2.16.0 (7.1 – causa da «Sessão expirada» no computador): a sonda corria UMA vez; se o programa não
      respondesse nesse instante (ex.: a versão anterior a fechar, o computador a acordar), o motor da Web
      ligava-se DENTRO do programa e passava a responder «Sessão expirada» a abrir e a extrair documentos,
@@ -226,6 +226,25 @@
     }
     return partes;
   };
+  /* 2.21.0 (Fase 1): auto-reparação da nuvem (igual ao programa, avarias.go). Um objecto em falta ou
+     danificado já não pára a sincronização: fica por receber, vai para a lista partilhada «avarias-v1»
+     (cifrada com a chave geral) e quem tem exactamente esse conteúdo reenvia-o num objecto novo. */
+  const OBJ_AVARIAS = 'avarias-v1';
+  const objDanificado = e => /inexistente|authentication|OperationError|operation-specific|danificad|incompleto|truncad|não é uma cópia/i.test(String((e && (e.name + ' ' + e.message)) || ''));
+  const lerAvarias = async () => {
+    try { const o = await pedidoNuvem({ accao: 'obter', nome: OBJ_AVARIAS }); if (!o.conteudo) return {}; const l = JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo)))) || []; const m = {}; l.forEach(a => { if (a && a.k && a.sha) m[a.k + '|' + a.sha] = a; }); return m; }
+    catch (e) { return {}; }
+  };
+  const actualizarAvarias = async (novas, resolvidas, man) => {
+    if (!novas.length && !resolvidas.length) return;
+    try {
+      const m = await lerAvarias();
+      novas.forEach(a => { m[a.k + '|' + a.sha] = a; }); resolvidas.forEach(k => { delete m[k]; });
+      Object.keys(m).forEach(k => { const a = m[k], e = man.entradas[a.k]; if (!e || e.apagado || e.sha !== a.sha) delete m[k]; });
+      await guardarObjecto(OBJ_AVARIAS, enc.encode(JSON.stringify(Object.values(m).slice(0, 500))));
+    } catch (e) { /* a lista de avarias nunca impede a sincronização (ex.: perfil Consulta não grava) */ }
+  };
+  const nomeHumano = k => k.startsWith('dados/') ? k.slice(6).replace(/\.json$/, '') : k === 'configuracao.json' ? 'Configuração geral' : k;
   const obterManifesto = async () => {
     const o = await pedidoNuvem({ accao: 'manifesto' });
     const m = { esquema: 1, sistema: 'SGRH-Maravia', revisao: 0, data: '', entradas: {} };
@@ -315,8 +334,10 @@
         if (tent) await new Promise(r => setTimeout(r, tent * 3000 + Math.round(Math.random() * 2000)));
         prog('a ler o estado remoto', 4);
         const [man, rev] = await obterManifesto();
-        S.man = man;
+        S.man = man; S.est.revisaoVista = rev;
         let mudou = false;
+        const avs = await lerAvarias(), falhas = [], resolvidas = [];
+        const falhou = (k, ent, e) => { falhas.push({ k, sha: ent.sha, obj: ent.obj, disp, quando: agora(), erro: /inexistente/.test(e.message) ? 'objecto em falta na nuvem' : 'objecto danificado ou cifrado com outra chave' }); };
         const cols = colecoesDaSessao();
         for (let i = 0; i < cols.length; i++) {
           const col = cols[i], k = 'dados/' + col + '.json';
@@ -324,14 +345,33 @@
           const local = S.cols[col] || {}, base = S.base[col] || {};
           const localSha = await sha256hex(enc.encode(serializar(local))), baseSha = await sha256hex(enc.encode(serializar(base)));
           const ent = man.entradas[k];
-          if (ent && ent.sha === localSha) { if (baseSha !== localSha) { S.base[col] = structuredClone(local); await persistirBase(col); } continue; }
+          if (ent && ent.sha === localSha) {
+            if (baseSha !== localSha) { S.base[col] = structuredClone(local); await persistirBase(col); }
+            // 2.21.0: outro aparelho não abriu este objecto e este navegador tem exactamente o mesmo conteúdo – reenvia num objecto novo
+            if (avs[k + '|' + ent.sha] && Object.keys(local).length) {
+              const sub = colecaoReservadaWeb(col), kCol = sub ? (S.kr && S.kr[sub] ? chaveBytes(S.kr[sub]) : null) : S.chave;
+              if (kCol) {
+                try {
+                  const claro = enc.encode(serializar(local)), obj = aleat(16), cif = await cifrar(kCol, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
+                  for (let pi = 0; pi < partes; pi++) { const pedaco = cif.subarray(pi * PARTE_MAX, (pi + 1) * PARTE_MAX); await pedidoNuvem({ accao: 'guardar', nome: partes > 1 ? `${obj}.${pi}` : obj, sha: await sha256hex(pedaco), conteudo: b64(pedaco) }); }
+                  man.entradas[k] = Object.assign({ sha: ent.sha, obj, partes, tam: claro.length, mod: agora(), disp }, sub ? { cif: 'res:' + sub } : { cif: 'ger' });
+                  resolvidas.push(k + '|' + ent.sha); mudou = true;
+                } catch (e) { if (!e.recusado) throw e; }
+              }
+            }
+            continue;
+          }
           let remoto = base;
           if (ent && !ent.apagado && ent.sha !== baseSha) {
             const kRes = chaveReservadaWeb(ent);
             if (!kRes) { // 2.14.3 (54): sem a chave do acesso, os dados reservados não são pedidos nem obtidos
               remoto = base;
             } else {
-              remoto = paraMapa(JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes, kRes)))); resumo.recebidos++;
+              // 2.21.0 (Fase 1): um objecto em falta/danificado já não pára tudo – fica por receber e vai para a lista partilhada
+              let txt = null;
+              try { txt = dec.decode(await obterObjecto(ent.obj, ent.partes, kRes)); }
+              catch (e) { if (!objDanificado(e)) throw e; falhou(k, ent, e); continue; }
+              remoto = paraMapa(JSON.parse(txt)); resumo.recebidos++;
             }
           }
           if (!ent && !Object.keys(base).length && !Object.keys(local).length) continue;
@@ -346,7 +386,7 @@
             const sub = colecaoReservadaWeb(col);
             const kCol = sub ? (S.kr && S.kr[sub] ? chaveBytes(S.kr[sub]) : null) : S.chave;
             if (sub && !kCol) { resumo.colecoes++; S.base[col] = structuredClone(fundido); await persistirBase(col); continue; }
-            const obj = (ent && ent.obj) || aleat(16);
+            const obj = aleat(16); // 2.21.0: cada envio num objecto novo (cópia-na-escrita) – nunca reescrever o que outros podem estar a ler
             const cif = await cifrar(kCol, claro), partes = Math.max(1, Math.ceil(cif.length / PARTE_MAX));
             for (let pi = 0; pi < partes; pi++) { const pedaco = cif.subarray(pi * PARTE_MAX, (pi + 1) * PARTE_MAX); await pedidoNuvem({ accao: 'guardar', nome: partes > 1 ? `${obj}.${pi}` : obj, sha: await sha256hex(pedaco), conteudo: b64(pedaco) }); }
             // 2.14.5 (R-01): os envios não reservados levam a marca «ger» (cifrados com a chave geral)
@@ -361,13 +401,16 @@
         {
           const k = 'configuracao.json', cfg = Object.assign({}, S.cfg); delete cfg.integracao;
           const claro = enc.encode(goJSON(cfg)), ls = await sha256hex(claro), bs = S.est.base[k], ent = man.entradas[k];
-          const enviar = async d => { const cl = enc.encode(goJSON(d)), obj = (ent && ent.obj) || aleat(16), partes = await guardarObjecto(obj, cl), sh = await sha256hex(cl); man.entradas[k] = { sha: sh, obj, partes, tam: cl.length, mod: agora(), disp, cif: 'ger' }; S.est.base[k] = sh; mudou = true; resumo.enviados++; };
+          const enviar = async d => { const cl = enc.encode(goJSON(d)), obj = aleat(16), partes = await guardarObjecto(obj, cl), sh = await sha256hex(cl); man.entradas[k] = { sha: sh, obj, partes, tam: cl.length, mod: agora(), disp, cif: 'ger' }; S.est.base[k] = sh; mudou = true; resumo.enviados++; };
           const aplicar = async d => { const integ = S.cfg.integracao; S.cfg = Object.assign({}, d); if (integ) S.cfg.integracao = integ; await guardarCifrado('cfg', S.cfg); };
           if (ent && !ent.apagado && ent.sha === ls) { S.est.base[k] = ls; await guardarCifrado('base-cfg', cfg); }
           else if (!ent || ent.apagado) { if (Object.keys(cfg).length) { await enviar(cfg); await guardarCifrado('base-cfg', cfg); } }
           else {
-            const rem = JSON.parse(dec.decode(await obterObjecto(ent.obj, ent.partes))); delete rem.integracao; resumo.recebidos++;
-            if (ls === bs) { await aplicar(rem); S.est.base[k] = ent.sha; await guardarCifrado('base-cfg', rem); }
+            let remTxt = null;
+            try { remTxt = dec.decode(await obterObjecto(ent.obj, ent.partes)); } catch (e) { if (!objDanificado(e)) throw e; falhou(k, ent, e); }
+            const rem = remTxt ? JSON.parse(remTxt) : null;
+            if (!rem) { /* 2.21.0: configuração por receber – fica a deste aparelho */ }
+            else if ((delete rem.integracao, resumo.recebidos++, ls === bs)) { await aplicar(rem); S.est.base[k] = ent.sha; await guardarCifrado('base-cfg', rem); }
             else {
               const base = await lerCifrado('base-cfg').catch(() => null);
               const f = fundirConfig(base, cfg, rem); await aplicar(f);
@@ -379,7 +422,7 @@
         // registo de actividades deste navegador (só envio)
         if (S.aud.length) {
           const k = 'auditoria/' + disp + '.jsonl', b = enc.encode(S.aud.map(x => goJSON(x)).join('\n') + '\n'), s = await sha256hex(b);
-          if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp, cif: 'ger' }; mudou = true; }
+          if (!man.entradas[k] || man.entradas[k].sha !== s) { const obj = aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: s, obj, partes, tam: b.length, mod: agora(), disp, cif: 'ger' }; mudou = true; }
         }
         // 2.14 – H2: o catálogo da Biblioteca (catalogoBibWeb) passou para o nível do módulo
         // (pedido 1 – «catalogoBibWeb is not defined» no /api/biblioteca).
@@ -396,7 +439,7 @@
           const meus = ((await lerCifrado('reciclagem').catch(() => null)) || []).filter(x => String(x.data) >= lim && x.colecao !== 'utilizadores');
           if (meus.length) {
             const k = 'reciclagem/' + disp + '.jsonl', b = enc.encode(meus.map(x => goJSON(x)).join('\n') + '\n'), sh = await sha256hex(b);
-            if (!man.entradas[k] || man.entradas[k].sha !== sh) { const obj = (man.entradas[k] && man.entradas[k].obj) || aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: sh, obj, partes, tam: b.length, mod: agora(), disp, cif: 'ger' }; mudou = true; }
+            if (!man.entradas[k] || man.entradas[k].sha !== sh) { const obj = aleat(16); const partes = await guardarObjecto(obj, b); man.entradas[k] = { sha: sh, obj, partes, tam: b.length, mod: agora(), disp, cif: 'ger' }; mudou = true; }
           }
           const rem = (await lerCifrado('recic-remota').catch(() => null)) || {}; let mudouRem = false;
           for (const [k, e] of Object.entries(man.entradas)) {
@@ -414,7 +457,11 @@
           try { S.est.revisao = await guardarManifesto(man, rev); }
           catch (e) { if (/revisão/.test(e.message) && tent < 4) continue; throw e; }
         } else S.est.revisao = rev;
-        S.est.ultimaSync = agora(); S.est.ultimoErro = ''; await persistirEst();
+        S.est.ultimaSync = agora(); S.est.ultimoErro = '';
+        S.est.porReceber = [...new Set(falhas.map(a => nomeHumano(a.k)))]; // 2.21.0
+        if (S.est.porReceber.length) resumo.porReceber = S.est.porReceber;
+        await persistirEst();
+        if (falhas.length || resolvidas.length || Object.keys(avs).length) actualizarAvarias(falhas, resolvidas, man).catch(() => { });
         if (pendF.length) { const resto = ((await lerCifrado('pend-fich').catch(() => null)) || []).filter(x => !pendF.some(y => y.k === x.k && y.sha === x.sha)); await guardarCifrado('pend-fich', resto); }
         registarAparelho().catch(() => { });
         await sincEnvelopesPendentes().catch(() => { }); // 2.14.3 (69): envelopes das contas criadas na Web que ficaram pendentes
@@ -450,21 +497,24 @@
     const movel = /Android|iPhone|iPad|iPod|Mobile/.test(ua);
     return { nome: nav + (so ? ' em ' + so : ''), tipo: movel ? 'Telemóvel ou tablet (versão Web)' : 'Navegador (versão Web)' };
   };
+  /* 2.21.0 (Fase 1): a lista é gravada com a chave geral pelo programa e pela Web. Uma lista que não abre
+     (gravada por um programa 2.20 com a chave-mestra) NÃO é regravada – antes, cada lado apagava os aparelhos do outro. */
   const lerAparelhos = async () => {
     const o = await pedidoNuvem({ accao: 'obter', nome: OBJ_DISP });
     if (!o.conteudo) return {};
-    try { return JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo)))) || {}; } catch (e) { return {}; }
+    try { return JSON.parse(dec.decode(await decifrar(S.chave, deB64(o.conteudo)))) || {}; } catch (e) { return null; }
   };
   const registarAparelho = async () => {
     if (!S.sess || Date.now() - dispEnviado < 10 * 60 * 1000) return;
     const m = await lerAparelhos(), d = descreverNavegador();
-    m[disp] = { nome: d.nome, tipo: d.tipo, versao: W.versao, ultimaSync: agora(), utilizador: S.sess.login };
+    if (!m) return; // ilegível com a chave desta conta: não se apaga a lista dos outros
+    m[disp] = { nome: d.nome, tipo: d.tipo, versao: W.versao, ultimaSync: agora(), utilizador: S.sess.login, acesso: 'conta' };
     await guardarObjecto(OBJ_DISP, enc.encode(JSON.stringify(m)));
     dispEnviado = Date.now(); dispCache = m; dispQuando = Date.now();
   };
   const listarAparelhos = async () => {
-    if (!dispCache || Date.now() - dispQuando > 60000) { try { dispCache = await lerAparelhos(); dispQuando = Date.now(); } catch (e) { dispCache = dispCache || {}; } }
-    return Object.entries(dispCache).map(([id, d]) => Object.assign({ id, este: id === disp }, d)).sort((a, b) => String(b.ultimaSync || '') < String(a.ultimaSync || '') ? -1 : 1);
+    if (!dispCache || Date.now() - dispQuando > 60000) { try { dispCache = (await lerAparelhos()) || dispCache || {}; dispQuando = Date.now(); } catch (e) { dispCache = dispCache || {}; } }
+    return Object.entries(dispCache).map(([id, d]) => Object.assign({ id, este: id === disp, acesso: d.acesso || (/Web/.test(d.tipo || '') ? 'conta' : 'segredo') }, d)).sort((a, b) => String(b.ultimaSync || '') < String(a.ultimaSync || '') ? -1 : 1);
   };
 
   /* ---------------- 2.11: fotografias, anexos e Biblioteca a pedido ----------------
@@ -550,7 +600,19 @@
       let claro = null;
       const guardado = await idbGet(ck).catch(() => null);
       if (guardado) { try { claro = await decifrar(S.chave, new Uint8Array(guardado)); } catch (e) { claro = null; } }
-      if (!claro) { claro = await obterObjecto(ent.obj, ent.partes); cifrar(S.chave, claro).then(c => idbSet(ck, c)).catch(() => { }); }
+      if (!claro) {
+        try { claro = await obterObjecto(ent.obj, ent.partes); }
+        catch (e) {
+          // 2.21.0 (Fase 1): o documento não abre na nuvem – fica registado para quem o tem o reenviar (auto-reparação)
+          if (objDanificado(e) && ent.sha && S.man) {
+            const kk = Object.keys(S.man.entradas || {}).find(x => S.man.entradas[x] === ent) || k;
+            actualizarAvarias([{ k: kk, sha: ent.sha, obj: ent.obj, disp, quando: agora(), erro: /inexistente/.test(e.message) ? 'objecto em falta na nuvem' : 'objecto danificado ou cifrado com outra chave' }], [], S.man).catch(() => { });
+            const er = new Error('Este documento está em falta ou danificado na nuvem. Ficou registado: o computador que o tem volta a enviá-lo na próxima sincronização. Tente de novo mais tarde.'); er.st = 502; throw er;
+          }
+          throw e;
+        }
+        cifrar(S.chave, claro).then(c => idbSet(ck, c)).catch(() => { });
+      }
       return new Blob([claro], { type: mimeDe(rel) });
     })();
     emCurso.set(k, p); p.catch(() => emCurso.delete(k));
@@ -1418,9 +1480,16 @@
     }
     if (cam === '/api/senha') return ERR(400, 'Na versão Web (primeira etapa) a palavra-passe muda-se no programa do computador; depois disso, entre aqui com a nova.');
     if (cam === '/api/sync/estado' && !S.versaoScript && !S._pingScript && S.lig) { S._pingScript = true; pedidoNuvem({ accao: 'versao' }).catch(() => { }).finally(() => { setTimeout(() => { S._pingScript = false; }, 60000); }); } // 2.16.1: «sem resposta» até haver um pedido – pergunta-se logo
-    if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false, versaoScript: S.versaoScript || '', protocoloScript: S.protocoloScript || '', versaoPrograma: W.versao, pacoteCoerente: scriptCompativel(S.protocoloScript || '') });
+    if (cam === '/api/sync/estado') return R200({ configurada: true, automatica: true, web: true, dispositivo: 'Navegador (versão Web)', ultimaSync: S.est.ultimaSync, ultimaTentativa: S.est.ultimaTentativa || '', ultimoErro: S.semInternet ? '' : S.est.ultimoErro, revisao: S.est.revisao, revisaoVista: S.est.revisaoVista || 0, porReceber: S.est.porReceber || [], pendentes: temporizadorSync ? 1 : 0, pendentesLista: [], conflitos: S.conflitos.length, andamento: S.sync, modo: S.scriptAntigo ? 'automatico' : 'sempre', semInternet: !!S.semInternet || !navigator.onLine, quota: S.quota || {}, documentosAdiados: true, bytes: 0, pedido: false, versaoScript: S.versaoScript || '', protocoloScript: S.protocoloScript || '', versaoPrograma: W.versao, pacoteCoerente: scriptCompativel(S.protocoloScript || '') });
     if (cam === '/api/sync/agora') { clearTimeout(temporizadorSync); temporizadorSync = null; try { return R200(await sincronizar('manual')); } catch (e) { return ERR(502, e.message); } }
-    if (cam === '/api/sync/dispositivos') { const l = await listarAparelhos(); return R200({ aparelhos: l, segVerActual: (await sha256hex(enc.encode((S.lig || {}).s || ''))).slice(0, 8), segredoMudadoEm: (S.cfg || {}).segredoMudadoEm || '' }); } // 2.14.1 (pedido 20): mesma forma do programa
+    if (cam === '/api/sync/dispositivos') {
+      // 2.21.0 (Fase 1): a Web não conhece o segredo (assina com a credencial da conta). A marca do segredo
+      // actual é a do computador que sincronizou mais recentemente; antes era o SHA de um texto vazio e
+      // todos os aparelhos apareciam com «segredo anterior».
+      const l = await listarAparelhos();
+      const comp = l.filter(x => x.acesso !== 'conta' && x.segVer).sort((a, b) => String(b.ultimaSync || '') < String(a.ultimaSync || '') ? -1 : 1);
+      return R200({ aparelhos: l, segVerActual: comp.length ? comp[0].segVer : '', segredoMudadoEm: (S.cfg || {}).segredoMudadoEm || '' });
+    } // 2.14.1 (pedido 20): mesma forma do programa
     if (cam === '/api/sync/conflitos') return R200(S.sess.perfil === 'Administrador' ? S.conflitos.slice().reverse() : []);
     if (cam === '/api/auditoria') {
       if (met === 'POST') { auditar(corpo.accao || 'registo', corpo.colecao || '', corpo.id || '', corpo.resumo || ''); return R200({ ok: true }); }

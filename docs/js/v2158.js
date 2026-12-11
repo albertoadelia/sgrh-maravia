@@ -54,11 +54,19 @@
     if (window.SGRH_WEB || !R.pode('admin') || el.querySelector('#sy-reparar')) return;
     const alvo = el.querySelector('#sy-tab-estado') || el;
     const c = document.createElement('div'); c.className = 'cartao'; c.id = 'sy-reparar';
-    c.innerHTML = `<h3>${R.ic('wrench', 'p')} Reparar a Nuvem</h3><p class="mudo" style="margin-top:0">Use quando aparecer «cipher: message authentication failed», «ficheiro incompleto ou danificado na nuvem» ou quando um computador novo não consegue receber os dados. O programa confere cada parte dos dados na nuvem e volta a enviar, a partir deste computador, as que estiverem danificadas.</p><button class="btn" id="sy-rep-b">${R.ic('wrench', 'p')} Conferir e Reparar Agora</button> <span class="mudo" id="sy-rep-r" aria-live="polite"></span>`;
+    c.innerHTML = `<h3>${R.ic('wrench', 'p')} Reparar a Nuvem</h3><p class="mudo" style="margin-top:0">Use quando aparecer «cipher: message authentication failed», «ficheiro incompleto ou danificado na nuvem» ou quando um computador novo não consegue receber os dados. O programa confere cada parte dos dados na nuvem e volta a enviar, a partir deste computador, as que estiverem danificadas.</p><label style="display:block;margin:0 0 8px"><input type="checkbox" id="sy-rep-f"> Conferir também os ficheiros (anexos, fotografias, Biblioteca) – mais demorado; os que não abrirem são reenviados por quem os tiver (2.21.0)</label><button class="btn" id="sy-rep-b">${R.ic('wrench', 'p')} Conferir e Reparar Agora</button> <span class="mudo" id="sy-rep-r" aria-live="polite"></span>`;
     alvo.appendChild(c); R.iconizar && R.iconizar(c);
     c.querySelector('#sy-rep-b').onclick = async () => {
       const b = c.querySelector('#sy-rep-b'), r = c.querySelector('#sy-rep-r'); b.disabled = true; r.textContent = 'A conferir a nuvem…';
-      try { const o = await R.api('/api/sync/reparar', { method: 'POST', corpo: {} }); r.textContent = o.danificadas.length ? 'Reparadas: ' + o.danificadas.join(', ') + '.' : 'Tudo em ordem: nenhuma parte danificada.'; R.aviso(r.textContent, 'ok'); }
+      try {
+        const fich = !!(c.querySelector('#sy-rep-f') || {}).checked;
+        const o = await R.api('/api/sync/reparar', { method: 'POST', corpo: { ficheiros: fich } });
+        const p = [];
+        if ((o.danificadas || []).length) p.push('Dados reparados: ' + o.danificadas.join(', ') + '.');
+        if ((o.ficheiros || []).length) p.push('Ficheiros danificados na nuvem: ' + o.ficheiros.length + ' (reenviados por quem os tiver).');
+        if ((o.porReceber || []).length) p.push('Ainda por receber neste computador: ' + o.porReceber.join(', ') + '.');
+        r.textContent = p.length ? p.join(' ') : 'Tudo em ordem: nenhuma parte danificada.'; R.aviso(r.textContent, 'ok');
+      }
       catch (e) { r.textContent = e.message; R.aviso(e.message, 'erro'); }
       finally { b.disabled = false; }
     };
